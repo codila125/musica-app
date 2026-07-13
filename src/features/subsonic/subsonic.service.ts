@@ -1,3 +1,4 @@
+import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/remote-source.types';
 
 const API_VERSION = '1.16.1';
@@ -30,7 +31,7 @@ function readResponse(payload: unknown): Record<string, unknown> | null {
 export function parsePingResponse(payload: unknown): ParseResult<true> {
   const body = readResponse(payload);
   if (body === null) {
-    return { ok: false, error: 'Unexpected response from server.' };
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
   }
   if (body.status === 'ok') {
     return { ok: true, value: true };

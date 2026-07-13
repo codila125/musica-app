@@ -2,9 +2,8 @@ import * as Crypto from 'expo-crypto';
 
 import { buildAuthParams, parsePingResponse, parseScanCount } from '@/features/subsonic/subsonic.service';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
+import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/remote-source.types';
-
-const UNREACHABLE = 'Could not reach the server. Check the URL and your network.';
 
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -38,7 +37,7 @@ export async function ping(
     }
     return parsePingResponse(await readJson(response));
   } catch {
-    return { ok: false, error: UNREACHABLE };
+    return { ok: false, error: RemoteSourceMessage.unreachable };
   }
 }
 
@@ -53,10 +52,10 @@ export async function fetchScanCount(
   try {
     const response = await fetch(`${connection.serverUrl}/rest/getScanStatus.view?${params}`);
     if (!response.ok) {
-      return { ok: false, error: 'The saved session is no longer valid.' };
+      return { ok: false, error: RemoteSourceMessage.invalidSession };
     }
     return parseScanCount(await readJson(response));
   } catch {
-    return { ok: false, error: UNREACHABLE };
+    return { ok: false, error: RemoteSourceMessage.unreachable };
   }
 }

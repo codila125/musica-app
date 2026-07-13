@@ -1,3 +1,4 @@
+import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/remote-source.types';
 
 const CLIENT_NAME = 'Musica';
@@ -19,7 +20,7 @@ export function buildAuthHeader(options: { deviceId: string; token?: string }): 
 
 export function parseAuthResponse(payload: unknown): ParseResult<{ token: string; userId: string }> {
   if (typeof payload !== 'object' || payload === null) {
-    return { ok: false, error: 'Unexpected response from server.' };
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
   }
   const record = payload as Record<string, unknown>;
   const token = record.AccessToken;
@@ -27,14 +28,14 @@ export function parseAuthResponse(payload: unknown): ParseResult<{ token: string
   const userId = user?.Id;
 
   if (typeof token !== 'string' || typeof userId !== 'string') {
-    return { ok: false, error: 'Login failed. Check your username and password.' };
+    return { ok: false, error: RemoteSourceMessage.invalidCredentials };
   }
   return { ok: true, value: { token, userId } };
 }
 
 export function parseCountResponse(payload: unknown): ParseResult<number> {
   if (typeof payload !== 'object' || payload === null) {
-    return { ok: false, error: 'Unexpected response from server.' };
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
   }
   const count = (payload as Record<string, unknown>).TotalRecordCount;
   if (typeof count !== 'number') {

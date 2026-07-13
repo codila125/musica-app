@@ -4,12 +4,11 @@ import {
   parseCountResponse,
 } from '@/features/jellyfin/jellyfin.service';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
+import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type {
   ParseResult,
   RemoteCredentials,
 } from '@/shared/remote-source/remote-source.types';
-
-const UNREACHABLE = 'Could not reach the server. Check the URL and your network.';
 
 async function readJson(response: Response): Promise<unknown> {
   try {
@@ -33,11 +32,11 @@ export async function authenticate(
       body: JSON.stringify({ Username: credentials.username, Pw: credentials.password }),
     });
     if (!response.ok) {
-      return { ok: false, error: 'Login failed. Check your username and password.' };
+      return { ok: false, error: RemoteSourceMessage.invalidCredentials };
     }
     return parseAuthResponse(await readJson(response));
   } catch {
-    return { ok: false, error: UNREACHABLE };
+    return { ok: false, error: RemoteSourceMessage.unreachable };
   }
 }
 
@@ -52,10 +51,10 @@ export async function fetchAudioCount(
       },
     });
     if (!response.ok) {
-      return { ok: false, error: 'The saved session is no longer valid.' };
+      return { ok: false, error: RemoteSourceMessage.invalidSession };
     }
     return parseCountResponse(await readJson(response));
   } catch {
-    return { ok: false, error: UNREACHABLE };
+    return { ok: false, error: RemoteSourceMessage.unreachable };
   }
 }
