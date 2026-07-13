@@ -54,4 +54,6 @@ export const Spacing = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/** Content height of the native tab bar, mirrored by the Home source selector. */
+export const TabBarHeight = Platform.select({ ios: 49, android: 56 }) ?? 49;
 export const MaxContentWidth = 800;

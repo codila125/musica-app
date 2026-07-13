@@ -18,3 +18,12 @@ export type MusicLibraryState =
   | { status: 'denied' }
   | { status: 'scanning' }
   | { status: 'ready'; tracks: readonly Track[] };
+
+/** Where the Home screen fetches music from. */
+export type MusicSource = 'local' | 'jellyfin' | 'subsonic';
+
+export type SourceTracksState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'unsupported' }
+  | { status: 'ready'; tracks: readonly Track[] };

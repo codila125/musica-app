@@ -1,10 +1,10 @@
+import { Button, Host } from '@expo/ui';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 import { RemoteConnectModal } from './RemoteConnectModal';
 import type { RemoteConnectionBase, RemoteSourceAdapter } from './remote-source.types';
@@ -14,11 +14,19 @@ type RemoteSourceSettingProps<C extends RemoteConnectionBase> = {
   readonly adapter: RemoteSourceAdapter<C>;
 };
 
+function triggerLabel(
+  name: string,
+  state: ReturnType<typeof useRemoteSource>['state'],
+): string {
+  if (state.status === 'checking') return 'Checking…';
+  if (state.status === 'connected') return `${name} · ${state.trackCount} tracks`;
+  return `Connect ${name}`;
+}
+
 export function RemoteSourceSetting<C extends RemoteConnectionBase>({
   adapter,
 }: RemoteSourceSettingProps<C>) {
   const { state, connect, disconnect } = useRemoteSource(adapter);
-  const theme = useTheme();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const handleDisconnect = async () => {
@@ -30,22 +38,14 @@ export function RemoteSourceSetting<C extends RemoteConnectionBase>({
     <ThemedView type="backgroundElement" style={styles.container}>
       <ThemedText type="smallBold">{adapter.name} server</ThemedText>
 
-      <Pressable
-        accessibilityRole="button"
-        disabled={state.status === 'checking'}
-        onPress={() => setIsModalOpen(true)}
-        style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-      >
-        {state.status === 'checking' && <ActivityIndicator color={theme.text} />}
-        {state.status === 'disconnected' && (
-          <ThemedText type="smallBold">Connect {adapter.name}</ThemedText>
-        )}
-        {state.status === 'connected' && (
-          <ThemedText type="smallBold">
-            {adapter.name} · {state.trackCount} tracks
-          </ThemedText>
-        )}
-      </Pressable>
+      <Host matchContents style={styles.trigger}>
+        <Button
+          variant="filled"
+          disabled={state.status === 'checking'}
+          onPress={() => setIsModalOpen(true)}
+          label={triggerLabel(adapter.name, state)}
+        />
+      </Host>
 
       <RemoteConnectModal
         name={adapter.name}
@@ -66,11 +66,8 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     borderRadius: Spacing.four,
   },
-  button: {
+  trigger: {
     alignSelf: 'flex-start',
     marginTop: Spacing.two,
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.three,
   },
 });

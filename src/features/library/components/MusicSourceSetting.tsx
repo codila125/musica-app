@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { Button, Host } from '@expo/ui';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -19,13 +20,9 @@ export function MusicSourceSetting() {
       </ThemedText>
 
       {state.status === 'idle' && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={requestAccess}
-          style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-        >
-          <ThemedText type="smallBold">Grant access</ThemedText>
-        </Pressable>
+        <Host matchContents style={styles.button}>
+          <Button variant="filled" onPress={requestAccess} label="Grant access" />
+        </Host>
       )}
 
       {state.status === 'scanning' && <ActivityIndicator color={theme.text} />}
@@ -55,8 +52,5 @@ const styles = StyleSheet.create({
   button: {
     alignSelf: 'flex-start',
     marginTop: Spacing.two,
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.three,
   },
 });

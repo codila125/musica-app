@@ -66,7 +66,9 @@ export function RemoteConnectModal({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ThemedView type="backgroundElement" style={styles.sheet}>
-          <ThemedText type="subtitle">{name}</ThemedText>
+          <ThemedText type="subtitle" style={styles.title}>
+            {name}
+          </ThemedText>
 
           {connectedServerUrl ? (
             <>
@@ -165,6 +167,9 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     borderTopLeftRadius: Spacing.four,
     borderTopRightRadius: Spacing.four,
+  },
+  title: {
+    textAlign: 'center',
   },
   input: {
     borderRadius: Spacing.three,

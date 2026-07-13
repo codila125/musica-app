@@ -9,8 +9,18 @@
  */
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { plugin } from "bun";
+import { afterEach } from "bun:test";
 
 GlobalRegistrator.register();
+
+// RTL's auto-cleanup only fires when it detects the test runner's afterEach;
+// it doesn't under bun test, so unmount trees ourselves to keep the shared
+// happy-dom body pristine between tests (and across files). Imported lazily
+// so @testing-library binds to the document only after register() above.
+afterEach(async () => {
+  const { cleanup } = await import("@testing-library/react");
+  cleanup();
+});
 
 plugin({
   name: "react-native-web-alias",
