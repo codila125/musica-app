@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -33,6 +41,7 @@ export function JellyfinConnectModal({
   const [serverUrl, setServerUrl] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [submit, setSubmit] = useState<SubmitState>({ status: 'idle' });
 
   const handleConnect = async () => {
@@ -54,7 +63,10 @@ export function JellyfinConnectModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <ThemedView style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         <ThemedView type="backgroundElement" style={styles.sheet}>
           <ThemedText type="subtitle">Jellyfin</ThemedText>
 
@@ -92,14 +104,27 @@ export function JellyfinConnectModal({
                 value={username}
                 onChangeText={setUsername}
               />
-              <TextInput
-                style={inputStyle}
-                placeholder="Password"
-                placeholderTextColor={theme.textSecondary}
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-              />
+              <View style={styles.passwordRow}>
+                <TextInput
+                  style={[inputStyle, styles.passwordInput]}
+                  placeholder="Password"
+                  placeholderTextColor={theme.textSecondary}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry={!isPasswordVisible}
+                  value={password}
+                  onChangeText={setPassword}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setIsPasswordVisible((visible) => !visible)}
+                  style={styles.reveal}
+                >
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {isPasswordVisible ? 'Hide' : 'Show'}
+                  </ThemedText>
+                </Pressable>
+              </View>
 
               {submit.status === 'error' && (
                 <ThemedText type="small" themeColor="textSecondary">
@@ -126,7 +151,7 @@ export function JellyfinConnectModal({
             </ThemedText>
           </Pressable>
         </ThemedView>
-      </ThemedView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -148,6 +173,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
     fontSize: 16,
+  },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  passwordInput: {
+    flex: 1,
+  },
+  reveal: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.three,
   },
   button: {
     alignItems: 'center',
