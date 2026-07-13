@@ -22,6 +22,25 @@ plugin({
     }));
     // Global CSS side-effect imports have no meaning in the test DOM.
     build.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
+    // expo-media-library is a native module with no meaning in the test DOM.
+    // Stub the surface our lib/media-library wrapper uses: permission checks
+    // resolve to not-granted and queries return no assets.
+    build.onLoad(
+      { filter: /expo-media-library\/(src|build)\/index\.(ts|js)$/ },
+      () => ({
+        contents: `
+          export const AssetField = { MEDIA_TYPE: 'mediaType' };
+          export const MediaType = { AUDIO: 'audio' };
+          export class Query {
+            eq() { return this; }
+            async exe() { return []; }
+          }
+          export async function getPermissionsAsync() { return { granted: false }; }
+          export async function requestPermissionsAsync() { return { granted: false }; }
+        `,
+        loader: "js",
+      }),
+    );
     // safe-area-context pulls in Flow-typed RN internals bun can't parse.
     // Stub it with passthrough views + zero insets (its usual test mock).
     build.onLoad(
