@@ -42,7 +42,7 @@
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",
-    "ios": "xcrun simctl boot 'iPhone 17 Pro' 2>/dev/null; open -a Simulator; expo start --ios",
+    "ios": "expo start --ios",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "bun test",

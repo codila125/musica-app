@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -11,7 +11,9 @@ export default function SettingsScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedText type="title">Settings</ThemedText>
-        <MusicSourceSetting />
+        {/* iOS music lives in MPMediaLibrary, not the Photos-backed media library
+            expo-media-library reads — hide the control until that path exists. */}
+        {Platform.OS !== 'ios' && <MusicSourceSetting />}
       </SafeAreaView>
     </ThemedView>
   );
