@@ -13,7 +13,8 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         }
-      }
+      },
+      "bundleIdentifier": "com.anonymous.musicaapp"
     },
     "android": {
       "adaptiveIcon": {

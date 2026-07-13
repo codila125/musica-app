@@ -5,7 +5,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { MusicSourceSetting } from '@/features/library/components/MusicSourceSetting';
-import { JellyfinSetting } from '@/features/jellyfin/components/JellyfinSetting';
+import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
+import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
+import { RemoteSourceSetting } from '@/shared/remote-source/RemoteSourceSetting';
 
 export default function SettingsScreen() {
   return (
@@ -15,7 +17,8 @@ export default function SettingsScreen() {
         {/* iOS music lives in MPMediaLibrary, not the Photos-backed media library
             expo-media-library reads — hide the control until that path exists. */}
         {Platform.OS !== 'ios' && <MusicSourceSetting />}
-        <JellyfinSetting />
+        <RemoteSourceSetting adapter={jellyfinAdapter} />
+        <RemoteSourceSetting adapter={subsonicAdapter} />
       </SafeAreaView>
     </ThemedView>
   );

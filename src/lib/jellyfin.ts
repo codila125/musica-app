@@ -3,11 +3,11 @@ import {
   parseAuthResponse,
   parseCountResponse,
 } from '@/features/jellyfin/jellyfin.service';
+import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import type {
-  JellyfinConnection,
-  JellyfinCredentials,
   ParseResult,
-} from '@/features/jellyfin/jellyfin.types';
+  RemoteCredentials,
+} from '@/shared/remote-source/remote-source.types';
 
 const UNREACHABLE = 'Could not reach the server. Check the URL and your network.';
 
@@ -20,7 +20,7 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 export async function authenticate(
-  credentials: JellyfinCredentials,
+  credentials: RemoteCredentials,
   deviceId: string,
 ): Promise<ParseResult<{ token: string; userId: string }>> {
   try {

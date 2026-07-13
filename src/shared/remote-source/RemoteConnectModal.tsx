@@ -14,29 +14,30 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-type ConnectResult = { ok: true } | { ok: false; error: string };
+import type { ConnectResult, RemoteCredentials } from './remote-source.types';
 
-type JellyfinConnectModalProps = {
+type RemoteConnectModalProps = {
+  readonly name: string;
   readonly visible: boolean;
   readonly connectedServerUrl?: string;
   readonly onClose: () => void;
-  readonly onConnect: (input: {
-    serverUrl: string;
-    username: string;
-    password: string;
-  }) => Promise<ConnectResult>;
+  readonly onConnect: (credentials: RemoteCredentials) => Promise<ConnectResult>;
   readonly onDisconnect: () => Promise<void>;
 };
 
-type SubmitState = { status: 'idle' } | { status: 'submitting' } | { status: 'error'; message: string };
+type SubmitState =
+  | { status: 'idle' }
+  | { status: 'submitting' }
+  | { status: 'error'; message: string };
 
-export function JellyfinConnectModal({
+export function RemoteConnectModal({
+  name,
   visible,
   connectedServerUrl,
   onClose,
   onConnect,
   onDisconnect,
-}: JellyfinConnectModalProps) {
+}: RemoteConnectModalProps) {
   const theme = useTheme();
   const [serverUrl, setServerUrl] = useState('');
   const [username, setUsername] = useState('');
@@ -56,10 +57,7 @@ export function JellyfinConnectModal({
     setSubmit({ status: 'error', message: result.error });
   };
 
-  const inputStyle = [
-    styles.input,
-    { color: theme.text, backgroundColor: theme.backgroundElement },
-  ];
+  const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }];
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -68,7 +66,7 @@ export function JellyfinConnectModal({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ThemedView type="backgroundElement" style={styles.sheet}>
-          <ThemedText type="subtitle">Jellyfin</ThemedText>
+          <ThemedText type="subtitle">{name}</ThemedText>
 
           {connectedServerUrl ? (
             <>
@@ -117,7 +115,7 @@ export function JellyfinConnectModal({
                 />
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setIsPasswordVisible((visible) => !visible)}
+                  onPress={() => setIsPasswordVisible((current) => !current)}
                   style={styles.reveal}
                 >
                   <ThemedText type="small" themeColor="textSecondary">

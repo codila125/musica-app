@@ -1,14 +1,8 @@
-import type { ParseResult } from './jellyfin.types';
+import type { ParseResult } from '@/shared/remote-source/remote-source.types';
 
 const CLIENT_NAME = 'Musica';
 const CLIENT_VERSION = '1.0.0';
 const DEVICE_NAME = 'Musica App';
-
-export function normalizeServerUrl(raw: string): string {
-  const trimmed = raw.trim();
-  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  return withScheme.replace(/\/+$/, '');
-}
 
 export function buildAuthHeader(options: { deviceId: string; token?: string }): string {
   const fields = [

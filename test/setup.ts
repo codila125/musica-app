@@ -54,6 +54,20 @@ plugin({
         loader: "js",
       }),
     );
+    // expo-crypto is a native module. Stub the MD5 + random surface the
+    // Subsonic adapter uses so the Settings screen renders in the test DOM.
+    build.onLoad(
+      { filter: /expo-crypto\/build\/Crypto\.js$/ },
+      () => ({
+        contents: `
+          export const CryptoDigestAlgorithm = { MD5: 'MD5' };
+          export function randomUUID() { return '00000000-0000-0000-0000-000000000000'; }
+          export function getRandomBytes(count) { return new Uint8Array(count); }
+          export async function digestStringAsync() { return '0'.repeat(32); }
+        `,
+        loader: "js",
+      }),
+    );
     // safe-area-context pulls in Flow-typed RN internals bun can't parse.
     // Stub it with passthrough views + zero insets (its usual test mock).
     build.onLoad(

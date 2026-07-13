@@ -6,11 +6,18 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { useJellyfin } from '../hooks/use-jellyfin';
-import { JellyfinConnectModal } from './JellyfinConnectModal';
+import { RemoteConnectModal } from './RemoteConnectModal';
+import type { RemoteConnectionBase, RemoteSourceAdapter } from './remote-source.types';
+import { useRemoteSource } from './use-remote-source';
 
-export function JellyfinSetting() {
-  const { state, connect, disconnect } = useJellyfin();
+type RemoteSourceSettingProps<C extends RemoteConnectionBase> = {
+  readonly adapter: RemoteSourceAdapter<C>;
+};
+
+export function RemoteSourceSetting<C extends RemoteConnectionBase>({
+  adapter,
+}: RemoteSourceSettingProps<C>) {
+  const { state, connect, disconnect } = useRemoteSource(adapter);
   const theme = useTheme();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -21,7 +28,7 @@ export function JellyfinSetting() {
 
   return (
     <ThemedView type="backgroundElement" style={styles.container}>
-      <ThemedText type="smallBold">Jellyfin server</ThemedText>
+      <ThemedText type="smallBold">{adapter.name} server</ThemedText>
 
       <Pressable
         accessibilityRole="button"
@@ -31,14 +38,17 @@ export function JellyfinSetting() {
       >
         {state.status === 'checking' && <ActivityIndicator color={theme.text} />}
         {state.status === 'disconnected' && (
-          <ThemedText type="smallBold">Connect Jellyfin</ThemedText>
+          <ThemedText type="smallBold">Connect {adapter.name}</ThemedText>
         )}
         {state.status === 'connected' && (
-          <ThemedText type="smallBold">Jellyfin · {state.trackCount} tracks</ThemedText>
+          <ThemedText type="smallBold">
+            {adapter.name} · {state.trackCount} tracks
+          </ThemedText>
         )}
       </Pressable>
 
-      <JellyfinConnectModal
+      <RemoteConnectModal
+        name={adapter.name}
         visible={isModalOpen}
         connectedServerUrl={state.status === 'connected' ? state.serverUrl : undefined}
         onClose={() => setIsModalOpen(false)}
