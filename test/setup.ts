@@ -41,6 +41,19 @@ plugin({
         loader: "js",
       }),
     );
+    // expo-secure-store is a native keychain module with no test-DOM meaning.
+    // Stub it as empty storage so the Jellyfin hook starts disconnected.
+    build.onLoad(
+      { filter: /expo-secure-store\/build\/SecureStore\.js$/ },
+      () => ({
+        contents: `
+          export async function getItemAsync() { return null; }
+          export async function setItemAsync() {}
+          export async function deleteItemAsync() {}
+        `,
+        loader: "js",
+      }),
+    );
     // safe-area-context pulls in Flow-typed RN internals bun can't parse.
     // Stub it with passthrough views + zero insets (its usual test mock).
     build.onLoad(
