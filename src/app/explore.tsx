@@ -68,18 +68,12 @@ export default function TabTwoScreen() {
             </ExternalLink>
           </Collapsible>
 
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
-              />
-            </ThemedView>
+          <Collapsible title="Android and iOS support">
+            <ThemedText type="small">
+              You can run this project on Android and iOS. Press{' '}
+              <ThemedText type="smallBold">a</ThemedText> or{' '}
+              <ThemedText type="smallBold">i</ThemedText> in the terminal running this project.
+            </ThemedText>
           </Collapsible>
 
           <Collapsible title="Images">
@@ -156,15 +150,6 @@ const styles = StyleSheet.create({
     gap: Spacing.five,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-  },
-  collapsibleContent: {
-    alignItems: 'center',
-  },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
   },
   imageReact: {
     width: 100,
