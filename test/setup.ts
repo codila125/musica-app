@@ -90,6 +90,19 @@ plugin({
         loader: "js",
       }),
     );
+    // expo-image pulls Flow-typed RN internals bun can't parse. Stub Image as
+    // a passthrough view so lists rendering cover art work in the test DOM.
+    build.onLoad(
+      { filter: /expo-image\/src\/index\.ts$/ },
+      () => ({
+        contents: `
+          import React from 'react';
+          import { View } from 'react-native-web';
+          export const Image = (props) => React.createElement(View, props);
+        `,
+        loader: "js",
+      }),
+    );
     // safe-area-context pulls in Flow-typed RN internals bun can't parse.
     // Stub it with passthrough views + zero insets (its usual test mock).
     build.onLoad(

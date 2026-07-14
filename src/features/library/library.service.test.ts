@@ -25,6 +25,28 @@ describe('toTrack', () => {
     expect(track.title).toBe('Midnight City');
   });
 
+  it('derives an uppercase format from the filename extension', () => {
+    // Given an asset record with a lowercase extension
+    const record = makeAssetRecord({ filename: 'Midnight City.flac' });
+
+    // When it is mapped to a track
+    const track = toTrack(record);
+
+    // Then the format is the uppercased extension
+    expect(track.format).toBe('FLAC');
+  });
+
+  it('leaves format undefined when the filename has no extension', () => {
+    // Given a filename without a dot
+    const record = makeAssetRecord({ filename: 'untitled' });
+
+    // When it is mapped to a track
+    const track = toTrack(record);
+
+    // Then it carries no format
+    expect(track.format).toBeUndefined();
+  });
+
   it('keeps the full filename as title when there is no extension', () => {
     // Given a filename without a dot
     const record = makeAssetRecord({ filename: 'untitled' });

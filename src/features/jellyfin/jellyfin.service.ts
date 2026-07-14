@@ -6,6 +6,8 @@ import type { JellyfinConnection } from './jellyfin.types';
 
 /** Jellyfin RunTimeTicks are 100-nanosecond units. */
 const TICKS_PER_MS = 10_000;
+/** Cover thumb size: 44px row box at 2x for retina. */
+const COVER_ART_SIZE = 88;
 
 function streamUrl(connection: JellyfinConnection, itemId: string): string {
   const query = new URLSearchParams({
@@ -16,6 +18,15 @@ function streamUrl(connection: JellyfinConnection, itemId: string): string {
   return `${connection.serverUrl}/Audio/${itemId}/stream?${query.toString()}`;
 }
 
+function artworkUrl(connection: JellyfinConnection, itemId: string): string {
+  return `${connection.serverUrl}/Items/${itemId}/Images/Primary?fillHeight=${COVER_ART_SIZE}&fillWidth=${COVER_ART_SIZE}&api_key=${connection.token}`;
+}
+
+function hasPrimaryImage(item: Record<string, unknown>): boolean {
+  const tags = item.ImageTags;
+  return typeof tags === 'object' && tags !== null && 'Primary' in tags;
+}
+
 function toTrack(item: Record<string, unknown>, connection: JellyfinConnection): Track | null {
   const id = item.Id;
   const name = item.Name;
@@ -23,11 +34,16 @@ function toTrack(item: Record<string, unknown>, connection: JellyfinConnection):
     return null;
   }
   const ticks = item.RunTimeTicks;
+  const container = item.Container;
   return {
     id,
     title: name,
     durationMs: typeof ticks === 'number' ? Math.round(ticks / TICKS_PER_MS) : 0,
     uri: streamUrl(connection, id),
+    ...(hasPrimaryImage(item) ? { artworkUrl: artworkUrl(connection, id) } : {}),
+    ...(typeof container === 'string' && container.length > 0
+      ? { format: container.split(',')[0].toUpperCase() }
+      : {}),
   };
 }
 

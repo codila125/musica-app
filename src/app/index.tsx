@@ -1,4 +1,5 @@
 import { GlassView } from 'expo-glass-effect';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,9 +23,20 @@ function formatDuration(durationMs: number): string {
 function TrackRow({ track }: { readonly track: Track }) {
   return (
     <View style={styles.row}>
+      <Image
+        source={track.artworkUrl ? { uri: track.artworkUrl } : undefined}
+        style={styles.cover}
+        contentFit="cover"
+        transition={150}
+      />
       <ThemedText type="smallBold" numberOfLines={1} style={styles.rowTitle}>
         {track.title}
       </ThemedText>
+      {track.format ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {track.format}
+        </ThemedText>
+      ) : null}
       <ThemedText type="small" themeColor="textSecondary">
         {formatDuration(track.durationMs)}
       </ThemedText>
@@ -151,8 +163,14 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingVertical: Spacing.three,
   },
+  cover: {
+    width: 44,
+    height: 44,
+    borderRadius: Spacing.two,
+    backgroundColor: '#80808033',
+  },
   rowTitle: {
-    flexShrink: 1,
+    flex: 1,
   },
   separator: {
     height: StyleSheet.hairlineWidth,

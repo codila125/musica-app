@@ -5,12 +5,19 @@ function titleFromFilename(filename: string): string {
   return lastDot > 0 ? filename.slice(0, lastDot) : filename;
 }
 
+function formatFromFilename(filename: string): string | undefined {
+  const lastDot = filename.lastIndexOf('.');
+  return lastDot > 0 ? filename.slice(lastDot + 1).toUpperCase() : undefined;
+}
+
 export function toTrack(record: AudioAssetRecord): Track {
+  const format = formatFromFilename(record.filename);
   return {
     id: record.id,
     uri: record.uri,
     title: titleFromFilename(record.filename),
     durationMs: record.durationMs ?? 0,
+    ...(format ? { format } : {}),
   };
 }
 

@@ -4,4 +4,8 @@ export type Track = {
   readonly uri: string;
   readonly title: string;
   readonly durationMs: number;
+  /** Cover art URL, when the source provides one. */
+  readonly artworkUrl?: string;
+  /** Uppercased file format, e.g. "MP3", "FLAC", when known. */
+  readonly format?: string;
 };

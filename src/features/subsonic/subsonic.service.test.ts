@@ -101,7 +101,9 @@ describe('parseSongsResponse', () => {
     const payload = {
       'subsonic-response': {
         status: 'ok',
-        searchResult3: { song: [{ id: 's1', title: 'Track One', duration: 200 }] },
+        searchResult3: {
+          song: [{ id: 's1', title: 'Track One', duration: 200, coverArt: 'c1', suffix: 'flac' }],
+        },
       },
     };
 
@@ -117,6 +119,27 @@ describe('parseSongsResponse', () => {
     expect(track.durationMs).toBe(200_000);
     expect(track.uri).toContain('/rest/stream.view?id=s1');
     expect(track.uri).toContain('t=tok');
+    expect(track.artworkUrl).toContain('/rest/getCoverArt.view?id=c1');
+    expect(track.artworkUrl).toContain('t=tok');
+    expect(track.format).toBe('FLAC');
+  });
+
+  it('leaves artwork undefined when the song has no cover art', () => {
+    // Given a song without coverArt
+    const payload = {
+      'subsonic-response': {
+        status: 'ok',
+        searchResult3: { song: [{ id: 's1', title: 'Track One', duration: 200 }] },
+      },
+    };
+
+    // When parsed
+    const result = parseSongsResponse(payload, makeConnection());
+
+    // Then the track carries no artwork url
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value[0]?.artworkUrl).toBeUndefined();
   });
 
   it('returns an empty list when there are no songs', () => {

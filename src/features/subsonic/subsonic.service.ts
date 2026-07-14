@@ -6,6 +6,8 @@ import type { SubsonicConnection } from './subsonic.types';
 
 const API_VERSION = '1.16.1';
 const CLIENT_NAME = 'Musica';
+/** Cover thumb size: 44px row box at 2x for retina. */
+const COVER_ART_SIZE = 88;
 
 export function buildAuthParams(auth: {
   username: string;
@@ -63,6 +65,15 @@ function streamUrl(connection: SubsonicConnection, songId: string): string {
   return `${connection.serverUrl}/rest/stream.view?id=${encodeURIComponent(songId)}&${auth}`;
 }
 
+function coverArtUrl(connection: SubsonicConnection, coverArtId: string): string {
+  const auth = buildAuthParams({
+    username: connection.username,
+    token: connection.token,
+    salt: connection.salt,
+  });
+  return `${connection.serverUrl}/rest/getCoverArt.view?id=${encodeURIComponent(coverArtId)}&size=${COVER_ART_SIZE}&${auth}`;
+}
+
 function toTrack(song: Record<string, unknown>, connection: SubsonicConnection): Track | null {
   const id = song.id;
   const title = song.title;
@@ -70,11 +81,15 @@ function toTrack(song: Record<string, unknown>, connection: SubsonicConnection):
     return null;
   }
   const duration = song.duration;
+  const coverArt = song.coverArt;
+  const suffix = song.suffix;
   return {
     id,
     title,
     durationMs: typeof duration === 'number' ? duration * 1000 : 0,
     uri: streamUrl(connection, id),
+    ...(typeof coverArt === 'string' ? { artworkUrl: coverArtUrl(connection, coverArt) } : {}),
+    ...(typeof suffix === 'string' && suffix.length > 0 ? { format: suffix.toUpperCase() } : {}),
   };
 }
 

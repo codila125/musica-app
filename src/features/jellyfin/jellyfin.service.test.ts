@@ -93,7 +93,15 @@ describe('parseItemsResponse', () => {
   it('maps items to tracks with duration and a token-authed stream url', () => {
     // Given an Items payload with one audio item
     const payload = {
-      Items: [{ Id: 'a1', Name: 'Song One', RunTimeTicks: 2_400_000_000 }],
+      Items: [
+        {
+          Id: 'a1',
+          Name: 'Song One',
+          RunTimeTicks: 2_400_000_000,
+          Container: 'flac',
+          ImageTags: { Primary: 'hash' },
+        },
+      ],
     };
 
     // When parsed against a connection
@@ -108,6 +116,22 @@ describe('parseItemsResponse', () => {
     expect(track.durationMs).toBe(240_000);
     expect(track.uri).toContain('/Audio/a1/stream');
     expect(track.uri).toContain('api_key=tok-1');
+    expect(track.artworkUrl).toContain('/Items/a1/Images/Primary');
+    expect(track.artworkUrl).toContain('api_key=tok-1');
+    expect(track.format).toBe('FLAC');
+  });
+
+  it('leaves artwork undefined when the item has no primary image', () => {
+    // Given an item without ImageTags
+    const payload = { Items: [{ Id: 'a1', Name: 'Song One', RunTimeTicks: 0 }] };
+
+    // When parsed
+    const result = parseItemsResponse(payload, makeConnection());
+
+    // Then the track carries no artwork url
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value[0]?.artworkUrl).toBeUndefined();
   });
 
   it('skips items missing an id or name', () => {
