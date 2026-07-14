@@ -35,7 +35,15 @@ export async function authenticate(
       body: JSON.stringify({ Username: credentials.username, Pw: credentials.password }),
     });
     if (!response.ok) {
-      return { ok: false, error: RemoteSourceMessage.invalidCredentials };
+      // 401 is the only status that means bad credentials; anything else
+      // (404 wrong path, 400 rejected header, 5xx) must not masquerade as it.
+      return {
+        ok: false,
+        error:
+          response.status === 401
+            ? RemoteSourceMessage.invalidCredentials
+            : `Server returned ${response.status}. Check the server URL.`,
+      };
     }
     return parseAuthResponse(await readJson(response));
   } catch {
