@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'bun:test';
 
-import { buildAuthHeader, parseAuthResponse, parseCountResponse } from './jellyfin.service';
+import {
+  buildAuthHeader,
+  parseAuthResponse,
+  parseCountResponse,
+  parseItemsResponse,
+} from './jellyfin.service';
+import type { JellyfinConnection } from './jellyfin.types';
+
+function makeConnection(overrides: Partial<JellyfinConnection> = {}): JellyfinConnection {
+  return {
+    serverUrl: 'https://jf.example.com',
+    userId: 'user-1',
+    token: 'tok-1',
+    deviceId: 'dev-1',
+    ...overrides,
+  };
+}
 
 describe('buildAuthHeader', () => {
   it('includes client identity without a token', () => {
@@ -67,6 +83,55 @@ describe('parseCountResponse', () => {
 
     // When parsed
     const result = parseCountResponse(payload);
+
+    // Then it reports a failure
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe('parseItemsResponse', () => {
+  it('maps items to tracks with duration and a token-authed stream url', () => {
+    // Given an Items payload with one audio item
+    const payload = {
+      Items: [{ Id: 'a1', Name: 'Song One', RunTimeTicks: 2_400_000_000 }],
+    };
+
+    // When parsed against a connection
+    const result = parseItemsResponse(payload, makeConnection());
+
+    // Then it yields a track with ms duration and a stream url carrying the token
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const [track] = result.value;
+    expect(track.id).toBe('a1');
+    expect(track.title).toBe('Song One');
+    expect(track.durationMs).toBe(240_000);
+    expect(track.uri).toContain('/Audio/a1/stream');
+    expect(track.uri).toContain('api_key=tok-1');
+  });
+
+  it('skips items missing an id or name', () => {
+    // Given a payload with one valid and two malformed items
+    const payload = {
+      Items: [
+        { Id: 'a1', Name: 'Good', RunTimeTicks: 0 },
+        { Id: 'a2' },
+        { Name: 'No Id' },
+      ],
+    };
+
+    // When parsed
+    const result = parseItemsResponse(payload, makeConnection());
+
+    // Then only the valid item survives
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.map((track) => track.id)).toEqual(['a1']);
+  });
+
+  it('fails when the payload shape is unexpected', () => {
+    // Given a payload without an Items array
+    const result = parseItemsResponse({ nope: true }, makeConnection());
 
     // Then it reports a failure
     expect(result.ok).toBe(false);

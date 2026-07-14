@@ -1,10 +1,11 @@
 import * as Crypto from 'expo-crypto';
 
-import { authenticate, fetchAudioCount } from '@/lib/jellyfin';
+import { authenticate, fetchAudioCount, fetchItems } from '@/lib/jellyfin';
 import { normalizeServerUrl } from '@/shared/remote-source/normalize-url';
 import type {
   RemoteSourceAdapter,
   RemoteCredentials,
+  TrackPage,
 } from '@/shared/remote-source/remote-source.types';
 
 import type { JellyfinConnection } from './jellyfin.types';
@@ -43,5 +44,10 @@ export const jellyfinAdapter: RemoteSourceAdapter<JellyfinConnection> = {
   async reconnect(connection: JellyfinConnection) {
     const count = await fetchAudioCount(connection);
     return count.ok ? { ok: true, trackCount: count.value } : { ok: false };
+  },
+
+  async fetchTracks(connection: JellyfinConnection, page: TrackPage) {
+    const result = await fetchItems(connection, page);
+    return result.ok ? result.value : [];
   },
 };

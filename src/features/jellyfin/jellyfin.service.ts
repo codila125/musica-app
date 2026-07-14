@@ -1,5 +1,53 @@
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/remote-source.types';
+import type { Track } from '@/shared/types/track';
+
+import type { JellyfinConnection } from './jellyfin.types';
+
+/** Jellyfin RunTimeTicks are 100-nanosecond units. */
+const TICKS_PER_MS = 10_000;
+
+function streamUrl(connection: JellyfinConnection, itemId: string): string {
+  const query = new URLSearchParams({
+    static: 'true',
+    api_key: connection.token,
+    deviceId: connection.deviceId,
+  });
+  return `${connection.serverUrl}/Audio/${itemId}/stream?${query.toString()}`;
+}
+
+function toTrack(item: Record<string, unknown>, connection: JellyfinConnection): Track | null {
+  const id = item.Id;
+  const name = item.Name;
+  if (typeof id !== 'string' || typeof name !== 'string') {
+    return null;
+  }
+  const ticks = item.RunTimeTicks;
+  return {
+    id,
+    title: name,
+    durationMs: typeof ticks === 'number' ? Math.round(ticks / TICKS_PER_MS) : 0,
+    uri: streamUrl(connection, id),
+  };
+}
+
+export function parseItemsResponse(
+  payload: unknown,
+  connection: JellyfinConnection,
+): ParseResult<readonly Track[]> {
+  if (typeof payload !== 'object' || payload === null) {
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  }
+  const items = (payload as Record<string, unknown>).Items;
+  if (!Array.isArray(items)) {
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  }
+  const tracks = items
+    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .map((item) => toTrack(item, connection))
+    .filter((track): track is Track => track !== null);
+  return { ok: true, value: tracks };
+}
 
 const CLIENT_NAME = 'Musica';
 const CLIENT_VERSION = '1.0.0';

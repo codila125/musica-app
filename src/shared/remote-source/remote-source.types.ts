@@ -1,3 +1,5 @@
+import type { Track } from '@/shared/types/track';
+
 export type RemoteCredentials = {
   readonly serverUrl: string;
   readonly username: string;
@@ -21,7 +23,12 @@ export type RemoteSourceAdapter<C extends RemoteConnectionBase> = {
   readonly storageKey: string;
   connect(credentials: RemoteCredentials): Promise<ConnectOutcome<C>>;
   reconnect(connection: C): Promise<ReconnectOutcome>;
+  /** Fetch one page of playable tracks; empty on failure or past the end. */
+  fetchTracks(connection: C, page: TrackPage): Promise<readonly Track[]>;
 };
+
+/** A slice of a track listing, for lazy scroll paging. */
+export type TrackPage = { readonly offset: number; readonly limit: number };
 
 export type RemoteSourceState =
   | { status: 'disconnected' }

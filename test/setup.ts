@@ -15,12 +15,11 @@ GlobalRegistrator.register();
 
 // RTL's auto-cleanup only fires when it detects the test runner's afterEach;
 // it doesn't under bun test, so unmount trees ourselves to keep the shared
-// happy-dom body pristine between tests (and across files). Imported lazily
-// so @testing-library binds to the document only after register() above.
-afterEach(async () => {
-  const { cleanup } = await import("@testing-library/react");
-  cleanup();
-});
+// happy-dom body pristine between tests (and across files). Import RTL here at
+// preload (after register() so it binds to the document) rather than inside a
+// hook — importing it mid-test throws, since RTL registers its own hooks.
+const { cleanup } = await import("@testing-library/react");
+afterEach(cleanup);
 
 plugin({
   name: "react-native-web-alias",
@@ -74,6 +73,19 @@ plugin({
           export function randomUUID() { return '00000000-0000-0000-0000-000000000000'; }
           export function getRandomBytes(count) { return new Uint8Array(count); }
           export async function digestStringAsync() { return '0'.repeat(32); }
+        `,
+        loader: "js",
+      }),
+    );
+    // expo-symbols renders native SF Symbols; no meaning in the test DOM.
+    // Stub SymbolView as a passthrough view so screens using it render.
+    build.onLoad(
+      { filter: /expo-symbols\/build\/.*\.js$/ },
+      () => ({
+        contents: `
+          import React from 'react';
+          import { View } from 'react-native-web';
+          export const SymbolView = (props) => React.createElement(View, props);
         `,
         loader: "js",
       }),

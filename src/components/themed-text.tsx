@@ -14,6 +14,8 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
   return (
     <Text
       style={[
+        // No fontFamily: RN's default is the OS system font (SF / Roboto),
+        // matching the native @expo/ui controls. `code` overrides to mono.
         { color: theme[themeColor ?? 'text'] },
         type === 'default' && styles.default,
         type === 'title' && styles.title,

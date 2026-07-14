@@ -1,5 +1,8 @@
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/remote-source.types';
+import type { Track } from '@/shared/types/track';
+
+import type { SubsonicConnection } from './subsonic.types';
 
 const API_VERSION = '1.16.1';
 const CLIENT_NAME = 'Musica';
@@ -49,4 +52,51 @@ export function parseScanCount(payload: unknown): ParseResult<number> {
     return { ok: false, error: 'Could not read the track count.' };
   }
   return { ok: true, value: count };
+}
+
+function streamUrl(connection: SubsonicConnection, songId: string): string {
+  const auth = buildAuthParams({
+    username: connection.username,
+    token: connection.token,
+    salt: connection.salt,
+  });
+  return `${connection.serverUrl}/rest/stream.view?id=${encodeURIComponent(songId)}&${auth}`;
+}
+
+function toTrack(song: Record<string, unknown>, connection: SubsonicConnection): Track | null {
+  const id = song.id;
+  const title = song.title;
+  if (typeof id !== 'string' || typeof title !== 'string') {
+    return null;
+  }
+  const duration = song.duration;
+  return {
+    id,
+    title,
+    durationMs: typeof duration === 'number' ? duration * 1000 : 0,
+    uri: streamUrl(connection, id),
+  };
+}
+
+export function parseSongsResponse(
+  payload: unknown,
+  connection: SubsonicConnection,
+): ParseResult<readonly Track[]> {
+  const body = readResponse(payload);
+  if (body === null) {
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  }
+  const result = body.searchResult3 as Record<string, unknown> | undefined;
+  const songs = result?.song;
+  if (songs === undefined) {
+    return { ok: true, value: [] };
+  }
+  if (!Array.isArray(songs)) {
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  }
+  const tracks = songs
+    .filter((song): song is Record<string, unknown> => typeof song === 'object' && song !== null)
+    .map((song) => toTrack(song, connection))
+    .filter((track): track is Track => track !== null);
+  return { ok: true, value: tracks };
 }

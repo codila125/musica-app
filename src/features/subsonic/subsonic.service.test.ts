@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'bun:test';
 
-import { buildAuthParams, parsePingResponse, parseScanCount } from './subsonic.service';
+import {
+  buildAuthParams,
+  parsePingResponse,
+  parseScanCount,
+  parseSongsResponse,
+} from './subsonic.service';
+import type { SubsonicConnection } from './subsonic.types';
+
+function makeConnection(overrides: Partial<SubsonicConnection> = {}): SubsonicConnection {
+  return {
+    serverUrl: 'https://sonic.example.com',
+    username: 'ana',
+    salt: 'abc',
+    token: 'tok',
+    ...overrides,
+  };
+}
 
 describe('buildAuthParams', () => {
   it('includes the user, token, salt, client and json format', () => {
@@ -73,6 +89,52 @@ describe('parseScanCount', () => {
 
     // When parsed
     const result = parseScanCount(payload);
+
+    // Then it reports a failure
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe('parseSongsResponse', () => {
+  it('maps songs to tracks with ms duration and an authed stream url', () => {
+    // Given a search3 result with one song
+    const payload = {
+      'subsonic-response': {
+        status: 'ok',
+        searchResult3: { song: [{ id: 's1', title: 'Track One', duration: 200 }] },
+      },
+    };
+
+    // When parsed against a connection
+    const result = parseSongsResponse(payload, makeConnection());
+
+    // Then it yields a track with ms duration and a stream url carrying the token
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const [track] = result.value;
+    expect(track.id).toBe('s1');
+    expect(track.title).toBe('Track One');
+    expect(track.durationMs).toBe(200_000);
+    expect(track.uri).toContain('/rest/stream.view?id=s1');
+    expect(track.uri).toContain('t=tok');
+  });
+
+  it('returns an empty list when there are no songs', () => {
+    // Given a result with an empty searchResult3
+    const payload = { 'subsonic-response': { status: 'ok', searchResult3: {} } };
+
+    // When parsed
+    const result = parseSongsResponse(payload, makeConnection());
+
+    // Then it succeeds with no tracks
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toEqual([]);
+  });
+
+  it('fails when the response envelope is missing', () => {
+    // Given a payload that is not a subsonic envelope
+    const result = parseSongsResponse({ nope: true }, makeConnection());
 
     // Then it reports a failure
     expect(result.ok).toBe(false);

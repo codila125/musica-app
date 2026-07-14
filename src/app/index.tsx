@@ -1,69 +1,109 @@
-import { ActivityIndicator, FlatList, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { GlassView } from 'expo-glass-effect';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HintRow } from '@/components/hint-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TabBarHeight } from '@/constants/theme';
 import { SourceDropdown } from '@/features/library/components/SourceDropdown';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
-import type { SourceTracksState } from '@/features/library/library.types';
-import { SOURCE_LABEL } from '@/features/library/source.service';
+import { useTheme } from '@/hooks/use-theme';
+import type { Track } from '@/shared/types/track';
 
-function SourceTracks({
-  state,
-  sourceName,
-}: {
-  readonly state: SourceTracksState;
-  readonly sourceName: string;
-}) {
-  if (state.status === 'loading' || state.status === 'idle') {
-    return <ActivityIndicator />;
-  }
-  if (state.status === 'unsupported') {
-    return <ThemedText type="small">Track browsing for {sourceName} is coming soon</ThemedText>;
-  }
-  if (state.tracks.length === 0) {
-    return <ThemedText type="small">No tracks found</ThemedText>;
-  }
+function formatDuration(durationMs: number): string {
+  const totalSeconds = Math.round(durationMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
+function TrackRow({ track }: { readonly track: Track }) {
   return (
-    <FlatList
-      style={styles.list}
-      data={state.tracks}
-      keyExtractor={(track) => track.id}
-      renderItem={({ item }) => (
-        <ThemedView type="backgroundElement" style={styles.row}>
-          <ThemedText type="smallBold">{item.title}</ThemedText>
-        </ThemedView>
-      )}
-    />
+    <View style={styles.row}>
+      <ThemedText type="smallBold" numberOfLines={1} style={styles.rowTitle}>
+        {track.title}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {formatDuration(track.durationMs)}
+      </ThemedText>
+    </View>
   );
 }
 
+function Separator() {
+  return <View style={styles.separator} />;
+}
+
 export default function HomeScreen() {
-  const { available, activeSource, tracks, selectSource } = useMusicSource();
+  const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const { available, activeSource, tracks, isLoading, isLoadingMore, hasMore, loadMore, selectSource } =
+    useMusicSource();
+
+  if (activeSource === null) {
+    return (
+      <ThemedView style={styles.centered}>
+        <ThemedView type="backgroundElement" style={styles.hintBox}>
+          <HintRow
+            title="No music source"
+            hint={<ThemedText type="small">Set one up in Settings</ThemedText>}
+          />
+        </ThemedView>
+      </ThemedView>
+    );
+  }
+
+  // Dropdown floats over the top; the list scrolls the full height beneath it
+  // and beneath the native tab bar, so both read as translucent overlays.
+  const overlayTop = insets.top + Spacing.two;
+  const contentPaddingTop = overlayTop + TabBarHeight + Spacing.three;
+  const contentPaddingBottom = insets.bottom + TabBarHeight + Spacing.four;
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        {activeSource === null ? (
-          <ThemedView type="backgroundElement" style={styles.hintBox}>
-            <HintRow
-              title="No music source"
-              hint={<ThemedText type="small">Set one up in Settings</ThemedText>}
-            />
-          </ThemedView>
-        ) : (
-          <>
-            <SourceDropdown
-              activeSource={activeSource}
-              available={available}
-              onSelect={selectSource}
-            />
-            <SourceTracks state={tracks} sourceName={SOURCE_LABEL[activeSource]} />
-          </>
-        )}
-      </SafeAreaView>
+      {isLoading ? (
+        <ActivityIndicator style={{ marginTop: contentPaddingTop }} />
+      ) : (
+        <FlatList
+          style={styles.list}
+          contentContainerStyle={{
+            paddingTop: contentPaddingTop,
+            paddingBottom: contentPaddingBottom,
+            paddingHorizontal: Spacing.four,
+          }}
+          data={tracks}
+          keyExtractor={(track) => track.id}
+          renderItem={({ item }) => <TrackRow track={item} />}
+          ItemSeparatorComponent={Separator}
+          onEndReached={hasMore ? loadMore : undefined}
+          onEndReachedThreshold={0.5}
+          ListEmptyComponent={<ThemedText type="small">No tracks found</ThemedText>}
+          ListFooterComponent={isLoadingMore ? <ActivityIndicator style={styles.footer} /> : null}
+        />
+      )}
+
+      <LinearGradient
+        pointerEvents="none"
+        colors={[theme.background, `${theme.background}00`]}
+        style={[styles.fade, { top: 0, height: contentPaddingTop }]}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${theme.background}00`, theme.background]}
+        style={[styles.fade, { bottom: 0, height: contentPaddingBottom }]}
+      />
+
+      <View style={[styles.dropdownOverlay, { top: overlayTop }]} pointerEvents="box-none">
+        <GlassView style={styles.dropdownPlate} glassEffectStyle="regular">
+          <SourceDropdown
+            activeSource={activeSource}
+            available={available}
+            onSelect={selectSource}
+          />
+        </GlassView>
+      </View>
     </ThemedView>
   );
 }
@@ -71,29 +111,55 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'center',
   },
-  safeArea: {
+  centered: {
     flex: 1,
-    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.four,
-    gap: Spacing.four,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
   },
   hintBox: {
-    marginTop: Spacing.four,
+    alignSelf: 'stretch',
+    maxWidth: MaxContentWidth,
     padding: Spacing.four,
     borderRadius: Spacing.four,
   },
   list: {
-    alignSelf: 'stretch',
+    flex: 1,
+  },
+  fade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+  },
+  dropdownOverlay: {
+    position: 'absolute',
+    left: Spacing.four,
+    right: Spacing.four,
+    alignItems: 'center',
+  },
+  dropdownPlate: {
+    width: '60%',
+    paddingHorizontal: Spacing.three,
+    borderRadius: Spacing.four,
+    overflow: 'hidden',
   },
   row: {
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    marginBottom: Spacing.two,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+    paddingVertical: Spacing.three,
+  },
+  rowTitle: {
+    flexShrink: 1,
+  },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    opacity: 0.2,
+    backgroundColor: '#808080',
+  },
+  footer: {
+    paddingVertical: Spacing.three,
   },
 });

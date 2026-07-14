@@ -1,8 +1,9 @@
-import { createAuth, fetchScanCount, ping } from '@/lib/subsonic';
+import { createAuth, fetchScanCount, fetchSongs, ping } from '@/lib/subsonic';
 import { normalizeServerUrl } from '@/shared/remote-source/normalize-url';
 import type {
   RemoteCredentials,
   RemoteSourceAdapter,
+  TrackPage,
 } from '@/shared/remote-source/remote-source.types';
 
 import type { SubsonicConnection } from './subsonic.types';
@@ -41,5 +42,10 @@ export const subsonicAdapter: RemoteSourceAdapter<SubsonicConnection> = {
   async reconnect(connection: SubsonicConnection) {
     const count = await fetchScanCount(connection);
     return count.ok ? { ok: true, trackCount: count.value } : { ok: false };
+  },
+
+  async fetchTracks(connection: SubsonicConnection, page: TrackPage) {
+    const result = await fetchSongs(connection, page);
+    return result.ok ? result.value : [];
   },
 };

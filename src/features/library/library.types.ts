@@ -1,9 +1,6 @@
-export type Track = {
-  readonly id: string;
-  readonly uri: string;
-  readonly title: string;
-  readonly durationMs: number;
-};
+import type { Track } from '@/shared/types/track';
+
+export type { Track };
 
 /** Resolved fields from a media-library audio asset, SDK-free. */
 export type AudioAssetRecord = {
@@ -21,9 +18,3 @@ export type MusicLibraryState =
 
 /** Where the Home screen fetches music from. */
 export type MusicSource = 'local' | 'jellyfin' | 'subsonic';
-
-export type SourceTracksState =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'unsupported' }
-  | { status: 'ready'; tracks: readonly Track[] };
