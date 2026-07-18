@@ -103,6 +103,20 @@ plugin({
         loader: "js",
       }),
     );
+    // expo-audio is a native playback module with no test-DOM meaning. Stub a
+    // silent player so screens wired to playback render and stay idle.
+    build.onLoad({ filter: /expo-audio\/build\/index\.js$/ }, () => ({
+      contents: `
+          const player = {
+            play() {}, pause() {}, replace() {}, async seekTo() {},
+            playing: false, paused: true, currentTime: 0, duration: 0,
+          };
+          export const useAudioPlayer = () => player;
+          export const useAudioPlayerStatus = () => ({ playing: false, isLoaded: true });
+          export async function setAudioModeAsync() {}
+        `,
+      loader: "js",
+    }));
     // safe-area-context pulls in Flow-typed RN internals bun can't parse.
     // Stub it with passthrough views + zero insets (its usual test mock).
     build.onLoad(

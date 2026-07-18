@@ -1,7 +1,7 @@
 import { GlassView } from 'expo-glass-effect';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HintRow } from '@/components/hint-row';
@@ -10,6 +10,8 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/constants/theme';
 import { SourceDropdown } from '@/features/library/components/SourceDropdown';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
+import { PlayerBar } from '@/features/player/components/PlayerBar';
+import { usePlayer } from '@/features/player/hooks/use-player';
 import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/shared/types/track';
 
@@ -20,9 +22,17 @@ function formatDuration(durationMs: number): string {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
-function TrackRow({ track }: { readonly track: Track }) {
+function TrackRow({
+  track,
+  isCurrent,
+  onPress,
+}: {
+  readonly track: Track;
+  readonly isCurrent: boolean;
+  readonly onPress: () => void;
+}) {
   return (
-    <View style={styles.row}>
+    <Pressable style={[styles.row, isCurrent && styles.rowCurrent]} onPress={onPress}>
       <Image
         source={track.artworkUrl ? { uri: track.artworkUrl } : undefined}
         style={styles.cover}
@@ -40,7 +50,7 @@ function TrackRow({ track }: { readonly track: Track }) {
       <ThemedText type="small" themeColor="textSecondary">
         {formatDuration(track.durationMs)}
       </ThemedText>
-    </View>
+    </Pressable>
   );
 }
 
@@ -53,6 +63,7 @@ export default function HomeScreen() {
   const theme = useTheme();
   const { available, activeSource, tracks, isLoading, isLoadingMore, hasMore, loadMore, selectSource } =
     useMusicSource();
+  const { currentTrack, isPlaying, toggleTrack } = usePlayer();
 
   if (activeSource === null) {
     return (
@@ -87,7 +98,13 @@ export default function HomeScreen() {
           }}
           data={tracks}
           keyExtractor={(track) => track.id}
-          renderItem={({ item }) => <TrackRow track={item} />}
+          renderItem={({ item }) => (
+            <TrackRow
+              track={item}
+              isCurrent={item.id === currentTrack?.id}
+              onPress={() => toggleTrack(item)}
+            />
+          )}
           ItemSeparatorComponent={Separator}
           onEndReached={hasMore ? loadMore : undefined}
           onEndReachedThreshold={0.5}
@@ -106,6 +123,18 @@ export default function HomeScreen() {
         colors={[`${theme.background}00`, theme.background]}
         style={[styles.fade, { bottom: 0, height: contentPaddingBottom }]}
       />
+
+      {currentTrack ? (
+        // Native tab bar: `insets.bottom` already covers its height, so the
+        // bar sits flush on top of it without adding TabBarHeight again.
+        <View style={[styles.playerOverlay, { bottom: insets.bottom }]}>
+          <PlayerBar
+            track={currentTrack}
+            isPlaying={isPlaying}
+            onPressPlayPause={() => toggleTrack(currentTrack)}
+          />
+        </View>
+      ) : null}
 
       <View style={[styles.dropdownOverlay, { top: overlayTop }]} pointerEvents="box-none">
         <GlassView style={styles.dropdownPlate} glassEffectStyle="regular">
@@ -169,8 +198,16 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
     backgroundColor: '#80808033',
   },
+  rowCurrent: {
+    opacity: 0.6,
+  },
   rowTitle: {
     flex: 1,
+  },
+  playerOverlay: {
+    position: 'absolute',
+    left: Spacing.three,
+    right: Spacing.three,
   },
   separator: {
     height: StyleSheet.hairlineWidth,
