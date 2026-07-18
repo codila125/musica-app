@@ -4,14 +4,20 @@ import { useEffect, useState } from 'react';
 import type { Track } from '@/shared/types/track';
 
 import { nextPlaybackAction } from '../player.service';
+import { stepQueue } from '../queue.service';
 
 export type Player = {
   readonly currentTrack: Track | null;
   readonly isPlaying: boolean;
+  readonly hasNext: boolean;
+  readonly hasPrevious: boolean;
   readonly toggleTrack: (track: Track) => void;
+  readonly playNext: () => void;
+  readonly playPrevious: () => void;
 };
 
-export function usePlayer(): Player {
+/** `queue` is the visible track list, played in the order it is shown. */
+export function usePlayer(queue: readonly Track[]): Player {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
@@ -25,6 +31,17 @@ export function usePlayer(): Player {
       console.warn('Failed to configure audio mode', error);
     });
   }, []);
+
+  function playTrack(track: Track): void {
+    setCurrentTrack(track);
+    player.replace({ uri: track.uri });
+    player.play();
+  }
+
+  function playStep(step: 1 | -1): void {
+    const track = stepQueue(queue, currentTrack?.id ?? null, step);
+    if (track) playTrack(track);
+  }
 
   function toggleTrack(track: Track): void {
     const action = nextPlaybackAction(
@@ -41,10 +58,18 @@ export function usePlayer(): Player {
       return;
     }
 
-    setCurrentTrack(track);
-    player.replace({ uri: track.uri });
-    player.play();
+    playTrack(track);
   }
 
-  return { currentTrack, isPlaying: status.playing, toggleTrack };
+  const currentTrackId = currentTrack?.id ?? null;
+
+  return {
+    currentTrack,
+    isPlaying: status.playing,
+    hasNext: stepQueue(queue, currentTrackId, 1) !== null,
+    hasPrevious: stepQueue(queue, currentTrackId, -1) !== null,
+    toggleTrack,
+    playNext: () => playStep(1),
+    playPrevious: () => playStep(-1),
+  };
 }

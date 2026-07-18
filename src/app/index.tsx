@@ -63,7 +63,8 @@ export default function HomeScreen() {
   const theme = useTheme();
   const { available, activeSource, tracks, isLoading, isLoadingMore, hasMore, loadMore, selectSource } =
     useMusicSource();
-  const { currentTrack, isPlaying, toggleTrack } = usePlayer();
+  const { currentTrack, isPlaying, hasNext, hasPrevious, toggleTrack, playNext, playPrevious } =
+    usePlayer(tracks);
 
   if (activeSource === null) {
     return (
@@ -94,7 +95,7 @@ export default function HomeScreen() {
           contentContainerStyle={{
             paddingTop: contentPaddingTop,
             paddingBottom: contentPaddingBottom,
-            paddingHorizontal: Spacing.four,
+            paddingHorizontal: Spacing.three,
           }}
           data={tracks}
           keyExtractor={(track) => track.id}
@@ -131,7 +132,11 @@ export default function HomeScreen() {
           <PlayerBar
             track={currentTrack}
             isPlaying={isPlaying}
+            hasNext={hasNext}
+            hasPrevious={hasPrevious}
             onPressPlayPause={() => toggleTrack(currentTrack)}
+            onPressNext={playNext}
+            onPressPrevious={playPrevious}
           />
         </View>
       ) : null}
@@ -206,8 +211,8 @@ const styles = StyleSheet.create({
   },
   playerOverlay: {
     position: 'absolute',
-    left: Spacing.three,
-    right: Spacing.three,
+    left: 0,
+    right: 0,
   },
   separator: {
     height: StyleSheet.hairlineWidth,

@@ -11,10 +11,22 @@ import type { Track } from '@/shared/types/track';
 type PlayerBarProps = {
   readonly track: Track;
   readonly isPlaying: boolean;
+  readonly hasNext: boolean;
+  readonly hasPrevious: boolean;
   readonly onPressPlayPause: () => void;
+  readonly onPressNext: () => void;
+  readonly onPressPrevious: () => void;
 };
 
-export function PlayerBar({ track, isPlaying, onPressPlayPause }: PlayerBarProps) {
+export function PlayerBar({
+  track,
+  isPlaying,
+  hasNext,
+  hasPrevious,
+  onPressPlayPause,
+  onPressNext,
+  onPressPrevious,
+}: PlayerBarProps) {
   const theme = useTheme();
 
   return (
@@ -30,17 +42,45 @@ export function PlayerBar({ track, isPlaying, onPressPlayPause }: PlayerBarProps
           {track.title}
         </ThemedText>
       </View>
-      <Pressable
-        onPress={onPressPlayPause}
-        hitSlop={Spacing.three}
-        accessibilityRole="button"
-        accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
-        <SymbolView
-          name={isPlaying ? 'pause.fill' : 'play.fill'}
-          size={22}
-          tintColor={theme.text}
-        />
-      </Pressable>
+      <View style={styles.controls}>
+        <Pressable
+          onPress={onPressPrevious}
+          disabled={!hasPrevious}
+          hitSlop={Spacing.two}
+          accessibilityRole="button"
+          accessibilityLabel="Previous track">
+          <SymbolView
+            name="backward.fill"
+            size={20}
+            tintColor={hasPrevious ? theme.text : theme.textSecondary}
+          />
+        </Pressable>
+
+        <Pressable
+          onPress={onPressPlayPause}
+          hitSlop={Spacing.two}
+          accessibilityRole="button"
+          accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
+          <SymbolView
+            name={isPlaying ? 'pause.fill' : 'play.fill'}
+            size={22}
+            tintColor={theme.text}
+          />
+        </Pressable>
+
+        <Pressable
+          onPress={onPressNext}
+          disabled={!hasNext}
+          hitSlop={Spacing.two}
+          accessibilityRole="button"
+          accessibilityLabel="Next track">
+          <SymbolView
+            name="forward.fill"
+            size={20}
+            tintColor={hasNext ? theme.text : theme.textSecondary}
+          />
+        </Pressable>
+      </View>
     </GlassView>
   );
 }
@@ -65,5 +105,10 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
+  },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
   },
 });
