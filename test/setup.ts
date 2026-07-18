@@ -103,6 +103,27 @@ plugin({
         loader: "js",
       }),
     );
+    // expo-file-system is a native module. Stub an always-empty cache so the
+    // player falls back to streaming and prefetching is a no-op in tests.
+    build.onLoad({ filter: /expo-file-system\/src\/index\.ts$/ }, () => ({
+      contents: `
+          export class Directory {
+            exists = true;
+            create() {}
+            list() { return []; }
+          }
+          export class File {
+            exists = false;
+            uri = '';
+            name = '';
+            delete() {}
+            async move() {}
+            static async downloadFileAsync() { return new File(); }
+          }
+          export const Paths = { cache: new Directory() };
+        `,
+      loader: "js",
+    }));
     // expo-audio is a native playback module with no test-DOM meaning. Stub a
     // silent player so screens wired to playback render and stay idle.
     build.onLoad({ filter: /expo-audio\/build\/index\.js$/ }, () => ({

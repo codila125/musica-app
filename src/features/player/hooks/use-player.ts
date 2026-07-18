@@ -1,10 +1,15 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { cacheTrack, cachedUri, pruneCache } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
 
 import { nextPlaybackAction } from '../player.service';
+import { tracksToPrefetch } from '../prefetch.service';
 import { stepQueue } from '../queue.service';
+
+/** How many tracks ahead of the current one are downloaded in the background. */
+const PREFETCH_COUNT = 2;
 
 export type Player = {
   readonly currentTrack: Track | null;
@@ -21,6 +26,9 @@ export function usePlayer(queue: readonly Track[]): Player {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
+  // `didJustFinish` stays true until the next status update, so the id of the
+  // track we already advanced from guards against advancing twice per finish.
+  const advancedFromRef = useRef<string | null>(null);
 
   useEffect(() => {
     setAudioModeAsync({
@@ -33,8 +41,10 @@ export function usePlayer(queue: readonly Track[]): Player {
   }, []);
 
   function playTrack(track: Track): void {
+    advancedFromRef.current = null;
     setCurrentTrack(track);
-    player.replace({ uri: track.uri });
+    // A prefetched copy starts instantly; otherwise stream from the source.
+    player.replace({ uri: cachedUri(track) ?? track.uri });
     player.play();
   }
 
@@ -42,6 +52,31 @@ export function usePlayer(queue: readonly Track[]): Player {
     const track = stepQueue(queue, currentTrack?.id ?? null, step);
     if (track) playTrack(track);
   }
+
+  useEffect(() => {
+    if (!status.didJustFinish) return;
+
+    const finishedId = currentTrack?.id ?? null;
+    if (finishedId === null || advancedFromRef.current === finishedId) return;
+
+    advancedFromRef.current = finishedId;
+    playStep(1);
+  });
+
+  const currentTrackId = currentTrack?.id ?? null;
+
+  // Download the next tracks so skipping forward starts without a network
+  // wait, and drop anything outside that window plus what is playing now.
+  useEffect(() => {
+    if (currentTrack === null) return;
+
+    const ahead = tracksToPrefetch(queue, currentTrack.id, PREFETCH_COUNT);
+    pruneCache([currentTrack, ...ahead]);
+
+    for (const track of ahead) {
+      void cacheTrack(track);
+    }
+  }, [queue, currentTrack]);
 
   function toggleTrack(track: Track): void {
     const action = nextPlaybackAction(
@@ -54,14 +89,13 @@ export function usePlayer(queue: readonly Track[]): Player {
       return;
     }
     if (action === 'play') {
+      advancedFromRef.current = null;
       player.play();
       return;
     }
 
     playTrack(track);
   }
-
-  const currentTrackId = currentTrack?.id ?? null;
 
   return {
     currentTrack,
