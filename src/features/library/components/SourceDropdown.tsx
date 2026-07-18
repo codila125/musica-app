@@ -56,7 +56,12 @@ export function SourceDropdown({ activeSource, available, onSelect }: SourceDrop
         />
       </Pressable>
 
-      <Modal visible={anchor !== null} transparent animationType="fade" onRequestClose={() => setAnchor(null)}>
+      <Modal
+        visible={anchor !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAnchor(null)}
+      >
         <Pressable style={styles.backdrop} onPress={() => setAnchor(null)}>
           {anchor !== null && (
             <View

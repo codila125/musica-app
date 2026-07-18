@@ -61,8 +61,16 @@ function Separator() {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const { available, activeSource, tracks, isLoading, isLoadingMore, hasMore, loadMore, selectSource } =
-    useMusicSource();
+  const {
+    available,
+    activeSource,
+    tracks,
+    isLoading,
+    isLoadingMore,
+    hasMore,
+    loadMore,
+    selectSource,
+  } = useMusicSource();
   const { currentTrack, isPlaying, hasNext, hasPrevious, toggleTrack, playNext, playPrevious } =
     usePlayer(tracks);
 

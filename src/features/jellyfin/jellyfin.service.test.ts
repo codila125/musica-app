@@ -137,11 +137,7 @@ describe('parseItemsResponse', () => {
   it('skips items missing an id or name', () => {
     // Given a payload with one valid and two malformed items
     const payload = {
-      Items: [
-        { Id: 'a1', Name: 'Good', RunTimeTicks: 0 },
-        { Id: 'a2' },
-        { Name: 'No Id' },
-      ],
+      Items: [{ Id: 'a1', Name: 'Good', RunTimeTicks: 0 }, { Id: 'a2' }, { Name: 'No Id' }],
     };
 
     // When parsed

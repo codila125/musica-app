@@ -48,7 +48,8 @@ export function PlayerBar({
           disabled={!hasPrevious}
           hitSlop={Spacing.two}
           accessibilityRole="button"
-          accessibilityLabel="Previous track">
+          accessibilityLabel="Previous track"
+        >
           <SymbolView
             name="backward.fill"
             size={20}
@@ -60,7 +61,8 @@ export function PlayerBar({
           onPress={onPressPlayPause}
           hitSlop={Spacing.two}
           accessibilityRole="button"
-          accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
+          accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+        >
           <SymbolView
             name={isPlaying ? 'pause.fill' : 'play.fill'}
             size={22}
@@ -73,7 +75,8 @@ export function PlayerBar({
           disabled={!hasNext}
           hitSlop={Spacing.two}
           accessibilityRole="button"
-          accessibilityLabel="Next track">
+          accessibilityLabel="Next track"
+        >
           <SymbolView
             name="forward.fill"
             size={20}

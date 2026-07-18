@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import {
-  fetchAudioAssets,
-  getAudioPermission,
-  requestAudioPermission,
-} from '@/lib/media-library';
+import { fetchAudioAssets, getAudioPermission, requestAudioPermission } from '@/lib/media-library';
 
 import { toTracks } from '../library.service';
 import type { MusicLibraryState } from '../library.types';

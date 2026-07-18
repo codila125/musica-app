@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-
-import type { AudioAssetRecord } from './library.types';
 import { toTrack, toTracks } from './library.service';
+import type { AudioAssetRecord } from './library.types';
 
 function makeAssetRecord(overrides: Partial<AudioAssetRecord> = {}): AudioAssetRecord {
   return {

@@ -3,8 +3,8 @@ import { Platform } from 'react-native';
 
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
-import { loadConnection } from '@/lib/secure-credentials';
 import { getAudioPermission } from '@/lib/media-library';
+import { loadConnection } from '@/lib/secure-credentials';
 
 import type { MusicSource } from '../library.types';
 import { buildAvailableSources } from '../source.service';
@@ -44,10 +44,7 @@ export function useAvailableSources(): UseAvailableSources {
     };
   }, []);
 
-  const available = useMemo(
-    () => (flags === null ? [] : buildAvailableSources(flags)),
-    [flags],
-  );
+  const available = useMemo(() => (flags === null ? [] : buildAvailableSources(flags)), [flags]);
 
   return { available, isResolving: flags === null };
 }

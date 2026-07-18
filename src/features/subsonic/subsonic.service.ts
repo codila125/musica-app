@@ -9,11 +9,7 @@ const CLIENT_NAME = 'Musica';
 /** Cover thumb size: 44px row box at 2x for retina. */
 const COVER_ART_SIZE = 88;
 
-export function buildAuthParams(auth: {
-  username: string;
-  token: string;
-  salt: string;
-}): string {
+export function buildAuthParams(auth: { username: string; token: string; salt: string }): string {
   const params = new URLSearchParams({
     u: auth.username,
     t: auth.token,

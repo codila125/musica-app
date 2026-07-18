@@ -4,8 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { MusicSourceSetting } from '@/features/library/components/MusicSourceSetting';
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
+import { MusicSourceSetting } from '@/features/library/components/MusicSourceSetting';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import { RemoteSourceSetting } from '@/shared/remote-source/RemoteSourceSetting';
 

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import {
-  buildAvailableSources,
-  isMusicSource,
-  resolveActiveSource,
-} from './source.service';
+import { buildAvailableSources, isMusicSource, resolveActiveSource } from './source.service';
 
 describe('isMusicSource', () => {
   it('accepts a known source value', () => {

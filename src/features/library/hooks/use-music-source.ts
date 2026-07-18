@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Track } from '@/shared/types/track';
-
-import type { MusicSource } from '../library.types';
 import { loadActiveSource, saveActiveSource } from '../active-source.store';
+import type { MusicSource } from '../library.types';
 import { resolveActiveSource } from '../source.service';
 import { useAvailableSources } from './use-available-sources';
 import { useTrackPages } from './use-track-pages';

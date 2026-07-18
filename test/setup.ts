@@ -7,9 +7,10 @@
  * intercept the resolved react-native/index.js and re-export its web twin.
  * happy-dom gives react-native-web a DOM to render into.
  */
-import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { plugin } from "bun";
-import { afterEach } from "bun:test";
+
+import { afterEach } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { plugin } from 'bun';
 
 GlobalRegistrator.register();
 
@@ -18,26 +19,23 @@ GlobalRegistrator.register();
 // happy-dom body pristine between tests (and across files). Import RTL here at
 // preload (after register() so it binds to the document) rather than inside a
 // hook — importing it mid-test throws, since RTL registers its own hooks.
-const { cleanup } = await import("@testing-library/react");
+const { cleanup } = await import('@testing-library/react');
 afterEach(cleanup);
 
 plugin({
-  name: "react-native-web-alias",
+  name: 'react-native-web-alias',
   setup(build) {
     build.onLoad({ filter: /react-native\/index\.js$/ }, () => ({
-      contents:
-        "export * from 'react-native-web';\nexport { default } from 'react-native-web';",
-      loader: "js",
+      contents: "export * from 'react-native-web';\nexport { default } from 'react-native-web';",
+      loader: 'js',
     }));
     // Global CSS side-effect imports have no meaning in the test DOM.
-    build.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
+    build.onLoad({ filter: /\.css$/ }, () => ({ contents: '', loader: 'js' }));
     // expo-media-library is a native module with no meaning in the test DOM.
     // Stub the surface our lib/media-library wrapper uses: permission checks
     // resolve to not-granted and queries return no assets.
-    build.onLoad(
-      { filter: /expo-media-library\/(src|build)\/index\.(ts|js)$/ },
-      () => ({
-        contents: `
+    build.onLoad({ filter: /expo-media-library\/(src|build)\/index\.(ts|js)$/ }, () => ({
+      contents: `
           export const AssetField = { MEDIA_TYPE: 'mediaType' };
           export const MediaType = { AUDIO: 'audio' };
           export class Query {
@@ -47,62 +45,49 @@ plugin({
           export async function getPermissionsAsync() { return { granted: false }; }
           export async function requestPermissionsAsync() { return { granted: false }; }
         `,
-        loader: "js",
-      }),
-    );
+      loader: 'js',
+    }));
     // expo-secure-store is a native keychain module with no test-DOM meaning.
     // Stub it as empty storage so the Jellyfin hook starts disconnected.
-    build.onLoad(
-      { filter: /expo-secure-store\/build\/SecureStore\.js$/ },
-      () => ({
-        contents: `
+    build.onLoad({ filter: /expo-secure-store\/build\/SecureStore\.js$/ }, () => ({
+      contents: `
           export async function getItemAsync() { return null; }
           export async function setItemAsync() {}
           export async function deleteItemAsync() {}
         `,
-        loader: "js",
-      }),
-    );
+      loader: 'js',
+    }));
     // expo-crypto is a native module. Stub the MD5 + random surface the
     // Subsonic adapter uses so the Settings screen renders in the test DOM.
-    build.onLoad(
-      { filter: /expo-crypto\/build\/Crypto\.js$/ },
-      () => ({
-        contents: `
+    build.onLoad({ filter: /expo-crypto\/build\/Crypto\.js$/ }, () => ({
+      contents: `
           export const CryptoDigestAlgorithm = { MD5: 'MD5' };
           export function randomUUID() { return '00000000-0000-0000-0000-000000000000'; }
           export function getRandomBytes(count) { return new Uint8Array(count); }
           export async function digestStringAsync() { return '0'.repeat(32); }
         `,
-        loader: "js",
-      }),
-    );
+      loader: 'js',
+    }));
     // expo-symbols renders native SF Symbols; no meaning in the test DOM.
     // Stub SymbolView as a passthrough view so screens using it render.
-    build.onLoad(
-      { filter: /expo-symbols\/build\/.*\.js$/ },
-      () => ({
-        contents: `
+    build.onLoad({ filter: /expo-symbols\/build\/.*\.js$/ }, () => ({
+      contents: `
           import React from 'react';
           import { View } from 'react-native-web';
           export const SymbolView = (props) => React.createElement(View, props);
         `,
-        loader: "js",
-      }),
-    );
+      loader: 'js',
+    }));
     // expo-image pulls Flow-typed RN internals bun can't parse. Stub Image as
     // a passthrough view so lists rendering cover art work in the test DOM.
-    build.onLoad(
-      { filter: /expo-image\/src\/index\.ts$/ },
-      () => ({
-        contents: `
+    build.onLoad({ filter: /expo-image\/src\/index\.ts$/ }, () => ({
+      contents: `
           import React from 'react';
           import { View } from 'react-native-web';
           export const Image = (props) => React.createElement(View, props);
         `,
-        loader: "js",
-      }),
-    );
+      loader: 'js',
+    }));
     // expo-file-system is a native module. Stub an always-empty cache so the
     // player falls back to streaming and prefetching is a no-op in tests.
     build.onLoad({ filter: /expo-file-system\/src\/index\.ts$/ }, () => ({
@@ -122,7 +107,7 @@ plugin({
           }
           export const Paths = { cache: new Directory() };
         `,
-      loader: "js",
+      loader: 'js',
     }));
     // expo-audio is a native playback module with no test-DOM meaning. Stub a
     // silent player so screens wired to playback render and stay idle.
@@ -130,20 +115,20 @@ plugin({
       contents: `
           const player = {
             play() {}, pause() {}, replace() {}, async seekTo() {},
+            setActiveForLockScreen() {}, updateLockScreenMetadata() {},
+            clearLockScreenControls() {},
             playing: false, paused: true, currentTime: 0, duration: 0,
           };
           export const useAudioPlayer = () => player;
           export const useAudioPlayerStatus = () => ({ playing: false, isLoaded: true });
           export async function setAudioModeAsync() {}
         `,
-      loader: "js",
+      loader: 'js',
     }));
     // safe-area-context pulls in Flow-typed RN internals bun can't parse.
     // Stub it with passthrough views + zero insets (its usual test mock).
-    build.onLoad(
-      { filter: /react-native-safe-area-context\/lib\/.*index\.js$/ },
-      () => ({
-        contents: `
+    build.onLoad({ filter: /react-native-safe-area-context\/lib\/.*index\.js$/ }, () => ({
+      contents: `
           import React from 'react';
           import { View } from 'react-native-web';
           const insets = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -157,8 +142,7 @@ plugin({
           export const useSafeAreaFrame = () => frame;
           export const initialWindowMetrics = { insets, frame };
         `,
-        loader: "js",
-      }),
-    );
+      loader: 'js',
+    }));
   },
 });

@@ -3,8 +3,8 @@ import * as Crypto from 'expo-crypto';
 import { authenticate, fetchAudioCount, fetchItems } from '@/lib/jellyfin';
 import { normalizeServerUrl } from '@/shared/remote-source/normalize-url';
 import type {
-  RemoteSourceAdapter,
   RemoteCredentials,
+  RemoteSourceAdapter,
   TrackPage,
 } from '@/shared/remote-source/remote-source.types';
 

@@ -16,9 +16,7 @@ function toHex(bytes: Uint8Array): string {
 }
 
 /** Subsonic token auth: salt is random, token = md5(password + salt). */
-export async function createAuth(
-  password: string,
-): Promise<{ salt: string; token: string }> {
+export async function createAuth(password: string): Promise<{ salt: string; token: string }> {
   const salt = toHex(Crypto.getRandomBytes(8));
   const token = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.MD5, password + salt);
   return { salt, token };
@@ -47,9 +45,7 @@ export async function ping(
   }
 }
 
-export async function fetchScanCount(
-  connection: SubsonicConnection,
-): Promise<ParseResult<number>> {
+export async function fetchScanCount(connection: SubsonicConnection): Promise<ParseResult<number>> {
   const params = buildAuthParams({
     username: connection.username,
     token: connection.token,

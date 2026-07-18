@@ -74,7 +74,9 @@ describe('parsePingResponse', () => {
 describe('parseScanCount', () => {
   it('reads the scanned media count', () => {
     // Given a scan-status response with a count
-    const payload = { 'subsonic-response': { status: 'ok', scanStatus: { scanning: false, count: 1234 } } };
+    const payload = {
+      'subsonic-response': { status: 'ok', scanStatus: { scanning: false, count: 1234 } },
+    };
 
     // When parsed
     const result = parseScanCount(payload);

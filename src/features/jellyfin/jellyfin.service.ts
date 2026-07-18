@@ -82,7 +82,9 @@ export function buildAuthHeader(options: { deviceId: string; token?: string }): 
   return `MediaBrowser ${fields.join(', ')}`;
 }
 
-export function parseAuthResponse(payload: unknown): ParseResult<{ token: string; userId: string }> {
+export function parseAuthResponse(
+  payload: unknown,
+): ParseResult<{ token: string; userId: string }> {
   if (typeof payload !== 'object' || payload === null) {
     return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
   }

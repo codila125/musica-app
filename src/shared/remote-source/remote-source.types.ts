@@ -13,9 +13,7 @@ export type ConnectOutcome<C> =
   | { ok: true; connection: C; trackCount: number }
   | { ok: false; error: string };
 
-export type ReconnectOutcome =
-  | { ok: true; trackCount: number }
-  | { ok: false };
+export type ReconnectOutcome = { ok: true; trackCount: number } | { ok: false };
 
 /** Per-service plug-in: the only code that differs between Jellyfin, Subsonic, … */
 export type RemoteSourceAdapter<C extends RemoteConnectionBase> = {

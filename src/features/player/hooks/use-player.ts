@@ -1,7 +1,7 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
 
-import { cacheTrack, cachedUri, pruneCache } from '@/lib/track-cache';
+import { cachedUri, cacheTrack, pruneCache } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
 
 import { nextPlaybackAction } from '../player.service';
@@ -77,6 +77,25 @@ export function usePlayer(queue: readonly Track[]): Player {
       void cacheTrack(track);
     }
   }, [queue, currentTrack]);
+
+  // Hand the current track to the OS so it shows on the lock screen and in
+  // Control Center. Requires `interruptionMode: 'doNotMix'`, set above.
+  useEffect(() => {
+    if (currentTrack === null) return;
+
+    player.setActiveForLockScreen(
+      true,
+      {
+        title: currentTrack.title,
+        ...(currentTrack.artworkUrl ? { artworkUrl: currentTrack.artworkUrl } : {}),
+      },
+      // expo-audio registers no next/previous remote commands, so the lock
+      // screen offers seek instead of track skip.
+      { showSeekForward: true, showSeekBackward: true },
+    );
+  }, [player, currentTrack]);
+
+  useEffect(() => () => player.clearLockScreenControls(), [player]);
 
   function toggleTrack(track: Track): void {
     const action = nextPlaybackAction(

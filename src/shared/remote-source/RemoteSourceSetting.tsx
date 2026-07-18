@@ -14,10 +14,7 @@ type RemoteSourceSettingProps<C extends RemoteConnectionBase> = {
   readonly adapter: RemoteSourceAdapter<C>;
 };
 
-function triggerLabel(
-  name: string,
-  state: ReturnType<typeof useRemoteSource>['state'],
-): string {
+function triggerLabel(name: string, state: ReturnType<typeof useRemoteSource>['state']): string {
   if (state.status === 'checking') return 'Checking…';
   if (state.status === 'connected') return `${name} · ${state.trackCount} tracks`;
   return `Connect ${name}`;

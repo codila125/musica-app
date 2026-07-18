@@ -46,8 +46,8 @@ bun run android        # run on Android
 bun test               # run all tests
 bun test --watch       # TDD loop
 bun run typecheck      # tsc --noEmit
-bun run lint           # eslint
-bun run format         # prettier write
+bun run lint           # biome lint
+bun run format         # biome check --write
 ```
 
 Before any commit: `bun run typecheck && bun run lint && bun test` must pass.

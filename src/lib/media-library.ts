@@ -1,8 +1,8 @@
 import {
   AssetField,
+  getPermissionsAsync,
   MediaType,
   Query,
-  getPermissionsAsync,
   requestPermissionsAsync,
 } from 'expo-media-library';
 
