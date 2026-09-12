@@ -11,6 +11,7 @@ import { MaxContentWidth, Spacing, TabBarHeight } from '@/constants/theme';
 import { SourceDropdown } from '@/features/library/components/SourceDropdown';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
 import { PlayerBar } from '@/features/player/components/PlayerBar';
+import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { usePlayer } from '@/features/player/hooks/use-player';
 import { useTheme } from '@/hooks/use-theme';
 import type { Track } from '@/shared/types/track';
@@ -71,8 +72,17 @@ export default function HomeScreen() {
     loadMore,
     selectSource,
   } = useMusicSource();
-  const { currentTrack, isPlaying, hasNext, hasPrevious, toggleTrack, playNext, playPrevious } =
-    usePlayer(tracks);
+  const {
+    currentTrack,
+    isPlaying,
+    hasNext,
+    hasPrevious,
+    isShuffled,
+    toggleTrack,
+    playNext,
+    playPrevious,
+    toggleShuffle,
+  } = usePlayer(tracks);
 
   if (activeSource === null) {
     return (
@@ -157,6 +167,12 @@ export default function HomeScreen() {
             onSelect={selectSource}
           />
         </GlassView>
+
+        <ShuffleButton
+          isShuffled={isShuffled}
+          onPress={toggleShuffle}
+          style={styles.shuffleHost}
+        />
       </View>
     </ThemedView>
   );
@@ -197,6 +213,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.four,
     overflow: 'hidden',
+  },
+  // Pinned to the right edge so the dropdown stays centred in the overlay.
+  shuffleHost: {
+    position: 'absolute',
+    right: 0,
+    height: TabBarHeight,
   },
   row: {
     flexDirection: 'row',

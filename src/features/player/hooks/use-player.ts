@@ -1,5 +1,5 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { cachedUri, cacheTrack, pruneCache } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
@@ -7,6 +7,7 @@ import type { Track } from '@/shared/types/track';
 import { nextPlaybackAction } from '../player.service';
 import { tracksToPrefetch } from '../prefetch.service';
 import { stepQueue } from '../queue.service';
+import { shuffleTracks } from '../shuffle.service';
 
 /** How many tracks ahead of the current one are downloaded in the background. */
 const PREFETCH_COUNT = 2;
@@ -16,16 +17,23 @@ export type Player = {
   readonly isPlaying: boolean;
   readonly hasNext: boolean;
   readonly hasPrevious: boolean;
+  readonly isShuffled: boolean;
+  readonly toggleShuffle: () => void;
   readonly toggleTrack: (track: Track) => void;
   readonly playNext: () => void;
   readonly playPrevious: () => void;
 };
 
-/** `queue` is the visible track list, played in the order it is shown. */
-export function usePlayer(queue: readonly Track[]): Player {
+/** `tracks` is the visible list; playback follows it unless shuffle is on. */
+export function usePlayer(tracks: readonly Track[]): Player {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
+  const [isShuffled, setIsShuffled] = useState(false);
+
+  // Everything downstream — stepping, prefetching — reads this order, so
+  // shuffling reorders playback without touching the list on screen.
+  const queue = useMemo(() => (isShuffled ? shuffleTracks(tracks) : tracks), [tracks, isShuffled]);
   // `didJustFinish` stays true until the next status update, so the id of the
   // track we already advanced from guards against advancing twice per finish.
   const advancedFromRef = useRef<string | null>(null);
@@ -43,8 +51,16 @@ export function usePlayer(queue: readonly Track[]): Player {
   function playTrack(track: Track): void {
     advancedFromRef.current = null;
     setCurrentTrack(track);
-    // A prefetched copy starts instantly; otherwise stream from the source.
+    // Register controls before playback so Android can bind its media service.
     player.replace({ uri: cachedUri(track) ?? track.uri });
+    player.setActiveForLockScreen(
+      true,
+      {
+        title: track.title,
+        ...(track.artworkUrl ? { artworkUrl: track.artworkUrl } : {}),
+      },
+      { showSeekForward: true, showSeekBackward: true },
+    );
     player.play();
   }
 
@@ -78,25 +94,6 @@ export function usePlayer(queue: readonly Track[]): Player {
     }
   }, [queue, currentTrack]);
 
-  // Hand the current track to the OS so it shows on the lock screen and in
-  // Control Center. Requires `interruptionMode: 'doNotMix'`, set above.
-  useEffect(() => {
-    if (currentTrack === null) return;
-
-    player.setActiveForLockScreen(
-      true,
-      {
-        title: currentTrack.title,
-        ...(currentTrack.artworkUrl ? { artworkUrl: currentTrack.artworkUrl } : {}),
-      },
-      // expo-audio registers no next/previous remote commands, so the lock
-      // screen offers seek instead of track skip.
-      { showSeekForward: true, showSeekBackward: true },
-    );
-  }, [player, currentTrack]);
-
-  useEffect(() => () => player.clearLockScreenControls(), [player]);
-
   function toggleTrack(track: Track): void {
     const action = nextPlaybackAction(
       { currentTrackId: currentTrack?.id ?? null, isPlaying: status.playing },
@@ -121,6 +118,8 @@ export function usePlayer(queue: readonly Track[]): Player {
     isPlaying: status.playing,
     hasNext: stepQueue(queue, currentTrackId, 1) !== null,
     hasPrevious: stepQueue(queue, currentTrackId, -1) !== null,
+    isShuffled,
+    toggleShuffle: () => setIsShuffled((shuffled) => !shuffled),
     toggleTrack,
     playNext: () => playStep(1),
     playPrevious: () => playStep(-1),

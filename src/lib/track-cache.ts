@@ -4,6 +4,7 @@ import type { Track } from '@/shared/types/track';
 
 const CACHE_DIRECTORY_NAME = 'tracks';
 const FALLBACK_EXTENSION = 'mp3';
+const inFlightDownloads = new Map<string, Promise<string | null>>();
 
 function cacheDirectory(): Directory {
   const directory = new Directory(Paths.cache, CACHE_DIRECTORY_NAME);
@@ -35,25 +36,41 @@ export function cachedUri(track: Track): string | null {
   return file.exists ? file.uri : null;
 }
 
-/** Downloads a track into the cache. Resolves to its local URI, or null on failure. */
-export async function cacheTrack(track: Track): Promise<string | null> {
-  const existing = cachedUri(track);
-  if (existing) return existing;
-
-  // Android streams the body straight to the destination, so a failed download
-  // leaves a truncated file behind. Download to a sibling and move it into
-  // place only on success, so a track under its real name is always complete.
+async function downloadTrack(track: Track): Promise<string | null> {
   const partial = partialFileFor(track);
+  const destination = fileFor(track);
 
   try {
+    // Android streams the body straight to the destination, so a failed
+    // download leaves a truncated file behind. Download to a sibling and move
+    // it into place only on success.
     const downloaded = await File.downloadFileAsync(track.uri, partial, { idempotent: true });
-    await downloaded.move(fileFor(track), { overwrite: true });
-    return downloaded.uri;
+    await downloaded.move(destination, { overwrite: true });
+    return destination.uri;
   } catch (error) {
     // A failed prefetch is not fatal — playback falls back to streaming.
     if (partial.exists) partial.delete();
     console.warn(`Failed to cache track ${track.id}`, error);
     return null;
+  }
+}
+
+/** Downloads a track into the cache. Resolves to its local URI, or null on failure. */
+export async function cacheTrack(track: Track): Promise<string | null> {
+  const existing = cachedUri(track);
+  if (existing) return existing;
+
+  const key = fileNameFor(track);
+  const inFlight = inFlightDownloads.get(key);
+  if (inFlight) return inFlight;
+
+  const download = downloadTrack(track);
+  inFlightDownloads.set(key, download);
+
+  try {
+    return await download;
+  } finally {
+    if (inFlightDownloads.get(key) === download) inFlightDownloads.delete(key);
   }
 }
 
@@ -64,6 +81,7 @@ export function pruneCache(keepTracks: readonly Track[]): void {
   const keepFileNames = new Set(
     keepTracks.flatMap((track) => [fileNameFor(track), `${fileNameFor(track)}.part`]),
   );
+  for (const key of inFlightDownloads.keys()) keepFileNames.add(`${key}.part`);
 
   for (const entry of cacheDirectory().list()) {
     if (entry instanceof File && !keepFileNames.has(entry.name)) entry.delete();

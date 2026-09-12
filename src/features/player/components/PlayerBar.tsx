@@ -1,7 +1,7 @@
 import { GlassView } from 'expo-glass-effect';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -30,7 +30,10 @@ export function PlayerBar({
   const theme = useTheme();
 
   return (
-    <GlassView style={styles.bar} glassEffectStyle="regular">
+    <GlassView
+      style={[styles.bar, Platform.OS === 'android' && { backgroundColor: theme.backgroundElement }]}
+      glassEffectStyle="regular"
+    >
       <Image
         source={track.artworkUrl ? { uri: track.artworkUrl } : undefined}
         style={styles.cover}
@@ -51,7 +54,7 @@ export function PlayerBar({
           accessibilityLabel="Previous track"
         >
           <SymbolView
-            name="backward.fill"
+            name={{ ios: 'backward.fill', android: 'skip_previous', web: 'skip_previous' }}
             size={20}
             tintColor={hasPrevious ? theme.text : theme.textSecondary}
           />
@@ -64,7 +67,11 @@ export function PlayerBar({
           accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
         >
           <SymbolView
-            name={isPlaying ? 'pause.fill' : 'play.fill'}
+            name={{
+              ios: isPlaying ? 'pause.fill' : 'play.fill',
+              android: isPlaying ? 'pause' : 'play_arrow',
+              web: isPlaying ? 'pause' : 'play_arrow',
+            }}
             size={22}
             tintColor={theme.text}
           />
@@ -78,7 +85,7 @@ export function PlayerBar({
           accessibilityLabel="Next track"
         >
           <SymbolView
-            name="forward.fill"
+            name={{ ios: 'forward.fill', android: 'skip_next', web: 'skip_next' }}
             size={20}
             tintColor={hasNext ? theme.text : theme.textSecondary}
           />

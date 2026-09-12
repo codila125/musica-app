@@ -88,6 +88,30 @@ plugin({
         `,
       loader: 'js',
     }));
+    // @expo/ui's SwiftUI entry pulls in expo internals that expect a native
+    // runtime. Stub the surface the home screen uses as passthrough views so
+    // the native shuffle button renders as a plain pressable in the test DOM.
+    build.onLoad({ filter: /@expo\/ui\/src\/swift-ui\/index\.tsx$/ }, () => ({
+      contents: `
+          import React from 'react';
+          import { View, Pressable } from 'react-native-web';
+          export const Host = (props) => React.createElement(View, props);
+          export const Button = ({ onPress, children }) =>
+            React.createElement(Pressable, { onPress }, children);
+          export const Image = (props) => React.createElement(View, props);
+        `,
+      loader: 'js',
+    }));
+    // Modifier factories only describe native styling, so they are inert here.
+    build.onLoad({ filter: /@expo\/ui\/src\/swift-ui\/modifiers\/index\.ts$/ }, () => ({
+      contents: `
+          const noop = () => ({});
+          export const buttonStyle = noop;
+          export const buttonBorderShape = noop;
+          export const accessibilityLabel = noop;
+        `,
+      loader: 'js',
+    }));
     // expo-file-system is a native module. Stub an always-empty cache so the
     // player falls back to streaming and prefetching is a no-op in tests.
     build.onLoad({ filter: /expo-file-system\/src\/index\.ts$/ }, () => ({
