@@ -45,6 +45,8 @@
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
     "lint": "biome lint src test",
     "format": "biome check --write src test",
     "typecheck": "tsc --noEmit",
