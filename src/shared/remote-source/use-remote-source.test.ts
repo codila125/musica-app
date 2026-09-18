@@ -3,9 +3,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type {
   ConnectOutcome,
+  ReconnectOutcome,
   RemoteCredentials,
   RemoteSourceAdapter,
-  ReconnectOutcome,
 } from './remote-source.contract';
 
 type TestConnection = { readonly serverUrl: string; readonly session: string };

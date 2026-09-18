@@ -1,8 +1,8 @@
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
-import { Spacing } from '@/shared/theme';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
+import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 
 type TrackListProps = {

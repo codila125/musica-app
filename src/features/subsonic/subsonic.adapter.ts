@@ -1,4 +1,3 @@
-import { createAuth, fetchScanCount, fetchSongs, ping } from './subsonic.client';
 import { normalizeServerUrl } from '@/shared/remote-source/normalize-url';
 import { unwrapParseResult } from '@/shared/remote-source/parse-result';
 import type {
@@ -6,6 +5,7 @@ import type {
   RemoteSourceAdapter,
   TrackPage,
 } from '@/shared/remote-source/remote-source.contract';
+import { createAuth, fetchScanCount, fetchSongs, ping } from './subsonic.client';
 
 import type { SubsonicConnection } from './subsonic.types';
 

@@ -15,6 +15,17 @@ describe('ShuffleButton', () => {
     expect(screen.getByTestId('shuffle-icon')).toBeTruthy();
   });
 
+  it('exposes the native shuffle button for automation', () => {
+    // Given a shuffle button
+    const handlePress = () => {};
+
+    // When it renders
+    render(<ShuffleButton isShuffled={false} onPress={handlePress} />);
+
+    // Then the native button has a stable identifier
+    expect(screen.getByTestId('shuffle-button')).toBeTruthy();
+  });
+
   it('calls the handler when pressed', () => {
     // Given a shuffle button with a press handler
     let pressCount = 0;
@@ -24,7 +35,7 @@ describe('ShuffleButton', () => {
 
     // When the button is pressed
     render(<ShuffleButton isShuffled={false} onPress={handlePress} />);
-    fireEvent.click(screen.getByLabelText('Shuffle off'));
+    fireEvent.click(screen.getByTestId('shuffle-button'));
 
     // Then the handler runs once
     expect(pressCount).toBe(1);

@@ -1,5 +1,5 @@
-import { SafeAreaView } from 'react-native-screens/experimental';
 import { StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-screens/experimental';
 
 import { PlayerBar, type PlayerBarProps } from './PlayerBar';
 

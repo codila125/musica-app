@@ -90,7 +90,9 @@ describe('useMusicLibrary', () => {
     // Then the scanned track is ready
     expect(result.current.state).toEqual({
       status: 'ready',
-      tracks: [{ id: 'one', uri: 'file:///music/one.mp3', title: 'one', durationMs: 1000, format: 'MP3' }],
+      tracks: [
+        { id: 'one', uri: 'file:///music/one.mp3', title: 'one', durationMs: 1000, format: 'MP3' },
+      ],
     });
   });
 

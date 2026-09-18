@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-
-import { RemoteSourceMessage } from '@/shared/remote-source/messages';
-
-import { createAuth, fetchScanCount, fetchSongs, ping } from './subsonic.client';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
+import { RemoteSourceMessage } from '@/shared/remote-source/messages';
+import { createAuth, fetchScanCount, fetchSongs, ping } from './subsonic.client';
 
 const originalFetch = globalThis.fetch;
 
@@ -103,10 +101,9 @@ describe('fetchScanCount', () => {
   it('returns the scan count from a successful response', async () => {
     // Given a successful scan-status response
     respondWith(
-      new Response(
-        JSON.stringify({ 'subsonic-response': { scanStatus: { count: 1234 } } }),
-        { status: 200 },
-      ),
+      new Response(JSON.stringify({ 'subsonic-response': { scanStatus: { count: 1234 } } }), {
+        status: 200,
+      }),
     );
 
     // When the scan count is fetched

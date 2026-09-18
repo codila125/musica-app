@@ -1,13 +1,12 @@
 import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { ThemedText } from '@/shared/components/ThemedText';
-import { ThemedView } from '@/shared/components/ThemedView';
-import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import { MusicSourceSetting } from '@/features/library/components/MusicSourceSetting';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
+import { ThemedText } from '@/shared/components/ThemedText';
+import { ThemedView } from '@/shared/components/ThemedView';
 import { RemoteSourceSetting } from '@/shared/remote-source/RemoteSourceSetting';
+import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 
 export default function SettingsScreen() {
   return (

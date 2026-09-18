@@ -25,10 +25,9 @@ function respondInOrder(responses: readonly Response[]): void {
 }
 
 function makeCountResponse(count: number): Response {
-  return new Response(
-    JSON.stringify({ 'subsonic-response': { scanStatus: { count } } }),
-    { status: 200 },
-  );
+  return new Response(JSON.stringify({ 'subsonic-response': { scanStatus: { count } } }), {
+    status: 200,
+  });
 }
 
 afterEach(() => {

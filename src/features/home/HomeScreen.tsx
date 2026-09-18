@@ -2,16 +2,15 @@ import { GlassView } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { ThemedText } from '@/shared/components/ThemedText';
-import { ThemedView } from '@/shared/components/ThemedView';
-import { HAS_NATIVE_GLASS_EFFECT, MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import { SourceDropdown } from '@/features/library/components/SourceDropdown';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
 import { PlayerBarOverlay } from '@/features/player/components/PlayerBarOverlay';
 import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { usePlayer } from '@/features/player/hooks/use-player';
+import { ThemedText } from '@/shared/components/ThemedText';
+import { ThemedView } from '@/shared/components/ThemedView';
 import { useTheme } from '@/shared/hooks/use-theme';
+import { HAS_NATIVE_GLASS_EFFECT, MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import { TrackList } from './components/TrackList';
 
 export function HomeScreen() {

@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-
-import { authenticate, fetchAudioCount, fetchItems } from './jellyfin.client';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
+import { authenticate, fetchAudioCount, fetchItems } from './jellyfin.client';
 
 const originalFetch = globalThis.fetch;
 

@@ -97,8 +97,8 @@ plugin({
           import React from 'react';
           import { View, Pressable } from 'react-native-web';
           export const Host = (props) => React.createElement(View, props);
-          export const Button = ({ onPress, children }) =>
-            React.createElement(Pressable, { onPress }, children);
+          export const Button = ({ onPress, children, ...props }) =>
+            React.createElement(Pressable, { onPress, ...props }, children);
           export const Image = (props) => React.createElement(View, props);
         `,
       loader: 'js',
@@ -109,7 +109,9 @@ plugin({
           const noop = () => ({});
           export const buttonStyle = noop;
           export const buttonBorderShape = noop;
+          export const frame = noop;
           export const accessibilityLabel = noop;
+          export const accessibilityValue = noop;
         `,
       loader: 'js',
     }));
@@ -171,8 +173,10 @@ plugin({
     }));
     // react-native-screens experimental safe-area views are native-only. Stub
     // the layout surface so the player overlay can render in the test DOM.
-    build.onLoad({ filter: /react-native-screens\/lib\/commonjs\/experimental\/index\.js$/ }, () => ({
-      contents: `
+    build.onLoad(
+      { filter: /react-native-screens\/lib\/commonjs\/experimental\/index\.js$/ },
+      () => ({
+        contents: `
           import React from 'react';
           import { View } from 'react-native-web';
           export const SafeAreaView = ({ children, edges, ...props }) =>
@@ -185,7 +189,8 @@ plugin({
               children,
             );
         `,
-      loader: 'js',
-    }));
+        loader: 'js',
+      }),
+    );
   },
 });

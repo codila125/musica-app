@@ -4,8 +4,8 @@ import { useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
-import { Spacing, TabBarHeight } from '@/shared/theme';
 import { useTheme } from '@/shared/hooks/use-theme';
+import { Spacing, TabBarHeight } from '@/shared/theme';
 
 import type { MusicSource } from '../library.types';
 import { SOURCE_LABEL } from '../source.service';

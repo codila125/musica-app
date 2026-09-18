@@ -119,9 +119,10 @@ describe('useTrackPages', () => {
     // Given a saved Jellyfin connection and one remote item
     savedConnection = makeJellyfinConnection();
     globalThis.fetch = Object.assign(
-      async () => new Response(JSON.stringify({ Items: [{ Id: 'remote-1', Name: 'Remote One' }] }), {
-        status: 200,
-      }),
+      async () =>
+        new Response(JSON.stringify({ Items: [{ Id: 'remote-1', Name: 'Remote One' }] }), {
+          status: 200,
+        }),
       { preconnect: originalFetch.preconnect },
     );
 

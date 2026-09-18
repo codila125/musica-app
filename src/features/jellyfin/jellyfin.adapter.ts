@@ -1,6 +1,4 @@
 import * as Crypto from 'expo-crypto';
-
-import { authenticate, fetchAudioCount, fetchItems } from './jellyfin.client';
 import { normalizeServerUrl } from '@/shared/remote-source/normalize-url';
 import { unwrapParseResult } from '@/shared/remote-source/parse-result';
 import type {
@@ -8,6 +6,7 @@ import type {
   RemoteSourceAdapter,
   TrackPage,
 } from '@/shared/remote-source/remote-source.contract';
+import { authenticate, fetchAudioCount, fetchItems } from './jellyfin.client';
 
 import type { JellyfinConnection } from './jellyfin.types';
 

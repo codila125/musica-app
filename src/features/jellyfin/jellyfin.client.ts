@@ -6,14 +6,10 @@ import {
 } from '@/features/jellyfin/jellyfin.service';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
-import type {
-  RemoteCredentials,
-  TrackPage,
-} from '@/shared/remote-source/remote-source.contract';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
-import type { Track } from '@/shared/types/track';
-
 import { readJson } from '@/shared/remote-source/read-json';
+import type { RemoteCredentials, TrackPage } from '@/shared/remote-source/remote-source.contract';
+import type { Track } from '@/shared/types/track';
 
 export async function authenticate(
   credentials: RemoteCredentials,

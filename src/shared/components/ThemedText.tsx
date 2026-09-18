@@ -1,7 +1,6 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
-
-import type { ThemeColor } from '@/shared/theme';
 import { useTheme } from '@/shared/hooks/use-theme';
+import type { ThemeColor } from '@/shared/theme';
 
 type ThemedTextProps = TextProps & {
   type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle';

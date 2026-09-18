@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-
-import { jellyfinAdapter } from './jellyfin.adapter';
 import type { RemoteCredentials } from '@/shared/remote-source/remote-source.contract';
+import { jellyfinAdapter } from './jellyfin.adapter';
 
 const originalFetch = globalThis.fetch;
 const CREDENTIALS: RemoteCredentials = {

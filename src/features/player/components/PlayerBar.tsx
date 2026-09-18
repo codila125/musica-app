@@ -3,9 +3,9 @@ import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
-import { HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
-import { useTheme } from '@/shared/hooks/use-theme';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
+import { useTheme } from '@/shared/hooks/use-theme';
+import { HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 
 export type PlayerBarProps = {
