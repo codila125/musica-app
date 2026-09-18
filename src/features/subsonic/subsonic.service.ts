@@ -1,5 +1,5 @@
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
-import type { ParseResult } from '@/shared/remote-source/remote-source.types';
+import type { ParseResult } from '@/shared/remote-source/parse-result';
 import type { Track } from '@/shared/types/track';
 
 import type { SubsonicConnection } from './subsonic.types';
@@ -47,7 +47,7 @@ export function parseScanCount(payload: unknown): ParseResult<number> {
   const scanStatus = body?.scanStatus as Record<string, unknown> | undefined;
   const count = scanStatus?.count;
   if (typeof count !== 'number') {
-    return { ok: false, error: 'Could not read the track count.' };
+    return { ok: false, error: RemoteSourceMessage.trackCountUnavailable };
   }
   return { ok: true, value: count };
 }

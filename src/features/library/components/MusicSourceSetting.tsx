@@ -1,10 +1,10 @@
 import { Button, Host } from '@expo/ui';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { ThemedText } from '@/shared/components/ThemedText';
+import { ThemedView } from '@/shared/components/ThemedView';
+import { useTheme } from '@/shared/hooks/use-theme';
+import { SETTINGS_STYLES } from '@/shared/settings-styles';
 
 import { useMusicLibrary } from '../hooks/use-music-library';
 
@@ -13,14 +13,14 @@ export function MusicSourceSetting() {
   const theme = useTheme();
 
   return (
-    <ThemedView type="backgroundElement" style={styles.container}>
+    <ThemedView type="backgroundElement" style={SETTINGS_STYLES.card}>
       <ThemedText type="smallBold">Local music</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Musica reads the audio already on this device.
       </ThemedText>
 
       {state.status === 'idle' && (
-        <Host matchContents style={styles.button}>
+        <Host matchContents style={SETTINGS_STYLES.action}>
           <Button variant="filled" onPress={requestAccess} label="Grant access" />
         </Host>
       )}
@@ -33,6 +33,18 @@ export function MusicSourceSetting() {
         </ThemedText>
       )}
 
+      {state.status === 'error' && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {state.message}
+        </ThemedText>
+      )}
+
+      {(state.status === 'denied' || state.status === 'error') && (
+        <Host matchContents style={SETTINGS_STYLES.action}>
+          <Button variant="filled" onPress={requestAccess} label="Try again" />
+        </Host>
+      )}
+
       {state.status === 'ready' && (
         <ThemedText type="small" themeColor="textSecondary">
           {state.tracks.length} tracks found.
@@ -41,16 +53,3 @@ export function MusicSourceSetting() {
     </ThemedView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    alignSelf: 'stretch',
-    gap: Spacing.two,
-    padding: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-  button: {
-    alignSelf: 'flex-start',
-    marginTop: Spacing.two,
-  },
-});

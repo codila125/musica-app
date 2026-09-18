@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { clearConnection, loadConnection, saveConnection } from '@/lib/secure-credentials';
+import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
 
+import { RemoteSourceMessage } from './messages';
 import type {
-  ConnectResult,
   RemoteConnectionBase,
   RemoteCredentials,
   RemoteSourceAdapter,
-  RemoteSourceState,
-} from './remote-source.types';
+} from './remote-source.contract';
+import type { ConnectResult, RemoteSourceState } from './remote-source.state';
 
 type UseRemoteSource = {
   readonly state: RemoteSourceState;
@@ -23,46 +24,64 @@ export function useRemoteSource<C extends RemoteConnectionBase>(
 
   const connect = useCallback(
     async (credentials: RemoteCredentials): Promise<ConnectResult> => {
-      const outcome = await adapter.connect(credentials);
-      if (!outcome.ok) {
-        return { ok: false, error: outcome.error };
+      try {
+        const outcome = await adapter.connect(credentials);
+        if (!outcome.ok) {
+          return { ok: false, error: outcome.error };
+        }
+        await saveConnection(adapter.storageKey, outcome.connection);
+        setState({
+          status: 'connected',
+          serverUrl: outcome.connection.serverUrl,
+          trackCount: outcome.trackCount,
+        });
+        notifySourceAvailabilityChanged();
+        return { ok: true };
+      } catch (error) {
+        console.warn(`Failed to connect to ${adapter.name}`, error);
+        setState({ status: 'disconnected' });
+        return { ok: false, error: RemoteSourceMessage.unreachable };
       }
-      await saveConnection(adapter.storageKey, outcome.connection);
-      setState({
-        status: 'connected',
-        serverUrl: outcome.connection.serverUrl,
-        trackCount: outcome.trackCount,
-      });
-      return { ok: true };
     },
     [adapter],
   );
 
   const disconnect = useCallback(async () => {
-    await clearConnection(adapter.storageKey);
-    setState({ status: 'disconnected' });
+    try {
+      await clearConnection(adapter.storageKey);
+      setState({ status: 'disconnected' });
+      notifySourceAvailabilityChanged();
+    } catch (error) {
+      console.warn(`Failed to disconnect from ${adapter.name}`, error);
+      throw new Error('Could not disconnect. Try again.');
+    }
   }, [adapter]);
 
   useEffect(() => {
     let active = true;
     void (async () => {
-      const connection = await loadConnection<C>(adapter.storageKey);
-      if (!active) {
-        return;
+      try {
+        const connection = await loadConnection<C>(adapter.storageKey);
+        if (!active) return;
+        if (connection === null) {
+          setState({ status: 'disconnected' });
+          return;
+        }
+        const outcome = await adapter.reconnect(connection);
+        if (!active) return;
+        setState(
+          outcome.ok
+            ? {
+                status: 'connected',
+                serverUrl: connection.serverUrl,
+                trackCount: outcome.trackCount,
+              }
+            : { status: 'disconnected' },
+        );
+      } catch (error) {
+        console.warn(`Failed to restore ${adapter.name} connection`, error);
+        if (active) setState({ status: 'disconnected' });
       }
-      if (connection === null) {
-        setState({ status: 'disconnected' });
-        return;
-      }
-      const outcome = await adapter.reconnect(connection);
-      if (!active) {
-        return;
-      }
-      setState(
-        outcome.ok
-          ? { status: 'connected', serverUrl: connection.serverUrl, trackCount: outcome.trackCount }
-          : { status: 'disconnected' },
-      );
     })();
     return () => {
       active = false;

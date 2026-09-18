@@ -1,10 +1,11 @@
-import { createAuth, fetchScanCount, fetchSongs, ping } from '@/lib/subsonic';
+import { createAuth, fetchScanCount, fetchSongs, ping } from './subsonic.client';
 import { normalizeServerUrl } from '@/shared/remote-source/normalize-url';
+import { unwrapParseResult } from '@/shared/remote-source/parse-result';
 import type {
   RemoteCredentials,
   RemoteSourceAdapter,
   TrackPage,
-} from '@/shared/remote-source/remote-source.types';
+} from '@/shared/remote-source/remote-source.contract';
 
 import type { SubsonicConnection } from './subsonic.types';
 
@@ -45,7 +46,6 @@ export const subsonicAdapter: RemoteSourceAdapter<SubsonicConnection> = {
   },
 
   async fetchTracks(connection: SubsonicConnection, page: TrackPage) {
-    const result = await fetchSongs(connection, page);
-    return result.ok ? result.value : [];
+    return unwrapParseResult(await fetchSongs(connection, page));
   },
 };

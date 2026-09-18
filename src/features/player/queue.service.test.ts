@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
-import type { Track } from '@/shared/types/track';
-
 import { stepQueue } from './queue.service';
-
-function makeQueue(ids: readonly string[]): readonly Track[] {
-  return ids.map((id) => ({ id, uri: `file:///${id}.mp3`, title: id, durationMs: 1000 }));
-}
+import { makeQueue } from './test-helpers';
 
 describe('stepQueue', () => {
   it('moves to the following track', () => {

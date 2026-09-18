@@ -1,9 +1,9 @@
 import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { ThemedText } from '@/shared/components/ThemedText';
+import { ThemedView } from '@/shared/components/ThemedView';
+import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import { MusicSourceSetting } from '@/features/library/components/MusicSourceSetting';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.four,
     gap: Spacing.four,
-    paddingBottom: BottomTabInset + Spacing.three,
+    paddingBottom: TabBarHeight + Spacing.three,
     maxWidth: MaxContentWidth,
   },
 });

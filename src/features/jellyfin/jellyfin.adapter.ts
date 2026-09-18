@@ -1,12 +1,13 @@
 import * as Crypto from 'expo-crypto';
 
-import { authenticate, fetchAudioCount, fetchItems } from '@/lib/jellyfin';
+import { authenticate, fetchAudioCount, fetchItems } from './jellyfin.client';
 import { normalizeServerUrl } from '@/shared/remote-source/normalize-url';
+import { unwrapParseResult } from '@/shared/remote-source/parse-result';
 import type {
   RemoteCredentials,
   RemoteSourceAdapter,
   TrackPage,
-} from '@/shared/remote-source/remote-source.types';
+} from '@/shared/remote-source/remote-source.contract';
 
 import type { JellyfinConnection } from './jellyfin.types';
 
@@ -47,7 +48,6 @@ export const jellyfinAdapter: RemoteSourceAdapter<JellyfinConnection> = {
   },
 
   async fetchTracks(connection: JellyfinConnection, page: TrackPage) {
-    const result = await fetchItems(connection, page);
-    return result.ok ? result.value : [];
+    return unwrapParseResult(await fetchItems(connection, page));
   },
 };

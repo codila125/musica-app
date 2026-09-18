@@ -7,19 +7,13 @@ import {
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type {
-  ParseResult,
   RemoteCredentials,
   TrackPage,
-} from '@/shared/remote-source/remote-source.types';
+} from '@/shared/remote-source/remote-source.contract';
+import type { ParseResult } from '@/shared/remote-source/parse-result';
 import type { Track } from '@/shared/types/track';
 
-async function readJson(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
-}
+import { readJson } from '@/shared/remote-source/read-json';
 
 export async function authenticate(
   credentials: RemoteCredentials,

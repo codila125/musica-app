@@ -14,6 +14,7 @@ export type MusicLibraryState =
   | { status: 'idle' }
   | { status: 'denied' }
   | { status: 'scanning' }
+  | { status: 'error'; message: string }
   | { status: 'ready'; tracks: readonly Track[] };
 
 /** Where the Home screen fetches music from. */

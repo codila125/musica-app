@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'bun:test';
+import { fireEvent, render, screen } from '@testing-library/react';
+
+import type { Track } from '@/shared/types/track';
+
+import { TrackList } from './TrackList';
+
+const TRACK: Track = {
+  id: 'track-1',
+  uri: 'file:///music/track-1.mp3',
+  title: 'Track One',
+  durationMs: 65_000,
+};
+
+describe('TrackList', () => {
+  it('renders a track and forwards its press', () => {
+    // Given a list containing one track
+    let pressedTrackId = '';
+
+    // When the track is pressed
+    render(
+      <TrackList
+        tracks={[TRACK]}
+        currentTrackId={null}
+        isLoadingMore={false}
+        hasMore={false}
+        contentPaddingTop={0}
+        contentPaddingBottom={0}
+        onLoadMore={() => {}}
+        onTrackPress={(track) => {
+          pressedTrackId = track.id;
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByText('Track One'));
+
+    // Then the selected track is reported
+    expect(pressedTrackId).toBe(TRACK.id);
+    expect(screen.getByText('1:05')).toBeTruthy();
+  });
+});

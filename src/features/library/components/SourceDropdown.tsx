@@ -1,10 +1,11 @@
 import { SymbolView } from 'expo-symbols';
+import boldSymbolWeight from 'expo-symbols/androidWeights/bold';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Spacing, TabBarHeight } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { ThemedText } from '@/shared/components/ThemedText';
+import { Spacing, TabBarHeight } from '@/shared/theme';
+import { useTheme } from '@/shared/hooks/use-theme';
 
 import type { MusicSource } from '../library.types';
 import { SOURCE_LABEL } from '../source.service';
@@ -51,7 +52,7 @@ export function SourceDropdown({ activeSource, available, onSelect }: SourceDrop
         <SymbolView
           name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
           size={14}
-          weight="bold"
+          weight={{ ios: 'bold', android: boldSymbolWeight }}
           tintColor={theme.text}
         />
       </Pressable>
@@ -60,6 +61,7 @@ export function SourceDropdown({ activeSource, available, onSelect }: SourceDrop
         visible={anchor !== null}
         transparent
         animationType="fade"
+        statusBarTranslucent={Platform.OS === 'android'}
         onRequestClose={() => setAnchor(null)}
       >
         <Pressable style={styles.backdrop} onPress={() => setAnchor(null)}>

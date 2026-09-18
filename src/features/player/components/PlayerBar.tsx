@@ -1,11 +1,11 @@
 import { GlassView } from 'expo-glass-effect';
-import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { ThemedText } from '@/shared/components/ThemedText';
+import { HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
+import { useTheme } from '@/shared/hooks/use-theme';
+import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
 
 type PlayerBarProps = {
@@ -31,15 +31,10 @@ export function PlayerBar({
 
   return (
     <GlassView
-      style={[styles.bar, Platform.OS === 'android' && { backgroundColor: theme.backgroundElement }]}
+      style={[styles.bar, !HAS_NATIVE_GLASS_EFFECT && { backgroundColor: theme.backgroundElement }]}
       glassEffectStyle="regular"
     >
-      <Image
-        source={track.artworkUrl ? { uri: track.artworkUrl } : undefined}
-        style={styles.cover}
-        contentFit="cover"
-        transition={150}
-      />
+      <TrackArtwork track={track} />
       <View style={styles.title}>
         <ThemedText type="smallBold" numberOfLines={1}>
           {track.title}
@@ -106,12 +101,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.four,
     overflow: 'hidden',
-  },
-  cover: {
-    width: 44,
-    height: 44,
-    borderRadius: Spacing.two,
-    backgroundColor: '#80808033',
   },
   title: {
     flex: 1,

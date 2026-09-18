@@ -8,8 +8,11 @@ import {
 } from '@/features/subsonic/subsonic.service';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
-import type { ParseResult, TrackPage } from '@/shared/remote-source/remote-source.types';
+import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
+import type { ParseResult } from '@/shared/remote-source/parse-result';
 import type { Track } from '@/shared/types/track';
+
+import { readJson } from '@/shared/remote-source/read-json';
 
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -20,14 +23,6 @@ export async function createAuth(password: string): Promise<{ salt: string; toke
   const salt = toHex(Crypto.getRandomBytes(8));
   const token = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.MD5, password + salt);
   return { salt, token };
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
 }
 
 export async function ping(

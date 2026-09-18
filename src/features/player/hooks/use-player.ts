@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cachedUri, cacheTrack, pruneCache } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
 
-import { nextPlaybackAction } from '../player.service';
+import { advanceFinishedTrack, nextPlaybackAction } from '../player.service';
 import { tracksToPrefetch } from '../prefetch.service';
 import { stepQueue } from '../queue.service';
 import { shuffleTracks } from '../shuffle.service';
@@ -12,7 +12,7 @@ import { shuffleTracks } from '../shuffle.service';
 /** How many tracks ahead of the current one are downloaded in the background. */
 const PREFETCH_COUNT = 2;
 
-export type Player = {
+type Player = {
   readonly currentTrack: Track | null;
   readonly isPlaying: boolean;
   readonly hasNext: boolean;
@@ -25,11 +25,12 @@ export type Player = {
 };
 
 /** `tracks` is the visible list; playback follows it unless shuffle is on. */
-export function usePlayer(tracks: readonly Track[]): Player {
+export function usePlayer(tracks: readonly Track[], sourceKey: string | null = null): Player {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const [isShuffled, setIsShuffled] = useState(false);
+  const sourceKeyRef = useRef(sourceKey);
 
   // Everything downstream — stepping, prefetching — reads this order, so
   // shuffling reorders playback without touching the list on screen.
@@ -37,6 +38,7 @@ export function usePlayer(tracks: readonly Track[]): Player {
   // `didJustFinish` stays true until the next status update, so the id of the
   // track we already advanced from guards against advancing twice per finish.
   const advancedFromRef = useRef<string | null>(null);
+  const sourceChanged = sourceKeyRef.current !== sourceKey;
 
   useEffect(() => {
     setAudioModeAsync({
@@ -49,7 +51,6 @@ export function usePlayer(tracks: readonly Track[]): Player {
   }, []);
 
   function playTrack(track: Track): void {
-    advancedFromRef.current = null;
     setCurrentTrack(track);
     // Register controls before playback so Android can bind its media service.
     player.replace({ uri: cachedUri(track) ?? track.uri });
@@ -64,19 +65,39 @@ export function usePlayer(tracks: readonly Track[]): Player {
     player.play();
   }
 
+  function replaceTrack(track: Track): void {
+    advancedFromRef.current = null;
+    playTrack(track);
+  }
+
   function playStep(step: 1 | -1): void {
     const track = stepQueue(queue, currentTrack?.id ?? null, step);
-    if (track) playTrack(track);
+    if (track) replaceTrack(track);
   }
 
   useEffect(() => {
-    if (!status.didJustFinish) return;
+    if (!sourceChanged) return;
+    sourceKeyRef.current = sourceKey;
+    advancedFromRef.current = null;
+    player.pause();
+    player.setActiveForLockScreen(false);
+    setCurrentTrack(null);
+  }, [player, sourceChanged, sourceKey]);
 
-    const finishedId = currentTrack?.id ?? null;
-    if (finishedId === null || advancedFromRef.current === finishedId) return;
+  useEffect(() => {
+    if (sourceChanged) return;
+    if (!status.didJustFinish) {
+      advancedFromRef.current = null;
+      return;
+    }
 
-    advancedFromRef.current = finishedId;
-    playStep(1);
+    const transition = advanceFinishedTrack(
+      queue,
+      currentTrack?.id ?? null,
+      advancedFromRef.current,
+    );
+    advancedFromRef.current = transition.guardTrackId;
+    if (transition.nextTrack) playTrack(transition.nextTrack);
   });
 
   const currentTrackId = currentTrack?.id ?? null;
@@ -110,7 +131,7 @@ export function usePlayer(tracks: readonly Track[]): Player {
       return;
     }
 
-    playTrack(track);
+    replaceTrack(track);
   }
 
   return {

@@ -1,0 +1,152 @@
+import { afterEach, describe, expect, it } from 'bun:test';
+
+import type { RemoteCredentials } from '@/shared/remote-source/remote-source.contract';
+
+import { subsonicAdapter } from './subsonic.adapter';
+
+const originalFetch = globalThis.fetch;
+const CREDENTIALS: RemoteCredentials = {
+  serverUrl: 'https://sonic.example.com/',
+  username: 'ana',
+  password: 'secret',
+};
+
+function respondInOrder(responses: readonly Response[]): void {
+  let responseIndex = 0;
+  globalThis.fetch = Object.assign(
+    async () => {
+      const response = responses[responseIndex];
+      if (response === undefined) throw new Error('unexpected request');
+      responseIndex += 1;
+      return response;
+    },
+    { preconnect: originalFetch.preconnect },
+  );
+}
+
+function makeCountResponse(count: number): Response {
+  return new Response(
+    JSON.stringify({ 'subsonic-response': { scanStatus: { count } } }),
+    { status: 200 },
+  );
+}
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+describe('subsonicAdapter.connect', () => {
+  it('returns a stored connection after ping and count succeed', async () => {
+    // Given Subsonic accepts the credentials and returns a scan count
+    respondInOrder([
+      new Response(JSON.stringify({ 'subsonic-response': { status: 'ok' } }), { status: 200 }),
+      makeCountResponse(42),
+    ]);
+
+    // When the adapter connects
+    const result = await subsonicAdapter.connect(CREDENTIALS);
+
+    // Then the connection and count are returned
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.trackCount).toBe(42);
+    expect(result.connection.serverUrl).toBe('https://sonic.example.com');
+  });
+
+  it('returns the ping error when the server rejects login', async () => {
+    // Given Subsonic rejects the login request
+    respondInOrder([new Response('', { status: 401 })]);
+
+    // When the adapter connects
+    const result = await subsonicAdapter.connect(CREDENTIALS);
+
+    // Then the login error is returned without requesting the count
+    expect(result).toEqual({
+      ok: false,
+      error: 'Login failed. Check the server URL and your credentials.',
+    });
+  });
+});
+
+describe('subsonicAdapter.reconnect', () => {
+  it('returns the refreshed count when the saved session is valid', async () => {
+    // Given a saved connection whose session still works
+    respondInOrder([makeCountResponse(7)]);
+
+    // When the adapter reconnects
+    const result = await subsonicAdapter.reconnect({
+      serverUrl: 'https://sonic.example.com',
+      username: 'ana',
+      salt: 'salt-1',
+      token: 'token-1',
+    });
+
+    // Then the refreshed count is returned
+    expect(result).toEqual({ ok: true, trackCount: 7 });
+  });
+
+  it('reports failure when the saved session is rejected', async () => {
+    // Given a saved connection whose session is invalid
+    respondInOrder([new Response('', { status: 401 })]);
+
+    // When the adapter reconnects
+    const result = await subsonicAdapter.reconnect({
+      serverUrl: 'https://sonic.example.com',
+      username: 'ana',
+      salt: 'salt-1',
+      token: 'token-1',
+    });
+
+    // Then reconnect reports failure
+    expect(result).toEqual({ ok: false });
+  });
+});
+
+describe('subsonicAdapter.fetchTracks', () => {
+  it('returns tracks from a successful page response', async () => {
+    // Given a page response containing one song
+    respondInOrder([
+      new Response(
+        JSON.stringify({
+          'subsonic-response': {
+            searchResult3: { song: [{ id: 'song-1', title: 'Song One', duration: 120 }] },
+          },
+        }),
+        { status: 200 },
+      ),
+    ]);
+
+    // When the adapter fetches a page
+    const tracks = await subsonicAdapter.fetchTracks(
+      {
+        serverUrl: 'https://sonic.example.com',
+        username: 'ana',
+        salt: 'salt-1',
+        token: 'token-1',
+      },
+      { offset: 0, limit: 50 },
+    );
+
+    // Then the parsed song is returned
+    expect(tracks.map((track) => track.id)).toEqual(['song-1']);
+  });
+
+  it('throws when the page request fails', async () => {
+    // Given the page request returns a failed status
+    respondInOrder([new Response('', { status: 401 })]);
+
+    // When the adapter fetches a page
+    const fetchTracks = subsonicAdapter.fetchTracks(
+      {
+        serverUrl: 'https://sonic.example.com',
+        username: 'ana',
+        salt: 'salt-1',
+        token: 'token-1',
+      },
+      { offset: 0, limit: 50 },
+    );
+
+    // Then the page error is raised for the hook boundary
+    await expect(fetchTracks).rejects.toThrow('The saved session is no longer valid.');
+  });
+});

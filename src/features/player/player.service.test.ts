@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
-import { nextPlaybackAction } from './player.service';
+import { advanceFinishedTrack, nextPlaybackAction } from './player.service';
+import { makeQueue } from './test-helpers';
 
 describe('nextPlaybackAction', () => {
   it('loads the track when nothing is playing', () => {
@@ -45,5 +46,21 @@ describe('nextPlaybackAction', () => {
 
     // Then the new track is loaded
     expect(action).toBe('replace');
+  });
+});
+
+describe('advanceFinishedTrack', () => {
+  it('does not skip a track while the finish status is still true', () => {
+    // Given a queue where track "a" has just finished
+    const queue = makeQueue(['a', 'b', 'c']);
+    const firstAdvance = advanceFinishedTrack(queue, 'a', null);
+
+    // When the same finish status is observed again for the newly loaded track
+    const secondAdvance = advanceFinishedTrack(queue, 'b', firstAdvance.guardTrackId);
+
+    // Then it waits for the next finish event instead of jumping to "c"
+    expect(firstAdvance.nextTrack?.id).toBe('b');
+    expect(secondAdvance.nextTrack).toBeNull();
+    expect(secondAdvance.guardTrackId).toBe('b');
   });
 });

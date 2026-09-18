@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { act, renderHook, waitFor } from '@testing-library/react';
+
+import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
+import type { AudioAssetRecord } from '@/features/library/library.types';
+
+let audioAssets: readonly AudioAssetRecord[] = [];
+let audioAssetsError: Error | null = null;
+let savedConnection: unknown = null;
+
+mock.module('@/lib/media-library', () => ({
+  fetchAudioAssets: async (): Promise<readonly AudioAssetRecord[]> => {
+    if (audioAssetsError !== null) throw audioAssetsError;
+    return audioAssets;
+  },
+}));
+
+mock.module('@/lib/secure-credentials', () => ({
+  loadConnection: async <C>(): Promise<C | null> => savedConnection as C | null,
+}));
+
+const { useTrackPages } = await import('./use-track-pages');
+
+const originalFetch = globalThis.fetch;
+
+function makeAsset(id: string): AudioAssetRecord {
+  return {
+    id,
+    uri: `file:///music/${id}.mp3`,
+    filename: `${id}.mp3`,
+    durationMs: 1000,
+  };
+}
+
+function makeAssets(count: number): readonly AudioAssetRecord[] {
+  return Array.from({ length: count }, (_, index) => makeAsset(`track-${index + 1}`));
+}
+
+function makeJellyfinConnection(): JellyfinConnection {
+  return {
+    serverUrl: 'https://jf.example.com',
+    userId: 'user-1',
+    token: 'token-1',
+    deviceId: 'device-1',
+  };
+}
+
+beforeEach(() => {
+  audioAssets = [];
+  audioAssetsError = null;
+  savedConnection = null;
+});
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+describe('useTrackPages', () => {
+  it('loads local assets into tracks', async () => {
+    // Given a local library with two assets
+    audioAssets = [makeAsset('one'), makeAsset('two')];
+
+    // When local tracks are loaded
+    const { result } = renderHook(() => useTrackPages('local'));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    // Then both assets are available as tracks
+    expect(result.current.tracks.map((track) => track.id)).toEqual(['one', 'two']);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('appends the next local page and stops after a short page', async () => {
+    // Given a local library with one full page and one remaining asset
+    audioAssets = makeAssets(51);
+
+    // When the first page is loaded and the next page is requested
+    const { result } = renderHook(() => useTrackPages('local'));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
+
+    // Then all assets are present and there is no further page
+    expect(result.current.tracks).toHaveLength(51);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('shows an error and recovers after retrying a failed local load', async () => {
+    // Given the local asset scan fails
+    audioAssetsError = new Error('scan failed');
+
+    // When the hook loads the local source
+    const { result } = renderHook(() => useTrackPages('local'));
+    await waitFor(() => expect(result.current.error).toBe('Could not load tracks. Try again.'));
+
+    // When the scan succeeds on retry
+    audioAssetsError = null;
+    audioAssets = [makeAsset('recovered')];
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.tracks).toHaveLength(1));
+
+    // Then the recovered track is shown without an error
+    expect(result.current.tracks[0]?.id).toBe('recovered');
+    expect(result.current.error).toBeNull();
+  });
+
+  it('shows an error when a remote connection is missing', async () => {
+    // Given no saved Jellyfin connection
+    savedConnection = null;
+
+    // When Jellyfin tracks are loaded
+    const { result } = renderHook(() => useTrackPages('jellyfin'));
+    await waitFor(() => expect(result.current.error).toBe('Could not load tracks. Try again.'));
+
+    // Then no tracks are exposed
+    expect(result.current.tracks).toEqual([]);
+  });
+
+  it('loads a remote page through the saved connection', async () => {
+    // Given a saved Jellyfin connection and one remote item
+    savedConnection = makeJellyfinConnection();
+    globalThis.fetch = Object.assign(
+      async () => new Response(JSON.stringify({ Items: [{ Id: 'remote-1', Name: 'Remote One' }] }), {
+        status: 200,
+      }),
+      { preconnect: originalFetch.preconnect },
+    );
+
+    // When Jellyfin tracks are loaded
+    const { result } = renderHook(() => useTrackPages('jellyfin'));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    // Then the remote track is exposed
+    expect(result.current.tracks.map((track) => track.id)).toEqual(['remote-1']);
+  });
+});

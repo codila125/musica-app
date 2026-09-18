@@ -21,19 +21,9 @@ export type RemoteSourceAdapter<C extends RemoteConnectionBase> = {
   readonly storageKey: string;
   connect(credentials: RemoteCredentials): Promise<ConnectOutcome<C>>;
   reconnect(connection: C): Promise<ReconnectOutcome>;
-  /** Fetch one page of playable tracks; empty on failure or past the end. */
+  /** Fetch one page of playable tracks; reject on failure, return empty at the end. */
   fetchTracks(connection: C, page: TrackPage): Promise<readonly Track[]>;
 };
 
 /** A slice of a track listing, for lazy scroll paging. */
 export type TrackPage = { readonly offset: number; readonly limit: number };
-
-export type RemoteSourceState =
-  | { status: 'disconnected' }
-  | { status: 'checking' }
-  | { status: 'connected'; serverUrl: string; trackCount: number };
-
-export type ConnectResult = { ok: true } | { ok: false; error: string };
-
-/** Result of a parse step: either a value or a typed failure message. */
-export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };

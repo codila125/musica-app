@@ -1,13 +1,12 @@
 import { Button, Host } from '@expo/ui';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { ThemedText } from '@/shared/components/ThemedText';
+import { ThemedView } from '@/shared/components/ThemedView';
+import { SETTINGS_STYLES } from '@/shared/settings-styles';
 
 import { RemoteConnectModal } from './RemoteConnectModal';
-import type { RemoteConnectionBase, RemoteSourceAdapter } from './remote-source.types';
+import type { RemoteConnectionBase, RemoteSourceAdapter } from './remote-source.contract';
 import { useRemoteSource } from './use-remote-source';
 
 type RemoteSourceSettingProps<C extends RemoteConnectionBase> = {
@@ -32,10 +31,10 @@ export function RemoteSourceSetting<C extends RemoteConnectionBase>({
   };
 
   return (
-    <ThemedView type="backgroundElement" style={styles.container}>
+    <ThemedView type="backgroundElement" style={SETTINGS_STYLES.card}>
       <ThemedText type="smallBold">{adapter.name} server</ThemedText>
 
-      <Host matchContents style={styles.trigger}>
+      <Host matchContents style={SETTINGS_STYLES.action}>
         <Button
           variant="filled"
           disabled={state.status === 'checking'}
@@ -55,16 +54,3 @@ export function RemoteSourceSetting<C extends RemoteConnectionBase>({
     </ThemedView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    alignSelf: 'stretch',
-    gap: Spacing.two,
-    padding: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-  trigger: {
-    alignSelf: 'flex-start',
-    marginTop: Spacing.two,
-  },
-});

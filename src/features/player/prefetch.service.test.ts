@@ -3,15 +3,12 @@ import { describe, expect, it } from 'bun:test';
 import type { Track } from '@/shared/types/track';
 
 import { tracksToPrefetch } from './prefetch.service';
-
-function makeQueue(ids: readonly string[]): readonly Track[] {
-  return ids.map((id) => ({ id, uri: `https://host/${id}.mp3`, title: id, durationMs: 1000 }));
-}
+import { makeQueue } from './test-helpers';
 
 describe('tracksToPrefetch', () => {
   it('picks the tracks just ahead of the current one', () => {
     // Given a queue with room ahead of the current track
-    const queue = makeQueue(['a', 'b', 'c', 'd']);
+    const queue = makeQueue(['a', 'b', 'c', 'd'], 'https://host/');
 
     // When choosing what to prefetch
     const ahead = tracksToPrefetch(queue, 'a', 2);
@@ -22,7 +19,7 @@ describe('tracksToPrefetch', () => {
 
   it('takes what remains near the end of the queue', () => {
     // Given only one track left after the current one
-    const queue = makeQueue(['a', 'b']);
+    const queue = makeQueue(['a', 'b'], 'https://host/');
 
     // When choosing what to prefetch
     const ahead = tracksToPrefetch(queue, 'a', 2);
@@ -33,7 +30,7 @@ describe('tracksToPrefetch', () => {
 
   it('picks nothing on the last track', () => {
     // Given the current track is last
-    const queue = makeQueue(['a', 'b']);
+    const queue = makeQueue(['a', 'b'], 'https://host/');
 
     // When choosing what to prefetch
     const ahead = tracksToPrefetch(queue, 'b', 2);
@@ -44,7 +41,7 @@ describe('tracksToPrefetch', () => {
 
   it('picks nothing when the current track left the queue', () => {
     // Given a current track absent from the queue
-    const queue = makeQueue(['a', 'b']);
+    const queue = makeQueue(['a', 'b'], 'https://host/');
 
     // When choosing what to prefetch
     const ahead = tracksToPrefetch(queue, 'gone', 2);

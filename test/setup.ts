@@ -75,6 +75,7 @@ plugin({
           import React from 'react';
           import { View } from 'react-native-web';
           export const SymbolView = (props) => React.createElement(View, props);
+          export default { name: 'MaterialSymbols_700Bold', font: 700 };
         `,
       loader: 'js',
     }));

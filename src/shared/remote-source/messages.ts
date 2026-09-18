@@ -4,4 +4,5 @@ export const RemoteSourceMessage = {
   invalidSession: 'The saved session is no longer valid.',
   unexpectedResponse: 'Unexpected response from server.',
   invalidCredentials: 'Login failed. Check your username and password.',
+  trackCountUnavailable: 'Could not read the track count.',
 } as const;

@@ -24,25 +24,6 @@ export const Colors = {
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-});
-
 export const Spacing = {
   half: 2,
   one: 4,
@@ -53,7 +34,7 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+export const HAS_NATIVE_GLASS_EFFECT = Platform.OS === 'ios' && Number(Platform.Version) >= 26;
 /** Content height of the native tab bar, mirrored by the Home source selector. */
 export const TabBarHeight = Platform.select({ ios: 49, android: 56 }) ?? 49;
 export const MaxContentWidth = 800;

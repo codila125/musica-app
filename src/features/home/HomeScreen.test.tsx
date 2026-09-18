@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { render, screen, waitFor } from '@testing-library/react';
 
-import HomeScreen from '@/app/index';
+import { HomeScreen } from './HomeScreen';
 
 describe('HomeScreen', () => {
   it('points to Settings when no source is available', async () => {
