@@ -8,7 +8,7 @@ import { ThemedView } from '@/shared/components/ThemedView';
 import { HAS_NATIVE_GLASS_EFFECT, MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import { SourceDropdown } from '@/features/library/components/SourceDropdown';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
-import { PlayerBar } from '@/features/player/components/PlayerBar';
+import { PlayerBarOverlay } from '@/features/player/components/PlayerBarOverlay';
 import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { usePlayer } from '@/features/player/hooks/use-player';
 import { useTheme } from '@/shared/hooks/use-theme';
@@ -60,7 +60,6 @@ export function HomeScreen() {
   // and beneath the native tab bar, so both read as translucent overlays.
   const overlayTop = insets.top + Spacing.two;
   const contentPaddingTop = overlayTop + TabBarHeight + Spacing.three;
-  const contentPaddingBottom = insets.bottom + TabBarHeight + Spacing.four;
 
   return (
     <ThemedView style={styles.container}>
@@ -72,7 +71,6 @@ export function HomeScreen() {
             styles.errorState,
             {
               paddingTop: contentPaddingTop,
-              paddingBottom: contentPaddingBottom,
             },
           ]}
         >
@@ -94,7 +92,6 @@ export function HomeScreen() {
           isLoadingMore={isLoadingMore}
           hasMore={hasMore}
           contentPaddingTop={contentPaddingTop}
-          contentPaddingBottom={contentPaddingBottom}
           onLoadMore={loadMore}
           onTrackPress={toggleTrack}
         />
@@ -105,26 +102,16 @@ export function HomeScreen() {
         colors={[theme.background, `${theme.background}00`]}
         style={[styles.fade, { top: 0, height: contentPaddingTop }]}
       />
-      <LinearGradient
-        pointerEvents="none"
-        colors={[`${theme.background}00`, theme.background]}
-        style={[styles.fade, { bottom: 0, height: contentPaddingBottom }]}
-      />
-
       {currentTrack ? (
-        // Native tabs have automatic insets disabled, so include both the
-        // system safe area and the native tab bar before positioning the bar.
-        <View style={[styles.playerOverlay, { bottom: insets.bottom + TabBarHeight }]}>
-          <PlayerBar
-            track={currentTrack}
-            isPlaying={isPlaying}
-            hasNext={hasNext}
-            hasPrevious={hasPrevious}
-            onPressPlayPause={() => toggleTrack(currentTrack)}
-            onPressNext={playNext}
-            onPressPrevious={playPrevious}
-          />
-        </View>
+        <PlayerBarOverlay
+          track={currentTrack}
+          isPlaying={isPlaying}
+          hasNext={hasNext}
+          hasPrevious={hasPrevious}
+          onPressPlayPause={() => toggleTrack(currentTrack)}
+          onPressNext={playNext}
+          onPressPrevious={playPrevious}
+        />
       ) : null}
 
       <View style={[styles.dropdownOverlay, { top: overlayTop }]} pointerEvents="box-none">
@@ -207,10 +194,5 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
     height: TabBarHeight,
-  },
-  playerOverlay: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
   },
 });

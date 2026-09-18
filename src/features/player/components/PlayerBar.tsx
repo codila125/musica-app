@@ -8,7 +8,7 @@ import { useTheme } from '@/shared/hooks/use-theme';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
 
-type PlayerBarProps = {
+export type PlayerBarProps = {
   readonly track: Track;
   readonly isPlaying: boolean;
   readonly hasNext: boolean;

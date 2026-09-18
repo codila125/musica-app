@@ -169,5 +169,23 @@ plugin({
         `,
       loader: 'js',
     }));
+    // react-native-screens experimental safe-area views are native-only. Stub
+    // the layout surface so the player overlay can render in the test DOM.
+    build.onLoad({ filter: /react-native-screens\/lib\/commonjs\/experimental\/index\.js$/ }, () => ({
+      contents: `
+          import React from 'react';
+          import { View } from 'react-native-web';
+          export const SafeAreaView = ({ children, edges, ...props }) =>
+            React.createElement(
+              View,
+              {
+                ...props,
+                accessibilityLabel: edges?.bottom ? 'bottom-safe-area' : 'no-bottom-safe-area',
+              },
+              children,
+            );
+        `,
+      loader: 'js',
+    }));
   },
 });

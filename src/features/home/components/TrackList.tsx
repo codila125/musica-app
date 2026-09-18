@@ -11,7 +11,6 @@ type TrackListProps = {
   readonly isLoadingMore: boolean;
   readonly hasMore: boolean;
   readonly contentPaddingTop: number;
-  readonly contentPaddingBottom: number;
   readonly onLoadMore: () => void;
   readonly onTrackPress: (track: Track) => void;
 };
@@ -66,7 +65,6 @@ export function TrackList({
   isLoadingMore,
   hasMore,
   contentPaddingTop,
-  contentPaddingBottom,
   onLoadMore,
   onTrackPress,
 }: TrackListProps) {
@@ -75,7 +73,6 @@ export function TrackList({
       style={styles.list}
       contentContainerStyle={{
         paddingTop: contentPaddingTop,
-        paddingBottom: contentPaddingBottom,
         paddingHorizontal: Spacing.three,
       }}
       data={tracks}

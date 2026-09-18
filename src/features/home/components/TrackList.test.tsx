@@ -25,7 +25,6 @@ describe('TrackList', () => {
         isLoadingMore={false}
         hasMore={false}
         contentPaddingTop={0}
-        contentPaddingBottom={0}
         onLoadMore={() => {}}
         onTrackPress={(track) => {
           pressedTrackId = track.id;
