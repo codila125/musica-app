@@ -13,7 +13,7 @@ const TRACK: Track = {
 };
 
 describe('PlayerBarOverlay', () => {
-  it('anchors the player to the native bottom safe area', () => {
+  it('uses the native bottom inset without adding a platform offset', () => {
     // Given a player bar displayed over a native tabs screen
 
     // When the overlay renders
@@ -29,8 +29,9 @@ describe('PlayerBarOverlay', () => {
       />,
     );
 
-    // Then it uses the platform-provided bottom safe area
+    // Then the native safe area handles both the tab bar and system navigation area
     expect(screen.getByLabelText('bottom-safe-area')).toBeTruthy();
+    expect(screen.getByTestId('player-bar-overlay').style.bottom).toBe('');
     expect(screen.getByText('Track One')).toBeTruthy();
   });
 
@@ -56,5 +57,26 @@ describe('PlayerBarOverlay', () => {
 
     // Then the control remains connected
     expect(playCount).toBe(1);
+  });
+
+  it('leaves the music list outside the player hit area', () => {
+    // Given a player bar displayed while the music list is visible
+    render(
+      <PlayerBarOverlay
+        track={TRACK}
+        isPlaying={true}
+        hasNext={false}
+        hasPrevious={false}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+      />,
+    );
+
+    // When the overlay is laid out
+    const overlay = screen.getByTestId('player-bar-overlay');
+
+    // Then it only occupies the space above the native tab bar
+    expect(overlay.style.top).toBe('');
   });
 });

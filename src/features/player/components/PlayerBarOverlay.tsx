@@ -6,6 +6,7 @@ import { PlayerBar, type PlayerBarProps } from './PlayerBar';
 export function PlayerBarOverlay(props: PlayerBarProps) {
   return (
     <SafeAreaView
+      testID="player-bar-overlay"
       edges={{ bottom: true }}
       pointerEvents="box-none"
       style={styles.overlay}
@@ -18,10 +19,9 @@ export function PlayerBarOverlay(props: PlayerBarProps) {
 const styles = StyleSheet.create({
   overlay: {
     position: 'absolute',
-    top: 0,
     right: 0,
-    bottom: 0,
     left: 0,
-    justifyContent: 'flex-end',
+    bottom: 0,
+    flex: 0,
   },
 });
