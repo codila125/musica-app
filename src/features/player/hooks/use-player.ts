@@ -1,7 +1,7 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { cachedUri, cacheTrack, pruneCache } from '@/lib/track-cache';
+import { cachedUri, cacheTrack, markCachedTrackActive, pruneCache } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
 
 import { advanceFinishedTrack, nextPlaybackAction } from '../player.service';
@@ -56,7 +56,9 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
   function playTrack(track: Track): void {
     setCurrentTrack(track);
     // Register controls before playback so Android can bind its media service.
-    player.replace({ uri: cachedUri(track) ?? track.uri });
+    const localUri = cachedUri(track);
+    markCachedTrackActive(localUri ? track : null);
+    player.replace({ uri: localUri ?? track.uri });
     player.setActiveForLockScreen(
       true,
       {
@@ -82,6 +84,7 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
     if (!sourceChanged) return;
     sourceKeyRef.current = sourceKey;
     advancedFromRef.current = null;
+    markCachedTrackActive(null);
     player.pause();
     player.setActiveForLockScreen(false);
     setCurrentTrack(null);
@@ -135,6 +138,7 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
       return;
     }
     if (action === 'play') {
+      markCachedTrackActive(cachedUri(track) ? track : null);
       advancedFromRef.current = null;
       player.play();
       return;

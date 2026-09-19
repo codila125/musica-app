@@ -16,4 +16,18 @@ describe('SettingsScreen', () => {
     // Then the Settings heading is visible
     expect(screen.getByText('Settings')).toBeTruthy();
   });
+
+  it('shows the music cache controls', async () => {
+    // Given the settings screen
+
+    // When it is rendered
+    render(<SettingsScreen />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Then the current cache and clear action are visible
+    expect(screen.getByText('Downloaded music')).toBeTruthy();
+    expect(screen.getByText('Clear cache')).toBeTruthy();
+  });
 });

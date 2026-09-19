@@ -2,6 +2,7 @@ import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import { MusicSourceSetting } from '@/features/library/components/MusicSourceSetting';
+import { CacheSetting } from '@/features/settings/components/CacheSetting';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
@@ -16,6 +17,7 @@ export default function SettingsScreen() {
         {/* iOS music lives in MPMediaLibrary, not the Photos-backed media library
             expo-media-library reads — hide the control until that path exists. */}
         {Platform.OS !== 'ios' && <MusicSourceSetting />}
+        <CacheSetting />
         <RemoteSourceSetting adapter={jellyfinAdapter} />
         <RemoteSourceSetting adapter={subsonicAdapter} />
       </SafeAreaView>

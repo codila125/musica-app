@@ -1,0 +1,69 @@
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+
+import type { TrackCacheStats } from '@/lib/track-cache';
+
+let stats: TrackCacheStats = { trackCount: 2, sizeBytes: 2 * 1024 * 1024 };
+let clearCalls = 0;
+let notifyStatsChanged = (): void => {};
+
+mock.module('@/lib/track-cache', () => ({
+  cacheTrack: async () => null,
+  cachedUri: () => null,
+  clearTrackCache: () => {
+    clearCalls += 1;
+    stats = { trackCount: 0, sizeBytes: 0 };
+    notifyStatsChanged();
+  },
+  getTrackCacheStats: () => stats,
+  markCachedTrackActive: () => {},
+  pruneCache: () => {},
+  subscribeToTrackCache: (listener: () => void): (() => void) => {
+    notifyStatsChanged = listener;
+    return () => {};
+  },
+}));
+
+const { CacheSetting } = await import('./CacheSetting');
+
+beforeEach(() => {
+  stats = { trackCount: 2, sizeBytes: 2 * 1024 * 1024 };
+  clearCalls = 0;
+  notifyStatsChanged = () => {};
+});
+
+describe('CacheSetting', () => {
+  it('shows the cached track count and size', () => {
+    // Given two downloaded tracks occupying two megabytes
+
+    // When the cache setting renders
+    render(<CacheSetting />);
+
+    // Then the current cache is visible
+    expect(screen.getByText('2 tracks · 2.0 MB')).toBeTruthy();
+  });
+
+  it('clears the cache and refreshes the displayed stats', () => {
+    // Given cached tracks are visible in Settings
+    render(<CacheSetting />);
+
+    // When the clear cache button is pressed
+    fireEvent.click(screen.getByText('Clear cache'));
+
+    // Then the cache is cleared and the empty state is shown
+    expect(clearCalls).toBe(1);
+    expect(screen.getByText('0 tracks · 0 B')).toBeTruthy();
+  });
+
+  it('refreshes when the cache changes outside Settings', () => {
+    // Given Settings is showing the initial cache
+    render(<CacheSetting />);
+
+    // When another part of the app reports a cache change
+    stats = { trackCount: 3, sizeBytes: 3 * 1024 * 1024 };
+    act(() => notifyStatsChanged());
+
+    // Then Settings shows the newly calculated cache
+    expect(screen.getByText('3 tracks · 3.0 MB')).toBeTruthy();
+  });
+});

@@ -21,6 +21,7 @@ class FakeDirectory {
 class FakeFile {
   readonly uri: string;
   readonly name: string;
+  readonly size = 2048;
   exists: boolean;
 
   constructor(...uris: (string | FakeDirectory | FakeFile)[]) {
@@ -64,7 +65,15 @@ mock.module('expo-file-system', () => ({
   Paths: { cache: new FakeDirectory() },
 }));
 
-const { cacheTrack, pruneCache } = await import('./track-cache');
+const {
+  cacheTrack,
+  cachedUri,
+  clearTrackCache,
+  getTrackCacheStats,
+  markCachedTrackActive,
+  pruneCache,
+  subscribeToTrackCache,
+} = await import('./track-cache');
 
 const TRACK: Track = {
   id: 'one',
@@ -74,6 +83,7 @@ const TRACK: Track = {
 };
 
 function resetFileSystem(): void {
+  markCachedTrackActive(null);
   holdDownload = false;
   releaseDownload?.();
   releaseDownload = undefined;
@@ -113,5 +123,81 @@ describe('cacheTrack', () => {
 
     // Then pruning leaves the partial file available to finish
     expect(partialWasKept).toBe(true);
+  });
+});
+
+describe('track cache management', () => {
+  it('reports complete cached tracks and their total size', async () => {
+    // Given one track downloaded into the cache
+    resetFileSystem();
+    await cacheTrack(TRACK);
+
+    // When the cache stats are read
+    const stats = getTrackCacheStats();
+
+    // Then the complete track and its bytes are reported
+    expect(stats).toEqual({ trackCount: 1, sizeBytes: 2048 });
+  });
+
+  it('clears cached tracks without affecting the source track', async () => {
+    // Given one track downloaded into the cache
+    resetFileSystem();
+    await cacheTrack(TRACK);
+
+    // When the app cache is cleared
+    clearTrackCache();
+
+    // Then the cached file is gone and the source track remains usable
+    expect(getTrackCacheStats()).toEqual({ trackCount: 0, sizeBytes: 0 });
+    expect(cachedUri(TRACK)).toBeNull();
+  });
+
+  it('keeps the active cached track available during a clear', async () => {
+    // Given a track that is currently playing from the cache
+    resetFileSystem();
+    await cacheTrack(TRACK);
+    markCachedTrackActive(TRACK);
+
+    // When the app cache is cleared
+    clearTrackCache();
+
+    // Then the active track remains available for uninterrupted playback
+    expect(cachedUri(TRACK)).not.toBeNull();
+    expect(getTrackCacheStats()).toEqual({ trackCount: 1, sizeBytes: 2048 });
+  });
+
+  it('notifies subscribers after caching and clearing tracks', async () => {
+    // Given a subscriber watching the track cache
+    resetFileSystem();
+    let changeCount = 0;
+    const unsubscribe = subscribeToTrackCache(() => {
+      changeCount += 1;
+    });
+
+    // When a track is cached and the cache is cleared
+    await cacheTrack(TRACK);
+    clearTrackCache();
+    unsubscribe();
+
+    // Then each cache change is reported once
+    expect(changeCount).toBe(2);
+  });
+
+  it('notifies subscribers when the active track changes', async () => {
+    // Given a cached track and a subscriber watching cache changes
+    resetFileSystem();
+    await cacheTrack(TRACK);
+    let changeCount = 0;
+    const unsubscribe = subscribeToTrackCache(() => {
+      changeCount += 1;
+    });
+
+    // When playback switches to and then away from the cached track
+    markCachedTrackActive(TRACK);
+    markCachedTrackActive(null);
+    unsubscribe();
+
+    // Then both active-track changes are reported
+    expect(changeCount).toBe(2);
   });
 });
