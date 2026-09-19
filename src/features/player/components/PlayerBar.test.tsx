@@ -133,4 +133,36 @@ describe('PlayerBar', () => {
     expect(screen.getByText('0:42')).toBeTruthy();
     expect(screen.getByText('3:05')).toBeTruthy();
   });
+
+  it('downloads the current track from the progress row', () => {
+    // Given a track that is not downloaded
+    let downloadCount = 0;
+
+    // When the download control beside the total duration is pressed
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying
+        currentTime={42}
+        duration={185}
+        hasNext={false}
+        hasPrevious={false}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+        downloadAction={{
+          isDownloaded: false,
+          isDownloading: false,
+          onDownload: () => {
+            downloadCount += 1;
+          },
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Download track'));
+
+    // Then the current track download is requested
+    expect(downloadCount).toBe(1);
+  });
 });

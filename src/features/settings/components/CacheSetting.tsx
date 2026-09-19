@@ -50,7 +50,7 @@ export function CacheSetting(): ReactElement {
 
   return (
     <ThemedView type="backgroundElement" style={SETTINGS_STYLES.card}>
-      <ThemedText type="smallBold">Downloaded music</ThemedText>
+      <ThemedText type="smallBold">Temporary playback cache</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         {cacheSummary(stats)}
       </ThemedText>

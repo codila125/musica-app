@@ -119,6 +119,33 @@ plugin({
         `,
       loader: 'js',
     }));
+    // @expo/ui's native menu has no test-DOM meaning. Render its trigger and
+    // actions as ordinary pressables so menu behavior remains testable.
+    build.onLoad({ filter: /@expo\/ui\/src\/community\/menu\/index\.tsx$/ }, () => ({
+      contents: `
+          import React from 'react';
+          import { View, Pressable, Text as NativeText } from 'react-native-web';
+          export const MenuView = ({ actions = [], onPressAction, children, ...props }) =>
+            React.createElement(
+              View,
+              props,
+              children,
+              actions.map((action) =>
+                React.createElement(
+                  Pressable,
+                  {
+                    key: action.id ?? action.title,
+                    disabled: action.attributes?.disabled,
+                    onPress: () => onPressAction?.({ nativeEvent: { event: action.id ?? action.title } }),
+                  },
+                  React.createElement(NativeText, null, action.title),
+                ),
+              ),
+            );
+          export default MenuView;
+        `,
+      loader: 'js',
+    }));
     // Modifier factories only describe native styling, so they are inert here.
     build.onLoad({ filter: /@expo\/ui\/src\/swift-ui\/modifiers\/index\.ts$/ }, () => ({
       contents: `

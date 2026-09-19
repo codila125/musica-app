@@ -34,7 +34,7 @@ beforeEach(() => {
 
 describe('CacheSetting', () => {
   it('shows the cached track count and size', () => {
-    // Given two downloaded tracks occupying two megabytes
+    // Given two cached tracks occupying two megabytes
 
     // When the cache setting renders
     render(<CacheSetting />);

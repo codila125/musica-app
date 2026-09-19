@@ -10,6 +10,8 @@ import { HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import { formatDuration } from '@/shared/utils/format-duration';
 
+import { DownloadButton } from '@/features/offline/components/DownloadButton';
+import type { TrackDownloadAction } from '@/features/offline/offline.types';
 import { PlayerProgress } from './PlayerProgress';
 
 export type PlayerBarProps = {
@@ -23,6 +25,7 @@ export type PlayerBarProps = {
   readonly onPressPlayPause: () => void;
   readonly onPressNext: () => void;
   readonly onPressPrevious: () => void;
+  readonly downloadAction?: TrackDownloadAction;
 };
 
 export function PlayerBar({
@@ -36,6 +39,7 @@ export function PlayerBar({
   onPressPlayPause,
   onPressNext,
   onPressPrevious,
+  downloadAction,
 }: PlayerBarProps) {
   const theme = useTheme();
   const [pendingSeek, setPendingSeek] = useState<number | null>(null);
@@ -140,6 +144,7 @@ export function PlayerBar({
         <ThemedText type="small" themeColor="textSecondary">
           {formatDuration(duration * 1000)}
         </ThemedText>
+        {downloadAction ? <DownloadButton {...downloadAction} /> : null}
       </View>
     </GlassView>
   );

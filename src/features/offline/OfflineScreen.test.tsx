@@ -1,0 +1,46 @@
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { fireEvent, render, screen } from '@testing-library/react';
+
+import type { Track } from '@/shared/types/track';
+
+const TRACK: Track = {
+  id: 'track-1',
+  uri: 'https://example.com/track-1.mp3',
+  title: 'Track One',
+  durationMs: 1000,
+};
+
+let removeCount = 0;
+
+mock.module('@/features/offline/hooks/use-downloads', () => ({
+  useDownloads: () => ({
+    downloadedTracks: [TRACK],
+    isDownloaded: () => true,
+    isDownloading: () => false,
+    download: () => {},
+    remove: () => {
+      removeCount += 1;
+    },
+  }),
+}));
+
+const { OfflineScreen } = await import('./OfflineScreen');
+
+beforeEach(() => {
+  removeCount = 0;
+});
+
+describe('OfflineScreen', () => {
+  it('shows downloaded tracks and removes one from its action menu', () => {
+    // Given one downloaded track
+
+    // When the Offline screen opens and the removal action is pressed
+    render(<OfflineScreen />);
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    fireEvent.click(screen.getByText('Remove from downloads'));
+
+    // Then the offline list is connected to download removal
+    expect(screen.getByText('Track One')).toBeTruthy();
+    expect(removeCount).toBe(1);
+  });
+});

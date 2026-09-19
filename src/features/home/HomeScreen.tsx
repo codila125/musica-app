@@ -4,6 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SourceDropdown } from '@/features/library/components/SourceDropdown';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
+import type { TrackDownloadActions } from '@/features/offline/offline.types';
+import { useDownloads } from '@/features/offline/hooks/use-downloads';
 import { PlayerBarOverlay } from '@/features/player/components/PlayerBarOverlay';
 import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { usePlayer } from '@/features/player/hooks/use-player';
@@ -35,6 +37,7 @@ export function HomeScreen() {
     loadMore,
     selectSource,
   } = useMusicSource(sortSelection);
+  const downloads = useDownloads();
   const sortOptions = getSortOptions(activeSource);
   const {
     currentTrack,
@@ -50,6 +53,14 @@ export function HomeScreen() {
     playPrevious,
     toggleShuffle,
   } = usePlayer(tracks, activeSource);
+
+  const downloadActions: TrackDownloadActions = {
+    allowRemoveDownload: false,
+    isDownloaded: downloads.isDownloaded,
+    isDownloading: downloads.isDownloading,
+    onDownload: downloads.download,
+    onRemoveDownload: downloads.remove,
+  };
 
   if (activeSource === null) {
     return (
@@ -104,6 +115,7 @@ export function HomeScreen() {
           contentPaddingTop={contentPaddingTop}
           onLoadMore={loadMore}
           onTrackPress={toggleTrack}
+          downloadActions={downloadActions}
         />
       )}
 
@@ -124,6 +136,11 @@ export function HomeScreen() {
           onPressPlayPause={() => toggleTrack(currentTrack)}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
+          downloadAction={{
+            isDownloaded: downloads.isDownloaded(currentTrack),
+            isDownloading: downloads.isDownloading(currentTrack),
+            onDownload: () => downloads.download(currentTrack),
+          }}
         />
       ) : null}
 

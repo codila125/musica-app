@@ -19,6 +19,11 @@ export function AppTabs() {
         <NativeTabs.Trigger.Icon sf="music.note.list" md="library_music" />
       </NativeTabs.Trigger>
 
+      <NativeTabs.Trigger name="offline" disableAutomaticContentInsets>
+        <NativeTabs.Trigger.Label>Offline</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="arrow.down.circle" md="download_for_offline" />
+      </NativeTabs.Trigger>
+
       <NativeTabs.Trigger name="settings" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="gearshape" md="settings" />

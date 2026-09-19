@@ -37,4 +37,68 @@ describe('TrackList', () => {
     expect(pressedTrackId).toBe(TRACK.id);
     expect(screen.getByText('1:05')).toBeTruthy();
   });
+
+  it('offers the download action from the track menu', () => {
+    // Given a track that is not downloaded
+    let downloadCount = 0;
+
+    // When the track action menu is opened and Download is pressed
+    render(
+      <TrackList
+        tracks={[TRACK]}
+        currentTrackId={null}
+        isLoadingMore={false}
+        hasMore={false}
+        contentPaddingTop={0}
+        onLoadMore={() => {}}
+        onTrackPress={() => {}}
+        downloadActions={{
+          allowRemoveDownload: false,
+          isDownloaded: () => false,
+          isDownloading: () => false,
+          onDownload: () => {
+            downloadCount += 1;
+          },
+          onRemoveDownload: () => {},
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    fireEvent.click(screen.getByText('Download'));
+
+    // Then the track download is requested
+    expect(downloadCount).toBe(1);
+  });
+
+  it('offers removal from the offline track menu', () => {
+    // Given a downloaded track on the Offline screen
+    let removeCount = 0;
+
+    // When the track action menu is opened and removal is pressed
+    render(
+      <TrackList
+        tracks={[TRACK]}
+        currentTrackId={null}
+        isLoadingMore={false}
+        hasMore={false}
+        contentPaddingTop={0}
+        onLoadMore={() => {}}
+        onTrackPress={() => {}}
+        downloadActions={{
+          allowRemoveDownload: true,
+          isDownloaded: () => true,
+          isDownloading: () => false,
+          onDownload: () => {},
+          onRemoveDownload: () => {
+            removeCount += 1;
+          },
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    fireEvent.click(screen.getByText('Remove from downloads'));
+
+    // Then the track is removed from offline downloads
+    expect(removeCount).toBe(1);
+  });
 });

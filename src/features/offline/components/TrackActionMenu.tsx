@@ -1,0 +1,82 @@
+import { MenuView, type MenuAction } from '@expo/ui/community/menu';
+import { SymbolView } from 'expo-symbols';
+import type { ReactElement } from 'react';
+import { Platform, Pressable, Text } from 'react-native';
+
+import { useTheme } from '@/shared/hooks/use-theme';
+import { Spacing } from '@/shared/theme';
+import type { Track } from '@/shared/types/track';
+
+import type { TrackDownloadActions } from '../offline.types';
+
+type TrackActionMenuProps = {
+  readonly track: Track;
+  readonly actions: TrackDownloadActions;
+};
+
+function getMenuAction(track: Track, actions: TrackDownloadActions): MenuAction {
+  if (actions.isDownloading(track)) {
+    return {
+      id: 'download',
+      title: 'Downloading…',
+      attributes: { disabled: true },
+    };
+  }
+
+  if (actions.isDownloaded(track)) {
+    return actions.allowRemoveDownload
+      ? {
+          id: 'remove-download',
+          title: 'Remove from downloads',
+          attributes: { destructive: true },
+        }
+      : {
+          id: 'downloaded',
+          title: 'Downloaded',
+          attributes: { disabled: true },
+        };
+  }
+
+  return { id: 'download', title: 'Download' };
+}
+
+export function TrackActionMenu({ track, actions }: TrackActionMenuProps): ReactElement {
+  const theme = useTheme();
+  const menuAction = getMenuAction(track, actions);
+
+  function handlePressAction(event: { readonly nativeEvent: { readonly event: string } }): void {
+    if (event.nativeEvent.event === 'download') actions.onDownload(track);
+    if (event.nativeEvent.event === 'remove-download') actions.onRemoveDownload(track);
+  }
+
+  return (
+    <MenuView
+      actions={[menuAction]}
+      onPressAction={handlePressAction}
+      style={{ marginLeft: Spacing.two }}
+      testID={`track-actions-${track.id}`}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Actions for ${track.title}`}
+        hitSlop={Spacing.two}
+        style={{ padding: Spacing.one }}
+      >
+        {Platform.OS === 'ios' ? (
+          <Text
+            style={{ color: theme.textSecondary, fontSize: 24, fontWeight: '700', lineHeight: 24 }}
+          >
+            ⋮
+          </Text>
+        ) : (
+          <SymbolView
+            name={{ ios: 'ellipsis', android: 'more_vert', web: 'more_vert' }}
+            size={20}
+            tintColor={theme.textSecondary}
+            weight="bold"
+          />
+        )}
+      </Pressable>
+    </MenuView>
+  );
+}

@@ -31,7 +31,7 @@ describe('SettingsScreen', () => {
     });
 
     // Then the current cache and clear action are visible
-    expect(screen.getByText('Downloaded music')).toBeTruthy();
+    expect(screen.getByText('Temporary playback cache')).toBeTruthy();
     expect(screen.getByText('Clear cache')).toBeTruthy();
   });
 

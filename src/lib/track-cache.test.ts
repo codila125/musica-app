@@ -6,15 +6,32 @@ let downloadCalls = 0;
 let holdDownload = false;
 let releaseDownload: (() => void) | undefined;
 const files = new Map<string, FakeFile>();
+const contents = new Map<string, string>();
+
+function resolveUri(uris: (string | FakeDirectory | FakeFile)[]): string {
+  const [first, ...rest] = uris;
+  let uri = typeof first === 'string' ? first : (first?.uri ?? '');
+  for (const part of rest) {
+    uri = `${uri.replace(/\/$/, '')}/${typeof part === 'string' ? part : part.uri}`;
+  }
+  return uri;
+}
 
 class FakeDirectory {
-  readonly uri = 'file:///cache/tracks';
+  readonly uri: string;
   readonly exists = true;
+
+  constructor(...uris: (string | FakeDirectory)[]) {
+    this.uri = resolveUri(uris);
+  }
 
   create(): void {}
 
   list(): FakeFile[] {
-    return [...files.values()];
+    const prefix = `${this.uri}/`;
+    return [...files.values()].filter(
+      (file) => file.uri.startsWith(prefix) && !file.uri.slice(prefix.length).includes('/'),
+    );
   }
 }
 
@@ -25,21 +42,43 @@ class FakeFile {
   exists: boolean;
 
   constructor(...uris: (string | FakeDirectory | FakeFile)[]) {
-    const lastUri = uris.at(-1);
-    const uri = typeof lastUri === 'string' ? lastUri : (lastUri?.uri ?? '');
-    this.uri = uri.startsWith('file:///') ? uri : `file:///cache/tracks/${uri}`;
+    this.uri = resolveUri(uris);
     this.name = this.uri.split('/').at(-1) ?? '';
     this.exists = files.has(this.uri);
   }
 
   delete(): void {
     files.delete(this.uri);
+    contents.delete(this.uri);
     this.exists = false;
+  }
+
+  create(): void {
+    files.set(this.uri, this);
+    this.exists = true;
+  }
+
+  write(value: string): void {
+    files.set(this.uri, this);
+    contents.set(this.uri, value);
+    this.exists = true;
+  }
+
+  textSync(): string {
+    return contents.get(this.uri) ?? '';
   }
 
   async move(destination: FakeFile): Promise<void> {
     if (!files.has(this.uri)) throw new Error('source file is missing');
     files.delete(this.uri);
+    const value = contents.get(this.uri);
+    contents.delete(this.uri);
+    files.set(destination.uri, destination);
+    if (value !== undefined) contents.set(destination.uri, value);
+    destination.exists = true;
+  }
+
+  async copy(destination: FakeFile): Promise<void> {
     files.set(destination.uri, destination);
     destination.exists = true;
   }
@@ -62,16 +101,19 @@ class FakeFile {
 mock.module('expo-file-system', () => ({
   Directory: FakeDirectory,
   File: FakeFile,
-  Paths: { cache: new FakeDirectory() },
+  Paths: { cache: new FakeDirectory('file:///cache') },
 }));
 
 const {
   cacheTrack,
   cachedUri,
   clearTrackCache,
+  downloadTrack,
+  getDownloadedTracks,
   getTrackCacheStats,
   markCachedTrackActive,
   pruneCache,
+  removeDownloadedTrack,
   subscribeToTrackCache,
 } = await import('./track-cache');
 
@@ -82,6 +124,13 @@ const TRACK: Track = {
   durationMs: 1,
 };
 
+const LOCAL_TRACK: Track = {
+  id: 'local-one',
+  uri: 'file:///music/local-one.mp3',
+  title: 'Local One',
+  durationMs: 1,
+};
+
 function resetFileSystem(): void {
   markCachedTrackActive(null);
   holdDownload = false;
@@ -89,6 +138,7 @@ function resetFileSystem(): void {
   releaseDownload = undefined;
   downloadCalls = 0;
   files.clear();
+  contents.clear();
 }
 
 describe('cacheTrack', () => {
@@ -127,6 +177,44 @@ describe('cacheTrack', () => {
 });
 
 describe('track cache management', () => {
+  it('copies local tracks into private offline storage', async () => {
+    // Given a local track selected for offline storage
+    resetFileSystem();
+
+    // When the track is downloaded
+    await downloadTrack(LOCAL_TRACK);
+
+    // Then it is available offline without starting a network download
+    expect(downloadCalls).toBe(0);
+    expect(getDownloadedTracks()).toEqual([LOCAL_TRACK]);
+  });
+
+  it('keeps explicit downloads after prefetch pruning', async () => {
+    // Given a track explicitly downloaded for offline playback
+    resetFileSystem();
+    await downloadTrack(TRACK);
+
+    // When the temporary playback cache is pruned
+    pruneCache([]);
+
+    // Then the explicit download and its manifest entry remain available
+    expect(getDownloadedTracks()).toEqual([TRACK]);
+    expect(cachedUri(TRACK)).not.toBeNull();
+  });
+
+  it('removes an explicit download and its manifest entry', async () => {
+    // Given a track downloaded for offline playback
+    resetFileSystem();
+    await downloadTrack(TRACK);
+
+    // When the track is removed from offline downloads
+    removeDownloadedTrack(TRACK);
+
+    // Then the track is no longer available offline
+    expect(getDownloadedTracks()).toEqual([]);
+    expect(cachedUri(TRACK)).toBeNull();
+  });
+
   it('reports complete cached tracks and their total size', async () => {
     // Given one track downloaded into the cache
     resetFileSystem();
