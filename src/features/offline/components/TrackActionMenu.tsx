@@ -1,7 +1,7 @@
 import { MenuView, type MenuAction } from '@expo/ui/community/menu';
 import { SymbolView } from 'expo-symbols';
 import type { ReactElement } from 'react';
-import { Platform, Pressable, Text } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
@@ -56,11 +56,16 @@ export function TrackActionMenu({ track, actions }: TrackActionMenuProps): React
       style={{ marginLeft: Spacing.two }}
       testID={`track-actions-${track.id}`}
     >
-      <Pressable
+      <View
         accessibilityRole="button"
         accessibilityLabel={`Actions for ${track.title}`}
-        hitSlop={Spacing.two}
-        style={{ padding: Spacing.one }}
+        style={{
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: 44,
+          minWidth: 44,
+          padding: Spacing.one,
+        }}
       >
         {Platform.OS === 'ios' ? (
           <Text
@@ -76,7 +81,7 @@ export function TrackActionMenu({ track, actions }: TrackActionMenuProps): React
             weight="bold"
           />
         )}
-      </Pressable>
+      </View>
     </MenuView>
   );
 }
