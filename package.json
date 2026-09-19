@@ -44,6 +44,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
+    "build:apk": "bunx eas-cli build --platform android --profile preview",
     "lint": "biome lint src test",
     "format": "biome check --write src test",
     "typecheck": "tsc --noEmit",

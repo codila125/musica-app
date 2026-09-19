@@ -1,7 +1,88 @@
-import { describe, expect, it } from 'bun:test';
-import { render, screen, waitFor } from '@testing-library/react';
+import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { HomeScreen } from './HomeScreen';
+import * as musicSourceHook from '@/features/library/hooks/use-music-source';
+import * as playerHook from '@/features/player/hooks/use-player';
+import type { Track } from '@/shared/types/track';
+
+type MusicSourceState = {
+  readonly available: readonly ['local'];
+  readonly activeSource: 'local' | null;
+  readonly tracks: readonly Track[];
+  readonly isLoading: boolean;
+  readonly isLoadingMore: boolean;
+  readonly hasMore: boolean;
+  readonly error: string | null;
+  readonly retry: () => void;
+  readonly loadMore: () => void;
+  readonly selectSource: () => void;
+};
+
+type PlayerState = {
+  readonly currentTrack: Track | null;
+  readonly isPlaying: boolean;
+  readonly currentTime: number;
+  readonly duration: number;
+  readonly hasNext: boolean;
+  readonly hasPrevious: boolean;
+  readonly isShuffled: boolean;
+  readonly seekTo: () => void;
+  readonly toggleShuffle: () => void;
+  readonly toggleTrack: () => void;
+  readonly playNext: () => void;
+  readonly playPrevious: () => void;
+};
+
+let musicSourceState: MusicSourceState;
+let playerState: PlayerState;
+
+const musicSourceSpy = spyOn(musicSourceHook, 'useMusicSource');
+const playerSpy = spyOn(playerHook, 'usePlayer');
+
+const { HomeScreen } = await import('./HomeScreen');
+
+const TRACK: Track = {
+  id: 'track-1',
+  uri: 'file:///music/track-1.mp3',
+  title: 'Track One',
+  durationMs: 60_000,
+};
+
+beforeEach(() => {
+  musicSourceState = {
+    available: ['local'],
+    activeSource: null,
+    tracks: [],
+    isLoading: false,
+    isLoadingMore: false,
+    hasMore: false,
+    error: null,
+    retry: () => {},
+    loadMore: () => {},
+    selectSource: () => {},
+  };
+  playerState = {
+    currentTrack: null,
+    isPlaying: false,
+    currentTime: 0,
+    duration: 0,
+    hasNext: false,
+    hasPrevious: false,
+    isShuffled: false,
+    seekTo: () => {},
+    toggleShuffle: () => {},
+    toggleTrack: () => {},
+    playNext: () => {},
+    playPrevious: () => {},
+  };
+  musicSourceSpy.mockImplementation(() => musicSourceState);
+  playerSpy.mockImplementation(() => playerState);
+});
+
+afterAll(() => {
+  musicSourceSpy.mockRestore();
+  playerSpy.mockRestore();
+});
 
 describe('HomeScreen', () => {
   it('points to Settings when no source is available', async () => {
@@ -12,5 +93,59 @@ describe('HomeScreen', () => {
 
     // Then it hints at setting up a source in Settings
     await waitFor(() => expect(screen.getByText(/settings/i)).toBeTruthy());
+  });
+
+  it('shows the loading indicator while a source is loading', () => {
+    // Given a source whose first page is still loading
+    musicSourceState = { ...musicSourceState, activeSource: 'local', isLoading: true };
+
+    // When the home screen renders
+    render(<HomeScreen />);
+
+    // Then loading is visible
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+  });
+
+  it('shows tracks and playback controls for a loaded source', () => {
+    // Given a loaded source with a current track
+    let toggleCount = 0;
+    musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
+    playerState = {
+      ...playerState,
+      currentTrack: TRACK,
+      duration: 60,
+      toggleTrack: () => {
+        toggleCount += 1;
+      },
+    };
+
+    // When the home screen renders and play is pressed
+    render(<HomeScreen />);
+    fireEvent.click(screen.getByLabelText('Play'));
+
+    // Then the track list and player controls remain connected
+    expect(screen.getAllByText('Track One').length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Play')).toBeTruthy();
+    expect(toggleCount).toBe(1);
+  });
+
+  it('shows the load error and retries when requested', () => {
+    // Given loading failed for an active source
+    let retryCount = 0;
+    musicSourceState = {
+      ...musicSourceState,
+      activeSource: 'local',
+      error: 'Could not load tracks. Try again.',
+      retry: () => {
+        retryCount += 1;
+      },
+    };
+
+    // When the error action is pressed
+    render(<HomeScreen />);
+    fireEvent.click(screen.getByText('Try again'));
+
+    // Then the source load is retried
+    expect(retryCount).toBe(1);
   });
 });

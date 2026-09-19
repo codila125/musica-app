@@ -1,13 +1,69 @@
-import { describe, expect, it } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
 
+import * as audio from 'expo-audio';
+import type { AudioPlayer, AudioStatus } from 'expo-audio';
 import type { Track } from '@/shared/types/track';
 
-import { usePlayer } from './use-player';
+function makeAudioStatus(overrides: Partial<AudioStatus> = {}): AudioStatus {
+  return {
+    id: 'test-player',
+    currentTime: 0,
+    playbackState: 'idle',
+    timeControlStatus: 'paused',
+    reasonForWaitingToPlay: '',
+    mute: false,
+    duration: 0,
+    playing: false,
+    loop: false,
+    didJustFinish: false,
+    isBuffering: false,
+    isLoaded: true,
+    playbackRate: 1,
+    shouldCorrectPitch: true,
+    isLive: false,
+    currentOffsetFromLive: null,
+    error: null,
+    ...overrides,
+  };
+}
+
+let audioStatus = makeAudioStatus();
+const player = {
+  play: () => {},
+  pause: () => {},
+  replace: (_source: { readonly uri: string }) => {},
+  seekTo: async (_seconds: number): Promise<void> => {},
+  setActiveForLockScreen: (..._arguments: readonly unknown[]) => {},
+} as AudioPlayer;
+
+const setAudioModeSpy = spyOn(audio, 'setAudioModeAsync');
+const useAudioPlayerSpy = spyOn(audio, 'useAudioPlayer');
+const useAudioPlayerStatusSpy = spyOn(audio, 'useAudioPlayerStatus');
+const seekToSpy = spyOn(player, 'seekTo');
+
+useAudioPlayerSpy.mockReturnValue(player);
+useAudioPlayerStatusSpy.mockImplementation(() => audioStatus);
+const { usePlayer } = await import('./use-player');
 
 function makeTrack(id: string): Track {
   return { id, uri: `file:///${id}.mp3`, title: id, durationMs: 1000 };
 }
+
+beforeEach(() => {
+  audioStatus = makeAudioStatus();
+  setAudioModeSpy.mockClear().mockResolvedValue(undefined);
+  useAudioPlayerSpy.mockClear().mockReturnValue(player);
+  useAudioPlayerStatusSpy.mockClear().mockImplementation(() => audioStatus);
+  seekToSpy.mockClear().mockResolvedValue(undefined);
+});
+
+afterAll(() => {
+  setAudioModeSpy.mockRestore();
+  useAudioPlayerSpy.mockRestore();
+  useAudioPlayerStatusSpy.mockRestore();
+  seekToSpy.mockRestore();
+});
 
 describe('usePlayer', () => {
   it('exposes progress state for the current track', () => {
@@ -37,5 +93,59 @@ describe('usePlayer', () => {
 
     // Then the old source's track is no longer loaded
     expect(result.current.currentTrack).toBeNull();
+  });
+
+  it('moves to adjacent tracks with next and previous controls', () => {
+    // Given two tracks with the first one playing
+    const first = makeTrack('first');
+    const second = makeTrack('second');
+    const { result } = renderHook(() => usePlayer([first, second], 'local'));
+    act(() => result.current.toggleTrack(first));
+
+    // When next and previous are pressed
+    act(() => result.current.playNext());
+    const nextTrack = result.current.currentTrack;
+    act(() => result.current.playPrevious());
+
+    // Then playback moves forward and back through the queue
+    expect(nextTrack?.id).toBe('second');
+    expect(result.current.currentTrack?.id).toBe('first');
+  });
+
+  it('advances when the current track finishes', () => {
+    // Given the first track is playing
+    const first = makeTrack('first');
+    const second = makeTrack('second');
+    const { result, rerender } = renderHook(() => usePlayer([first, second], 'local'));
+    act(() => result.current.toggleTrack(first));
+
+    // When the audio boundary reports that the track finished
+    audioStatus = { ...audioStatus, didJustFinish: true, currentTime: 1, duration: 1 };
+    rerender();
+
+    // Then the next track starts
+    expect(result.current.currentTrack?.id).toBe('second');
+  });
+
+  it('reports a seek failure without throwing', async () => {
+    // Given the audio player rejects a seek
+    seekToSpy.mockRejectedValue(new Error('seek failed'));
+    let warningCount = 0;
+    const previousWarn = console.warn;
+    console.warn = () => {
+      warningCount += 1;
+    };
+    const { result } = renderHook(() => usePlayer([], 'local'));
+
+    // When a seek is requested
+    await act(async () => {
+      result.current.seekTo(4);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    console.warn = previousWarn;
+
+    // Then the failure is handled for the caller
+    expect(warningCount).toBe(1);
   });
 });
