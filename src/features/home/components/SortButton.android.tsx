@@ -8,6 +8,7 @@ import {
   Host,
   Icon,
   Text,
+  useMaterialColors,
 } from '@expo/ui/jetpack-compose';
 import { size, testID } from '@expo/ui/jetpack-compose/modifiers';
 import { useState } from 'react';
@@ -18,16 +19,18 @@ import type { SortButtonProps } from './sort-button.types';
 
 export function SortButton({ onSelect, options, style }: SortButtonProps): ReactElement {
   const [isExpanded, setIsExpanded] = useState(false);
+  const materialColors = useMaterialColors();
 
   return (
     <Host matchContents style={style}>
-      <DropdownMenu
-        expanded={isExpanded}
-        onDismissRequest={() => setIsExpanded(false)}
-      >
+      <DropdownMenu expanded={isExpanded} onDismissRequest={() => setIsExpanded(false)}>
         <DropdownMenu.Trigger>
           <FilledIconButton
             onClick={() => setIsExpanded(true)}
+            colors={{
+              containerColor: materialColors.surfaceContainerHighest,
+              contentColor: materialColors.onSurfaceVariant,
+            }}
             modifiers={[size(56, 56), testID('sort-button')]}
           >
             <Icon source={sortIcon} size={20} contentDescription="Sort tracks" />

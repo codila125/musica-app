@@ -1,4 +1,3 @@
-import { GlassView } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -11,7 +10,7 @@ import { usePlayer } from '@/features/player/hooks/use-player';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { useTheme } from '@/shared/hooks/use-theme';
-import { HAS_NATIVE_GLASS_EFFECT, MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
+import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import { SortButton } from './components/SortButton';
 import { TrackList } from './components/TrackList';
 import { getSortOptions, SortDirection, TrackSort } from './sort.service';
@@ -124,25 +123,9 @@ export function HomeScreen() {
 
       <View style={[styles.dropdownOverlay, { top: overlayTop }]} pointerEvents="box-none">
         {sortOptions.length > 0 ? (
-          <SortButton
-            options={sortOptions}
-            onSelect={setSortSelection}
-            style={styles.sortHost}
-          />
+          <SortButton options={sortOptions} onSelect={setSortSelection} style={styles.sortHost} />
         ) : null}
-        <GlassView
-          style={[
-            styles.dropdownPlate,
-            !HAS_NATIVE_GLASS_EFFECT && { backgroundColor: theme.backgroundElement },
-          ]}
-          glassEffectStyle="regular"
-        >
-          <SourceDropdown
-            activeSource={activeSource}
-            available={available}
-            onSelect={selectSource}
-          />
-        </GlassView>
+        <SourceDropdown activeSource={activeSource} available={available} onSelect={selectSource} />
 
         <ShuffleButton isShuffled={isShuffled} onPress={toggleShuffle} style={styles.shuffleHost} />
       </View>
@@ -197,12 +180,6 @@ const styles = StyleSheet.create({
     left: Spacing.four,
     right: Spacing.four,
     alignItems: 'center',
-  },
-  dropdownPlate: {
-    width: '60%',
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.four,
-    overflow: 'hidden',
   },
   // Pinned to the right edge so the dropdown stays centred in the overlay.
   shuffleHost: {
