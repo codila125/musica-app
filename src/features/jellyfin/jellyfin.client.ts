@@ -10,6 +10,24 @@ import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
 import type { RemoteCredentials, TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
+import { SortDirection, TrackSort } from '@/shared/types/track-sort';
+import type { SortSelection } from '@/shared/types/track-sort';
+
+const JELLYFIN_SORT_BY: Readonly<Record<TrackSort, string>> = {
+  [TrackSort.Date]: 'DateCreated',
+  [TrackSort.Length]: 'Runtime',
+  [TrackSort.Alphabetical]: 'SortName',
+};
+
+const JELLYFIN_SORT_ORDER: Readonly<Record<SortDirection, string>> = {
+  [SortDirection.Ascending]: 'Ascending',
+  [SortDirection.Descending]: 'Descending',
+};
+
+const DEFAULT_SORT: SortSelection = {
+  sort: TrackSort.Alphabetical,
+  direction: SortDirection.Ascending,
+};
 
 export async function authenticate(
   credentials: RemoteCredentials,
@@ -64,7 +82,8 @@ export async function fetchItems(
   connection: JellyfinConnection,
   page: TrackPage,
 ): Promise<ParseResult<readonly Track[]>> {
-  const query = `userId=${encodeURIComponent(connection.userId)}&IncludeItemTypes=Audio&Recursive=true&SortBy=SortName&StartIndex=${page.offset}&Limit=${page.limit}`;
+  const sort = page.sort ?? DEFAULT_SORT;
+  const query = `userId=${encodeURIComponent(connection.userId)}&IncludeItemTypes=Audio&Recursive=true&SortBy=${JELLYFIN_SORT_BY[sort.sort]}&SortOrder=${JELLYFIN_SORT_ORDER[sort.direction]}&StartIndex=${page.offset}&Limit=${page.limit}`;
   try {
     const response = await fetch(`${connection.serverUrl}/Items?${query}`, {
       headers: {

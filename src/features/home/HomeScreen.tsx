@@ -1,5 +1,6 @@
 import { GlassView } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SourceDropdown } from '@/features/library/components/SourceDropdown';
@@ -11,11 +12,18 @@ import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { HAS_NATIVE_GLASS_EFFECT, MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
+import { SortButton } from './components/SortButton';
 import { TrackList } from './components/TrackList';
+import { getSortOptions, SortDirection, TrackSort } from './sort.service';
+import type { SortSelection } from './sort.service';
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const [sortSelection, setSortSelection] = useState<SortSelection>({
+    sort: TrackSort.Alphabetical,
+    direction: SortDirection.Ascending,
+  });
   const {
     available,
     activeSource,
@@ -27,7 +35,8 @@ export function HomeScreen() {
     retry,
     loadMore,
     selectSource,
-  } = useMusicSource();
+  } = useMusicSource(sortSelection);
+  const sortOptions = getSortOptions(activeSource);
   const {
     currentTrack,
     isPlaying,
@@ -114,6 +123,13 @@ export function HomeScreen() {
       ) : null}
 
       <View style={[styles.dropdownOverlay, { top: overlayTop }]} pointerEvents="box-none">
+        {sortOptions.length > 0 ? (
+          <SortButton
+            options={sortOptions}
+            onSelect={setSortSelection}
+            style={styles.sortHost}
+          />
+        ) : null}
         <GlassView
           style={[
             styles.dropdownPlate,
@@ -192,6 +208,11 @@ const styles = StyleSheet.create({
   shuffleHost: {
     position: 'absolute',
     right: 0,
+    height: TabBarHeight,
+  },
+  sortHost: {
+    position: 'absolute',
+    left: 0,
     height: TabBarHeight,
   },
 });

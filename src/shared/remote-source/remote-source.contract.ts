@@ -1,4 +1,5 @@
 import type { Track } from '@/shared/types/track';
+import type { SortSelection } from '@/shared/types/track-sort';
 
 export type RemoteCredentials = {
   readonly serverUrl: string;
@@ -26,4 +27,8 @@ export type RemoteSourceAdapter<C extends RemoteConnectionBase> = {
 };
 
 /** A slice of a track listing, for lazy scroll paging. */
-export type TrackPage = { readonly offset: number; readonly limit: number };
+export type TrackPage = {
+  readonly offset: number;
+  readonly limit: number;
+  readonly sort?: SortSelection;
+};

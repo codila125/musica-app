@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Track } from '@/shared/types/track';
+import type { SortSelection } from '@/shared/types/track-sort';
 import { loadActiveSource, saveActiveSource } from '../active-source.store';
 import type { MusicSource } from '../library.types';
 import { resolveActiveSource } from '../source.service';
@@ -20,10 +21,10 @@ type UseMusicSource = {
   readonly selectSource: (source: MusicSource) => void;
 };
 
-export function useMusicSource(): UseMusicSource {
+export function useMusicSource(sortSelection?: SortSelection): UseMusicSource {
   const { available, isResolving } = useAvailableSources();
   const [activeSource, setActiveSource] = useState<MusicSource | null>(null);
-  const pages = useTrackPages(activeSource);
+  const pages = useTrackPages(activeSource, sortSelection);
 
   useEffect(() => {
     if (isResolving) {

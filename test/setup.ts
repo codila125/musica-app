@@ -90,15 +90,21 @@ plugin({
       loader: 'js',
     }));
     // @expo/ui's SwiftUI entry pulls in expo internals that expect a native
-    // runtime. Stub the surface the home screen uses as passthrough views so
-    // the native shuffle button renders as a plain pressable in the test DOM.
+    // runtime. Stub the home screen's native controls as passthrough views.
     build.onLoad({ filter: /@expo\/ui\/src\/swift-ui\/index\.tsx$/ }, () => ({
       contents: `
           import React from 'react';
-          import { View, Pressable } from 'react-native-web';
+          import { View, Pressable, Text as NativeText } from 'react-native-web';
           export const Host = (props) => React.createElement(View, props);
-          export const Button = ({ onPress, children, ...props }) =>
-            React.createElement(Pressable, { onPress, ...props }, children);
+          export const Button = ({ onPress, label, children, ...props }) =>
+            React.createElement(Pressable, { onPress, ...props }, label ?? children);
+          export const Menu = ({ label, children, ...props }) =>
+            React.createElement(View, { accessibilityLabel: label, ...props }, children);
+          export const HStack = ({ children, ...props }) =>
+            React.createElement(View, props, children);
+          export const Spacer = (props) => React.createElement(View, props);
+          export const Text = ({ children, ...props }) =>
+            React.createElement(NativeText, props, children);
           export const Image = (props) => React.createElement(View, props);
         `,
       loader: 'js',
@@ -112,6 +118,7 @@ plugin({
           export const frame = noop;
           export const accessibilityLabel = noop;
           export const accessibilityValue = noop;
+          export const labelStyle = noop;
         `,
       loader: 'js',
     }));

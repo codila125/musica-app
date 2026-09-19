@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import type { AudioAssetRecord } from '@/features/library/library.types';
+import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
 let audioAssets: readonly AudioAssetRecord[] = [];
 let audioAssetsError: Error | null = null;
@@ -132,5 +133,32 @@ describe('useTrackPages', () => {
 
     // Then the remote track is exposed
     expect(result.current.tracks.map((track) => track.id)).toEqual(['remote-1']);
+  });
+
+  it('forwards Jellyfin sorting to the server', async () => {
+    // Given a saved Jellyfin connection and a request capture
+    savedConnection = makeJellyfinConnection();
+    let requestedUrl = '';
+    globalThis.fetch = Object.assign(
+      async (input: RequestInfo | URL) => {
+        requestedUrl = input.toString();
+        return new Response(JSON.stringify({ Items: [] }), { status: 200 });
+      },
+      { preconnect: originalFetch.preconnect },
+    );
+
+    // When Jellyfin tracks are loaded with latest-added sorting
+    const { result } = renderHook(() =>
+      useTrackPages('jellyfin', {
+        sort: TrackSort.Date,
+        direction: SortDirection.Descending,
+      }),
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    // Then the server receives the requested sort instead of the client sorting the page
+    const query = new URL(requestedUrl).searchParams;
+    expect(query.get('SortBy')).toBe('DateCreated');
+    expect(query.get('SortOrder')).toBe('Descending');
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
@@ -8,6 +8,7 @@ import { fetchAudioAssets } from '@/lib/media-library';
 import { loadConnection } from '@/lib/secure-credentials';
 import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
+import type { SortSelection } from '@/shared/types/track-sort';
 
 import { toTracks } from '../library.service';
 import type { MusicSource } from '../library.types';
@@ -48,7 +49,10 @@ async function fetchRemotePage(
  * `hasMore` is false once a short page comes back. Local assets are fetched once
  * and paged from an in-memory cache; remote sources page over the network.
  */
-export function useTrackPages(activeSource: MusicSource | null): UseTrackPages {
+export function useTrackPages(
+  activeSource: MusicSource | null,
+  sortSelection?: SortSelection,
+): UseTrackPages {
   const [tracks, setTracks] = useState<readonly Track[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -65,7 +69,11 @@ export function useTrackPages(activeSource: MusicSource | null): UseTrackPages {
   const loadSequenceRef = useRef(0);
 
   const fetchPage = useCallback(
-    async (source: MusicSource, offset: number): Promise<PageResult> => {
+    async (
+      source: MusicSource,
+      offset: number,
+      sourceSortSelection?: SortSelection,
+    ): Promise<PageResult> => {
       try {
         if (source === 'local') {
           if (localCacheRef.current === null) {
@@ -73,7 +81,16 @@ export function useTrackPages(activeSource: MusicSource | null): UseTrackPages {
           }
           return { ok: true, tracks: localCacheRef.current.slice(offset, offset + PAGE_SIZE) };
         }
-        return { ok: true, tracks: await fetchRemotePage(source, { offset, limit: PAGE_SIZE }) };
+        return {
+          ok: true,
+          tracks: await fetchRemotePage(source, {
+            offset,
+            limit: PAGE_SIZE,
+            ...(source === 'jellyfin' && sourceSortSelection !== undefined
+              ? { sort: sourceSortSelection }
+              : {}),
+          }),
+        };
       } catch (error) {
         console.warn('Track page load failed', error);
         return { ok: false, message: PAGE_LOAD_ERROR };
@@ -81,6 +98,14 @@ export function useTrackPages(activeSource: MusicSource | null): UseTrackPages {
     },
     [],
   );
+
+  const serverSort = activeSource === 'jellyfin' ? sortSelection : undefined;
+  const serverSortType = serverSort?.sort;
+  const serverSortDirection = serverSort?.direction;
+  const serverSortSelection = useMemo(() => {
+    if (serverSortType === undefined || serverSortDirection === undefined) return undefined;
+    return { sort: serverSortType, direction: serverSortDirection };
+  }, [serverSortDirection, serverSortType]);
 
   useEffect(() => {
     const token = `${++loadSequenceRef.current}:${reloadToken}`;
@@ -98,7 +123,7 @@ export function useTrackPages(activeSource: MusicSource | null): UseTrackPages {
         loadingRef.current = false;
         return;
       }
-      const result = await fetchPage(activeSource, 0);
+      const result = await fetchPage(activeSource, 0, serverSortSelection);
       if (loadTokenRef.current !== token) {
         return;
       }
@@ -115,7 +140,7 @@ export function useTrackPages(activeSource: MusicSource | null): UseTrackPages {
       setIsLoading(false);
       loadingRef.current = false;
     })();
-  }, [activeSource, fetchPage, reloadToken]);
+  }, [activeSource, fetchPage, reloadToken, serverSortSelection]);
 
   const loadMore = useCallback(() => {
     if (loadingRef.current || !hasMore || activeSource === null) {
@@ -125,7 +150,7 @@ export function useTrackPages(activeSource: MusicSource | null): UseTrackPages {
     const token = loadTokenRef.current;
     setIsLoadingMore(true);
     void (async () => {
-      const result = await fetchPage(activeSource, offsetRef.current);
+      const result = await fetchPage(activeSource, offsetRef.current, serverSortSelection);
       if (loadTokenRef.current !== token) {
         return;
       }
@@ -142,7 +167,7 @@ export function useTrackPages(activeSource: MusicSource | null): UseTrackPages {
       setIsLoadingMore(false);
       loadingRef.current = false;
     })();
-  }, [activeSource, hasMore, fetchPage]);
+  }, [activeSource, hasMore, fetchPage, serverSortSelection]);
 
   const retry = useCallback(() => setReloadToken((token) => token + 1), []);
 

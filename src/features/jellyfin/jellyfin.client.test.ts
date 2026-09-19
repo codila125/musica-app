@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
+import { SortDirection, TrackSort } from '@/features/home/sort.service';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import { authenticate, fetchAudioCount, fetchItems } from './jellyfin.client';
 
 const originalFetch = globalThis.fetch;
+let requestedUrl = '';
 
 function makeConnection(): JellyfinConnection {
   return {
@@ -29,8 +31,19 @@ function rejectWith(error: Error): void {
   );
 }
 
+function respondWithCapturedUrl(response: Response): void {
+  globalThis.fetch = Object.assign(
+    async (input: RequestInfo | URL) => {
+      requestedUrl = input.toString();
+      return response;
+    },
+    { preconnect: originalFetch.preconnect },
+  );
+}
+
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  requestedUrl = '';
 });
 
 describe('authenticate', () => {
@@ -147,6 +160,27 @@ describe('fetchItems', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.map((track) => track.id)).toEqual(['track-1']);
+  });
+
+  it('sends the selected sort to Jellyfin', async () => {
+    // Given Jellyfin returns a page of tracks
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ Items: [{ Id: 'track-1', Name: 'Track One' }] }), {
+        status: 200,
+      }),
+    );
+
+    // When a page is requested with latest-added sorting
+    await fetchItems(makeConnection(), {
+      offset: 0,
+      limit: 50,
+      sort: { sort: TrackSort.Date, direction: SortDirection.Descending },
+    });
+
+    // Then Jellyfin receives the matching server-side sort parameters
+    const query = new URL(requestedUrl).searchParams;
+    expect(query.get('SortBy')).toBe('DateCreated');
+    expect(query.get('SortOrder')).toBe('Descending');
   });
 
   it('reports an invalid session for a failed items response', async () => {
