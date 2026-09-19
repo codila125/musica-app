@@ -10,6 +10,19 @@ function makeTrack(id: string): Track {
 }
 
 describe('usePlayer', () => {
+  it('exposes progress state for the current track', () => {
+    // Given a track available to the player
+    const track = makeTrack('track');
+
+    // When the player hook renders
+    const { result } = renderHook(() => usePlayer([track], 'local'));
+    act(() => result.current.toggleTrack(track));
+
+    // Then the progress bar receives a zero position and the track duration
+    expect(result.current.currentTime).toBe(0);
+    expect(result.current.duration).toBe(1);
+  });
+
   it('clears the current track when the music source changes', () => {
     // Given a track playing from the local source
     const track = makeTrack('local-track');

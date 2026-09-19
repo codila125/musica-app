@@ -1,4 +1,4 @@
-import { Button, HStack, Host, Image, Menu, Spacer, Text } from '@expo/ui/swift-ui';
+import { Button, Host, HStack, Image, Menu, Spacer, Text } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
   buttonBorderShape,
@@ -40,9 +40,7 @@ export function SortButton({ onSelect, options, style }: SortButtonProps): React
               <Spacer />
               <Image
                 systemName={
-                  option.selection.direction === SortDirection.Ascending
-                    ? 'arrow.up'
-                    : 'arrow.down'
+                  option.selection.direction === SortDirection.Ascending ? 'arrow.up' : 'arrow.down'
                 }
               />
             </HStack>

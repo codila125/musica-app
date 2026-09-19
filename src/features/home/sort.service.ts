@@ -1,9 +1,9 @@
 import type { MusicSource } from '@/features/library/library.types';
-import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 import type { SortSelection } from '@/shared/types/track-sort';
+import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
-export { SortDirection, TrackSort };
 export type { SortSelection };
+export { SortDirection, TrackSort };
 
 export const SORT_OPTIONS = [
   {

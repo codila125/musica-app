@@ -21,8 +21,11 @@ describe('PlayerBarOverlay', () => {
       <PlayerBarOverlay
         track={TRACK}
         isPlaying={false}
+        currentTime={0}
+        duration={1}
         hasNext={false}
         hasPrevious={false}
+        onSeek={() => {}}
         onPressPlayPause={() => {}}
         onPressNext={() => {}}
         onPressPrevious={() => {}}
@@ -44,8 +47,11 @@ describe('PlayerBarOverlay', () => {
       <PlayerBarOverlay
         track={TRACK}
         isPlaying={false}
+        currentTime={0}
+        duration={1}
         hasNext={false}
         hasPrevious={false}
+        onSeek={() => {}}
         onPressPlayPause={() => {
           playCount += 1;
         }}
@@ -65,8 +71,11 @@ describe('PlayerBarOverlay', () => {
       <PlayerBarOverlay
         track={TRACK}
         isPlaying={true}
+        currentTime={0}
+        duration={1}
         hasNext={false}
         hasPrevious={false}
+        onSeek={() => {}}
         onPressPlayPause={() => {}}
         onPressNext={() => {}}
         onPressPrevious={() => {}}

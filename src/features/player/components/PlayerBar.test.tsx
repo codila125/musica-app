@@ -24,8 +24,11 @@ describe('PlayerBar', () => {
       <PlayerBar
         track={TRACK}
         isPlaying={false}
+        currentTime={0}
+        duration={1}
         hasNext
         hasPrevious
+        onSeek={() => {}}
         onPressPlayPause={() => {
           playCount += 1;
         }}
@@ -57,8 +60,11 @@ describe('PlayerBar', () => {
       <PlayerBar
         track={TRACK}
         isPlaying
+        currentTime={0}
+        duration={1}
         hasNext={false}
         hasPrevious={false}
+        onSeek={() => {}}
         onPressPlayPause={() => {}}
         onPressNext={() => {
           nextCount += 1;
@@ -74,5 +80,57 @@ describe('PlayerBar', () => {
     // Then neither unavailable handler runs
     expect(nextCount).toBe(0);
     expect(previousCount).toBe(0);
+  });
+
+  it('forwards dragged playback progress to the seek handler', () => {
+    // Given a player bar with a loaded track and current playback position
+    let soughtTo = -1;
+
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying
+        hasNext={false}
+        hasPrevious={false}
+        currentTime={12}
+        duration={120}
+        onSeek={(seconds) => {
+          soughtTo = seconds;
+        }}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+      />,
+    );
+
+    // When the playback slider is dragged
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '42' } });
+
+    // Then it requests playback at the dragged position
+    expect(soughtTo).toBe(42);
+  });
+
+  it('shows the current and total playback time around the slider', () => {
+    // Given a player bar with a current position and known duration
+
+    // When the player bar renders
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying
+        hasNext={false}
+        hasPrevious={false}
+        currentTime={42}
+        duration={185}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+      />,
+    );
+
+    // Then it shows elapsed time on the left and total time on the right
+    expect(screen.getByText('0:42')).toBeTruthy();
+    expect(screen.getByText('3:05')).toBeTruthy();
   });
 });

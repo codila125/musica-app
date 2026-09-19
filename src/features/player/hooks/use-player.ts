@@ -15,9 +15,12 @@ const PREFETCH_COUNT = 2;
 type Player = {
   readonly currentTrack: Track | null;
   readonly isPlaying: boolean;
+  readonly currentTime: number;
+  readonly duration: number;
   readonly hasNext: boolean;
   readonly hasPrevious: boolean;
   readonly isShuffled: boolean;
+  readonly seekTo: (seconds: number) => void;
   readonly toggleShuffle: () => void;
   readonly toggleTrack: (track: Track) => void;
   readonly playNext: () => void;
@@ -115,6 +118,12 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
     }
   }, [queue, currentTrack]);
 
+  function seekTo(seconds: number): void {
+    void player.seekTo(seconds).catch((error: unknown) => {
+      console.warn('Failed to seek audio', error);
+    });
+  }
+
   function toggleTrack(track: Track): void {
     const action = nextPlaybackAction(
       { currentTrackId: currentTrack?.id ?? null, isPlaying: status.playing },
@@ -137,9 +146,12 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
   return {
     currentTrack,
     isPlaying: status.playing,
+    currentTime: status.currentTime ?? 0,
+    duration: status.duration > 0 ? status.duration : (currentTrack?.durationMs ?? 0) / 1000,
     hasNext: stepQueue(queue, currentTrackId, 1) !== null,
     hasPrevious: stepQueue(queue, currentTrackId, -1) !== null,
     isShuffled,
+    seekTo,
     toggleShuffle: () => setIsShuffled((shuffled) => !shuffled),
     toggleTrack,
     playNext: () => playStep(1),

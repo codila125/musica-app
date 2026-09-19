@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { SortDirection, TrackSort } from '@/features/home/sort.service';
+import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import { authenticate, fetchAudioCount, fetchItems } from './jellyfin.client';
 

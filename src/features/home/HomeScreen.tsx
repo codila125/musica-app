@@ -13,8 +13,8 @@ import { useTheme } from '@/shared/hooks/use-theme';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import { SortButton } from './components/SortButton';
 import { TrackList } from './components/TrackList';
-import { getSortOptions, SortDirection, TrackSort } from './sort.service';
 import type { SortSelection } from './sort.service';
+import { getSortOptions, SortDirection, TrackSort } from './sort.service';
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -39,9 +39,12 @@ export function HomeScreen() {
   const {
     currentTrack,
     isPlaying,
+    currentTime,
+    duration,
     hasNext,
     hasPrevious,
     isShuffled,
+    seekTo,
     toggleTrack,
     playNext,
     playPrevious,
@@ -113,8 +116,11 @@ export function HomeScreen() {
         <PlayerBarOverlay
           track={currentTrack}
           isPlaying={isPlaying}
+          currentTime={currentTime}
+          duration={duration}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
+          onSeek={seekTo}
           onPressPlayPause={() => toggleTrack(currentTrack)}
           onPressNext={playNext}
           onPressPrevious={playPrevious}

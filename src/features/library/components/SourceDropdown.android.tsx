@@ -9,8 +9,8 @@ import {
   Text,
 } from '@expo/ui/jetpack-compose';
 import { testID } from '@expo/ui/jetpack-compose/modifiers';
-import { useState } from 'react';
 import type { ReactElement } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { SOURCE_LABEL } from '../source.service';

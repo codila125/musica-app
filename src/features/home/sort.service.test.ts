@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { getSortOptions, SortDirection, SORT_OPTIONS } from './sort.service';
+import { getSortOptions, SORT_OPTIONS, SortDirection } from './sort.service';
 
 describe('getSortOptions', () => {
   it('exposes the server-supported options for Jellyfin', () => {

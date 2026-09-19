@@ -10,8 +10,8 @@ import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
 import type { RemoteCredentials, TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
-import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 import type { SortSelection } from '@/shared/types/track-sort';
+import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
 const JELLYFIN_SORT_BY: Readonly<Record<TrackSort, string>> = {
   [TrackSort.Date]: 'DateCreated',

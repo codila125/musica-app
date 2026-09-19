@@ -11,8 +11,8 @@ import {
   useMaterialColors,
 } from '@expo/ui/jetpack-compose';
 import { size, testID } from '@expo/ui/jetpack-compose/modifiers';
-import { useState } from 'react';
 import type { ReactElement } from 'react';
+import { useState } from 'react';
 
 import { SortDirection } from '../sort.service';
 import type { SortButtonProps } from './sort-button.types';

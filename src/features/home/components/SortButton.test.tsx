@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
-
-import { SORT_OPTIONS, SortDirection, TrackSort } from '../sort.service';
 import type { SortSelection } from '../sort.service';
+import { SORT_OPTIONS, SortDirection, TrackSort } from '../sort.service';
 import { SortButton } from './SortButton';
 
 describe('SortButton', () => {
