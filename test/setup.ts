@@ -96,6 +96,16 @@ plugin({
           import React from 'react';
           import { View, Pressable, Text as NativeText } from 'react-native-web';
           export const Host = (props) => React.createElement(View, props);
+          export const Slider = ({ value, min = 0, max = 1, onValueChange, onEditingChanged, ...props }) =>
+            React.createElement('input', {
+              ...props,
+              type: 'range',
+              value,
+              min,
+              max,
+              onChange: (event) => onValueChange?.(event.target.valueAsNumber),
+              onBlur: () => onEditingChanged?.(false),
+            });
           export const Button = ({ onPress, label, children, ...props }) =>
             React.createElement(Pressable, { onPress, ...props }, label ?? children);
           export const Menu = ({ label, children, ...props }) =>
@@ -119,6 +129,8 @@ plugin({
           export const accessibilityLabel = noop;
           export const accessibilityValue = noop;
           export const labelStyle = noop;
+          export const disabled = noop;
+          export const tint = noop;
         `,
       loader: 'js',
     }));

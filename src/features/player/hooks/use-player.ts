@@ -29,7 +29,7 @@ type Player = {
 
 /** `tracks` is the visible list; playback follows it unless shuffle is on. */
 export function usePlayer(tracks: readonly Track[], sourceKey: string | null = null): Player {
-  const player = useAudioPlayer(null);
+  const player = useAudioPlayer(null, { updateInterval: 100 });
   const status = useAudioPlayerStatus(player);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const [isShuffled, setIsShuffled] = useState(false);

@@ -1,6 +1,6 @@
-import Slider from '@expo/ui/community/slider';
 import { GlassView } from 'expo-glass-effect';
 import { SymbolView } from 'expo-symbols';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
@@ -9,6 +9,8 @@ import { useTheme } from '@/shared/hooks/use-theme';
 import { HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import { formatDuration } from '@/shared/utils/format-duration';
+
+import { PlayerProgress } from './PlayerProgress';
 
 export type PlayerBarProps = {
   readonly track: Track;
@@ -36,6 +38,30 @@ export function PlayerBar({
   onPressPrevious,
 }: PlayerBarProps) {
   const theme = useTheme();
+  const [pendingSeek, setPendingSeek] = useState<number | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
+  const trackIdRef = useRef(track.id);
+
+  useEffect(() => {
+    if (trackIdRef.current === track.id) return;
+    trackIdRef.current = track.id;
+    pendingSeekRef.current = null;
+    setPendingSeek(null);
+  }, [track.id]);
+
+  function handleProgressChange(seconds: number): void {
+    pendingSeekRef.current = seconds;
+    setPendingSeek(seconds);
+  }
+
+  function handleProgressChangeFinished(): void {
+    const seconds = pendingSeekRef.current;
+    pendingSeekRef.current = null;
+    setPendingSeek(null);
+    if (seconds !== null) onSeek(seconds);
+  }
+
+  const displayedCurrentTime = pendingSeek ?? currentTime;
 
   return (
     <GlassView
@@ -98,17 +124,17 @@ export function PlayerBar({
       </View>
       <View accessible accessibilityLabel="Playback progress" style={styles.progress}>
         <ThemedText type="small" themeColor="textSecondary">
-          {formatDuration(currentTime * 1000)}
+          {formatDuration(displayedCurrentTime * 1000)}
         </ThemedText>
-        <Slider
+        <PlayerProgress
           value={currentTime}
-          minimumValue={0}
           maximumValue={Math.max(duration, 1)}
           disabled={duration <= 0}
           minimumTrackTintColor={theme.text}
           maximumTrackTintColor={theme.textSecondary}
           thumbTintColor={theme.text}
-          onValueChange={onSeek}
+          onValueChange={handleProgressChange}
+          onValueChangeFinished={handleProgressChangeFinished}
           style={styles.slider}
         />
         <ThemedText type="small" themeColor="textSecondary">
