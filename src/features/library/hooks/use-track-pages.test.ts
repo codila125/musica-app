@@ -8,11 +8,22 @@ import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 let audioAssets: readonly AudioAssetRecord[] = [];
 let audioAssetsError: Error | null = null;
 let savedConnection: unknown = null;
+let requestedAudioPages: Array<{ readonly offset?: number; readonly limit?: number }> = [];
+
+type AudioPageOptions = {
+  readonly offset?: number;
+  readonly limit?: number;
+};
 
 mock.module('@/lib/media-library', () => ({
-  fetchAudioAssets: async (): Promise<readonly AudioAssetRecord[]> => {
+  fetchAudioAssets: async (
+    options: AudioPageOptions = {},
+  ): Promise<readonly AudioAssetRecord[]> => {
     if (audioAssetsError !== null) throw audioAssetsError;
-    return audioAssets;
+    requestedAudioPages.push(options);
+    const offset = options.offset ?? 0;
+    const limit = options.limit ?? audioAssets.length;
+    return audioAssets.slice(offset, offset + limit);
   },
 }));
 
@@ -50,6 +61,7 @@ beforeEach(() => {
   audioAssets = [];
   audioAssetsError = null;
   savedConnection = null;
+  requestedAudioPages = [];
 });
 
 afterEach(() => {
@@ -83,6 +95,23 @@ describe('useTrackPages', () => {
     // Then all assets are present and there is no further page
     expect(result.current.tracks).toHaveLength(51);
     expect(result.current.hasMore).toBe(false);
+  });
+
+  it('requests each local page from the media library', async () => {
+    // Given a local library with more than one page
+    audioAssets = makeAssets(51);
+
+    // When the first page and next page are loaded
+    const { result } = renderHook(() => useTrackPages('local'));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
+
+    // Then each page uses the native query instead of a full-library cache
+    expect(requestedAudioPages).toEqual([
+      { offset: 0, limit: 50 },
+      { offset: 50, limit: 50 },
+    ]);
   });
 
   it('shows an error and recovers after retrying a failed local load', async () => {

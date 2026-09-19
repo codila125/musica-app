@@ -10,9 +10,21 @@ type FakeAsset = {
 let permissionGranted = false;
 let requestedPermissionGranted = false;
 let assets: readonly FakeAsset[] = [];
+let queryLimit: number | null = null;
+let queryOffset: number | null = null;
 
 class FakeQuery {
   eq(): this {
+    return this;
+  }
+
+  limit(value: number): this {
+    queryLimit = value;
+    return this;
+  }
+
+  offset(value: number): this {
+    queryOffset = value;
     return this;
   }
 
@@ -39,6 +51,8 @@ beforeEach(() => {
   permissionGranted = false;
   requestedPermissionGranted = false;
   assets = [];
+  queryLimit = null;
+  queryOffset = null;
 });
 
 describe('media library', () => {
@@ -87,5 +101,15 @@ describe('media library', () => {
         durationMs: undefined,
       },
     ]);
+  });
+
+  it('passes pagination to the media library query', async () => {
+    // Given a requested local page
+
+    // When audio assets are fetched for that page
+    await fetchAudioAssets({ offset: 50, limit: 25 });
+
+    // Then the native query receives the same page boundaries
+    expect({ offset: queryOffset, limit: queryLimit }).toEqual({ offset: 50, limit: 25 });
   });
 });

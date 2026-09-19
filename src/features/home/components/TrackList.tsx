@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
@@ -53,7 +54,7 @@ function Separator() {
   return <View style={styles.separator} />;
 }
 
-export function TrackList({
+export const TrackList = memo(function TrackList({
   tracks,
   currentTrackId,
   isLoadingMore,
@@ -85,7 +86,7 @@ export function TrackList({
       ListFooterComponent={isLoadingMore ? <ActivityIndicator style={styles.footer} /> : null}
     />
   );
-}
+});
 
 const styles = StyleSheet.create({
   list: {

@@ -1,9 +1,10 @@
+import { memo } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-screens/experimental';
 
 import { PlayerBar, type PlayerBarProps } from './PlayerBar';
 
-export function PlayerBarOverlay(props: PlayerBarProps) {
+export const PlayerBarOverlay = memo(function PlayerBarOverlay(props: PlayerBarProps) {
   return (
     <SafeAreaView
       testID="player-bar-overlay"
@@ -14,7 +15,7 @@ export function PlayerBarOverlay(props: PlayerBarProps) {
       <PlayerBar {...props} />
     </SafeAreaView>
   );
-}
+});
 
 const styles = StyleSheet.create({
   overlay: {

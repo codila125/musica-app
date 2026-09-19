@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
@@ -10,16 +11,18 @@ import { RemoteSourceSetting } from '@/shared/remote-source/RemoteSourceSetting'
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 
 export default function SettingsScreen() {
+  const isFocused = useIsFocused();
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedText type="title">Settings</ThemedText>
         {/* iOS music lives in MPMediaLibrary, not the Photos-backed media library
             expo-media-library reads — hide the control until that path exists. */}
-        {Platform.OS !== 'ios' && <MusicSourceSetting />}
+        {isFocused && Platform.OS !== 'ios' && <MusicSourceSetting />}
         <CacheSetting />
-        <RemoteSourceSetting adapter={jellyfinAdapter} />
-        <RemoteSourceSetting adapter={subsonicAdapter} />
+        {isFocused && <RemoteSourceSetting adapter={jellyfinAdapter} />}
+        {isFocused && <RemoteSourceSetting adapter={subsonicAdapter} />}
       </SafeAreaView>
     </ThemedView>
   );

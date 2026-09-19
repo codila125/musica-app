@@ -1,5 +1,5 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { cachedUri, cacheTrack, markCachedTrackActive, pruneCache } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
@@ -53,32 +53,41 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
     });
   }, []);
 
-  function playTrack(track: Track): void {
-    setCurrentTrack(track);
-    // Register controls before playback so Android can bind its media service.
-    const localUri = cachedUri(track);
-    markCachedTrackActive(localUri ? track : null);
-    player.replace({ uri: localUri ?? track.uri });
-    player.setActiveForLockScreen(
-      true,
-      {
-        title: track.title,
-        ...(track.artworkUrl ? { artworkUrl: track.artworkUrl } : {}),
-      },
-      { showSeekForward: true, showSeekBackward: true },
-    );
-    player.play();
-  }
+  const playTrack = useCallback(
+    (track: Track): void => {
+      setCurrentTrack(track);
+      // Register controls before playback so Android can bind its media service.
+      const localUri = cachedUri(track);
+      markCachedTrackActive(localUri ? track : null);
+      player.replace({ uri: localUri ?? track.uri });
+      player.setActiveForLockScreen(
+        true,
+        {
+          title: track.title,
+          ...(track.artworkUrl ? { artworkUrl: track.artworkUrl } : {}),
+        },
+        { showSeekForward: true, showSeekBackward: true },
+      );
+      player.play();
+    },
+    [player],
+  );
 
-  function replaceTrack(track: Track): void {
-    advancedFromRef.current = null;
-    playTrack(track);
-  }
+  const replaceTrack = useCallback(
+    (track: Track): void => {
+      advancedFromRef.current = null;
+      playTrack(track);
+    },
+    [playTrack],
+  );
 
-  function playStep(step: 1 | -1): void {
-    const track = stepQueue(queue, currentTrack?.id ?? null, step);
-    if (track) replaceTrack(track);
-  }
+  const playStep = useCallback(
+    (step: 1 | -1): void => {
+      const track = stepQueue(queue, currentTrack?.id ?? null, step);
+      if (track) replaceTrack(track);
+    },
+    [currentTrack?.id, queue, replaceTrack],
+  );
 
   useEffect(() => {
     if (!sourceChanged) return;
@@ -121,31 +130,41 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
     }
   }, [queue, currentTrack]);
 
-  function seekTo(seconds: number): void {
-    void player.seekTo(seconds).catch((error: unknown) => {
-      console.warn('Failed to seek audio', error);
-    });
-  }
+  const seekTo = useCallback(
+    (seconds: number): void => {
+      void player.seekTo(seconds).catch((error: unknown) => {
+        console.warn('Failed to seek audio', error);
+      });
+    },
+    [player],
+  );
 
-  function toggleTrack(track: Track): void {
-    const action = nextPlaybackAction(
-      { currentTrackId: currentTrack?.id ?? null, isPlaying: status.playing },
-      track.id,
-    );
+  const toggleTrack = useCallback(
+    (track: Track): void => {
+      const action = nextPlaybackAction(
+        { currentTrackId: currentTrack?.id ?? null, isPlaying: status.playing },
+        track.id,
+      );
 
-    if (action === 'pause') {
-      player.pause();
-      return;
-    }
-    if (action === 'play') {
-      markCachedTrackActive(cachedUri(track) ? track : null);
-      advancedFromRef.current = null;
-      player.play();
-      return;
-    }
+      if (action === 'pause') {
+        player.pause();
+        return;
+      }
+      if (action === 'play') {
+        markCachedTrackActive(cachedUri(track) ? track : null);
+        advancedFromRef.current = null;
+        player.play();
+        return;
+      }
 
-    replaceTrack(track);
-  }
+      replaceTrack(track);
+    },
+    [currentTrack?.id, player, replaceTrack, status.playing],
+  );
+
+  const toggleShuffle = useCallback(() => setIsShuffled((shuffled) => !shuffled), []);
+  const playNext = useCallback(() => playStep(1), [playStep]);
+  const playPrevious = useCallback(() => playStep(-1), [playStep]);
 
   return {
     currentTrack,
@@ -156,9 +175,9 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
     hasPrevious: stepQueue(queue, currentTrackId, -1) !== null,
     isShuffled,
     seekTo,
-    toggleShuffle: () => setIsShuffled((shuffled) => !shuffled),
+    toggleShuffle,
     toggleTrack,
-    playNext: () => playStep(1),
-    playPrevious: () => playStep(-1),
+    playNext,
+    playPrevious,
   };
 }

@@ -10,6 +10,11 @@ import type { AudioAssetRecord } from '@/features/library/library.types';
 
 const AUDIO: readonly ['audio'] = ['audio'];
 
+export type AudioAssetPage = {
+  readonly offset?: number;
+  readonly limit?: number;
+};
+
 export async function getAudioPermission(): Promise<boolean> {
   const response = await getPermissionsAsync(false, [...AUDIO]);
   return response.granted;
@@ -20,8 +25,14 @@ export async function requestAudioPermission(): Promise<boolean> {
   return response.granted;
 }
 
-export async function fetchAudioAssets(): Promise<readonly AudioAssetRecord[]> {
-  const assets = await new Query().eq(AssetField.MEDIA_TYPE, MediaType.AUDIO).exe();
+export async function fetchAudioAssets(
+  page: AudioAssetPage = {},
+): Promise<readonly AudioAssetRecord[]> {
+  const query = new Query().eq(AssetField.MEDIA_TYPE, MediaType.AUDIO);
+  if (page.offset !== undefined) query.offset(page.offset);
+  if (page.limit !== undefined) query.limit(page.limit);
+
+  const assets = await query.exe();
 
   return Promise.all(
     assets.map(async (asset) => {

@@ -14,10 +14,9 @@ export function TrackArtwork({ track, testID }: TrackArtworkProps): ReactElement
   return (
     <Image
       testID={testID}
-      source={track.artworkUrl ? { uri: track.artworkUrl } : undefined}
+      source={track.artworkUrl}
       style={styles.cover}
       contentFit="cover"
-      transition={150}
     />
   );
 }

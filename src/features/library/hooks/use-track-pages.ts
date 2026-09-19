@@ -46,8 +46,8 @@ async function fetchRemotePage(
 
 /**
  * Loads a source's tracks one page at a time. `loadMore` appends the next page;
- * `hasMore` is false once a short page comes back. Local assets are fetched once
- * and paged from an in-memory cache; remote sources page over the network.
+ * `hasMore` is false once a short page comes back. Local and remote sources are
+ * fetched page by page.
  */
 export function useTrackPages(
   activeSource: MusicSource | null,
@@ -62,7 +62,6 @@ export function useTrackPages(
 
   const offsetRef = useRef(0);
   const loadingRef = useRef(false);
-  const localCacheRef = useRef<readonly Track[] | null>(null);
   // Identifies the current source load; a page that resolves after the source
   // changed carries a stale token and is discarded.
   const loadTokenRef = useRef('');
@@ -76,10 +75,10 @@ export function useTrackPages(
     ): Promise<PageResult> => {
       try {
         if (source === 'local') {
-          if (localCacheRef.current === null) {
-            localCacheRef.current = toTracks(await fetchAudioAssets());
-          }
-          return { ok: true, tracks: localCacheRef.current.slice(offset, offset + PAGE_SIZE) };
+          return {
+            ok: true,
+            tracks: toTracks(await fetchAudioAssets({ offset, limit: PAGE_SIZE })),
+          };
         }
         return {
           ok: true,
@@ -110,7 +109,6 @@ export function useTrackPages(
   useEffect(() => {
     const token = `${++loadSequenceRef.current}:${reloadToken}`;
     loadTokenRef.current = token;
-    localCacheRef.current = null;
     offsetRef.current = 0;
     loadingRef.current = activeSource !== null;
     setError(null);
