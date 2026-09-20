@@ -69,7 +69,8 @@ function isTrack(value: unknown): value is Track {
     typeof record.title === 'string' &&
     typeof record.durationMs === 'number' &&
     (record.artworkUrl === undefined || typeof record.artworkUrl === 'string') &&
-    (record.format === undefined || typeof record.format === 'string')
+    (record.format === undefined || typeof record.format === 'string') &&
+    (record.downloadedAt === undefined || typeof record.downloadedAt === 'number')
   );
 }
 
@@ -95,8 +96,19 @@ function writeDownloadedTracks(tracks: readonly Track[]): void {
 
 function rememberDownloadedTrack(track: Track): void {
   const tracks = readDownloadedTracks();
-  if (tracks.some((savedTrack) => savedTrack.id === track.id)) return;
-  writeDownloadedTracks([...tracks, track]);
+  const downloadedAt = track.downloadedAt ?? Date.now();
+  const savedTrack = { ...track, downloadedAt };
+  const existingIndex = tracks.findIndex((savedTrack) => savedTrack.id === track.id);
+  if (existingIndex === -1) {
+    writeDownloadedTracks([...tracks, savedTrack]);
+    return;
+  }
+  if (tracks[existingIndex]?.downloadedAt !== undefined) return;
+  writeDownloadedTracks([
+    ...tracks.slice(0, existingIndex),
+    savedTrack,
+    ...tracks.slice(existingIndex + 1),
+  ]);
 }
 
 function startSharedDownload(

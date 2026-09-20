@@ -3,11 +3,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import * as musicSourceHook from '@/features/library/hooks/use-music-source';
 import * as playerHook from '@/features/player/hooks/use-player';
+import * as sortHook from '@/features/player/hooks/use-persistent-sort-selection';
 import type { Track } from '@/shared/types/track';
+import type { SortSelection } from './sort.service';
 
 type MusicSourceState = {
-  readonly available: readonly ['local'];
-  readonly activeSource: 'local' | null;
+  readonly available: readonly ['local'] | readonly ['jellyfin'];
+  readonly activeSource: 'local' | 'jellyfin' | null;
   readonly tracks: readonly Track[];
   readonly isLoading: boolean;
   readonly isLoadingMore: boolean;
@@ -16,6 +18,11 @@ type MusicSourceState = {
   readonly retry: () => void;
   readonly loadMore: () => void;
   readonly selectSource: () => void;
+};
+
+type SortState = {
+  readonly sortSelection: SortSelection;
+  readonly setSortSelection: (selection: SortSelection) => void;
 };
 
 type PlayerState = {
@@ -35,9 +42,11 @@ type PlayerState = {
 
 let musicSourceState: MusicSourceState;
 let playerState: PlayerState;
+let sortState: SortState;
 
 const musicSourceSpy = spyOn(musicSourceHook, 'useMusicSource');
 const playerSpy = spyOn(playerHook, 'usePlayer');
+const sortSpy = spyOn(sortHook, 'usePersistentSortSelection');
 
 const { HomeScreen } = await import('./HomeScreen');
 
@@ -75,13 +84,19 @@ beforeEach(() => {
     playNext: () => {},
     playPrevious: () => {},
   };
+  sortState = {
+    sortSelection: { sort: 'alphabetical', direction: 'ascending' },
+    setSortSelection: () => {},
+  };
   musicSourceSpy.mockImplementation(() => musicSourceState);
   playerSpy.mockImplementation(() => playerState);
+  sortSpy.mockImplementation(() => sortState);
 });
 
 afterAll(() => {
   musicSourceSpy.mockRestore();
   playerSpy.mockRestore();
+  sortSpy.mockRestore();
 });
 
 describe('HomeScreen', () => {
@@ -127,6 +142,25 @@ describe('HomeScreen', () => {
     expect(screen.getAllByText('Track One').length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Play')).toBeTruthy();
     expect(toggleCount).toBe(1);
+  });
+
+  it('uses the persisted online sort selection', () => {
+    // Given a loaded Jellyfin source and a persistent sort handler
+    let selectedSort: SortSelection | undefined;
+    musicSourceState = { ...musicSourceState, available: ['jellyfin'], activeSource: 'jellyfin' };
+    sortState = {
+      ...sortState,
+      setSortSelection: (selection) => {
+        selectedSort = selection;
+      },
+    };
+
+    // When the user selects descending date order
+    render(<HomeScreen />);
+    fireEvent.click(screen.getAllByText('Date')[1]);
+
+    // Then the persistent online sort handler receives the selection
+    expect(selectedSort).toEqual({ sort: 'date', direction: 'descending' });
   });
 
   it('shows the load error and retries when requested', () => {

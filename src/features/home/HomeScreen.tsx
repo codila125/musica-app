@@ -1,5 +1,4 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SourceDropdown } from '@/features/library/components/SourceDropdown';
@@ -9,22 +8,19 @@ import { useDownloads } from '@/features/offline/hooks/use-downloads';
 import { PlayerBarOverlay } from '@/features/player/components/PlayerBarOverlay';
 import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { usePlayer } from '@/features/player/hooks/use-player';
+import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import { SortButton } from './components/SortButton';
 import { TrackList } from './components/TrackList';
-import type { SortSelection } from './sort.service';
-import { getSortOptions, SortDirection, TrackSort } from './sort.service';
+import { getSortOptions } from './sort.service';
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const [sortSelection, setSortSelection] = useState<SortSelection>({
-    sort: TrackSort.Alphabetical,
-    direction: SortDirection.Ascending,
-  });
+  const { sortSelection, setSortSelection } = usePersistentSortSelection('online');
   const {
     available,
     activeSource,

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 
-import { getSortOptions, SORT_OPTIONS, SortDirection } from './sort.service';
+import type { Track } from '@/shared/types/track';
+import {
+  getOfflineSortOptions,
+  getSortOptions,
+  SORT_OPTIONS,
+  sortTracks,
+  SortDirection,
+  TrackSort,
+} from './sort.service';
 
 describe('getSortOptions', () => {
   it('exposes the server-supported options for Jellyfin', () => {
@@ -30,5 +38,87 @@ describe('getSortOptions', () => {
     // When the option is inspected
     // Then it carries descending direction for the server
     expect(latestOption?.selection.direction).toBe(SortDirection.Descending);
+  });
+});
+
+describe('offline sorting', () => {
+  it('offers length and alphabetical options', () => {
+    // Given the offline library
+
+    // When its sort options are requested
+    const options = getOfflineSortOptions();
+
+    // Then date, length, and alphabetical fields are offered
+    expect(options.map((option) => option.selection)).toEqual([
+      { sort: TrackSort.Date, direction: SortDirection.Ascending },
+      { sort: TrackSort.Date, direction: SortDirection.Descending },
+      { sort: TrackSort.Length, direction: SortDirection.Ascending },
+      { sort: TrackSort.Length, direction: SortDirection.Descending },
+      { sort: TrackSort.Alphabetical, direction: SortDirection.Ascending },
+      { sort: TrackSort.Alphabetical, direction: SortDirection.Descending },
+    ]);
+  });
+
+  it('orders tracks by length in the selected direction', () => {
+    // Given downloaded tracks with different durations
+    const tracks: readonly Track[] = [
+      { id: 'short', uri: 'file:///short.mp3', title: 'Short', durationMs: 1 },
+      { id: 'long', uri: 'file:///long.mp3', title: 'Long', durationMs: 3 },
+    ];
+
+    // When they are sorted by descending length
+    const sorted = sortTracks(tracks, {
+      sort: TrackSort.Length,
+      direction: SortDirection.Descending,
+    });
+
+    // Then the longest track comes first
+    expect(sorted.map((track) => track.id)).toEqual(['long', 'short']);
+  });
+
+  it('orders tracks alphabetically in the selected direction', () => {
+    // Given downloaded tracks with different titles
+    const tracks: readonly Track[] = [
+      { id: 'z', uri: 'file:///z.mp3', title: 'Zebra', durationMs: 1 },
+      { id: 'a', uri: 'file:///a.mp3', title: 'Apple', durationMs: 1 },
+    ];
+
+    // When they are sorted by ascending title
+    const sorted = sortTracks(tracks, {
+      sort: TrackSort.Alphabetical,
+      direction: SortDirection.Ascending,
+    });
+
+    // Then the alphabetically first track comes first
+    expect(sorted.map((track) => track.id)).toEqual(['a', 'z']);
+  });
+
+  it('orders tracks by latest download date', () => {
+    // Given downloaded tracks with different download times
+    const tracks = [
+      {
+        id: 'old',
+        uri: 'file:///old.mp3',
+        title: 'Old',
+        durationMs: 1,
+        downloadedAt: 100,
+      },
+      {
+        id: 'new',
+        uri: 'file:///new.mp3',
+        title: 'New',
+        durationMs: 1,
+        downloadedAt: 200,
+      },
+    ];
+
+    // When they are sorted by latest download first
+    const sorted = sortTracks(tracks, {
+      sort: TrackSort.Date,
+      direction: SortDirection.Descending,
+    });
+
+    // Then the most recently downloaded track comes first
+    expect(sorted.map((track) => track.id)).toEqual(['new', 'old']);
   });
 });

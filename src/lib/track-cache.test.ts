@@ -186,7 +186,20 @@ describe('track cache management', () => {
 
     // Then it is available offline without starting a network download
     expect(downloadCalls).toBe(0);
-    expect(getDownloadedTracks()).toEqual([LOCAL_TRACK]);
+    expect(getDownloadedTracks()).toMatchObject([
+      { ...LOCAL_TRACK, downloadedAt: expect.any(Number) },
+    ]);
+  });
+
+  it('records when an explicit download was created', async () => {
+    // Given a track selected for offline storage
+    resetFileSystem();
+
+    // When the track is downloaded
+    await downloadTrack(TRACK);
+
+    // Then its offline record includes a download timestamp
+    expect(getDownloadedTracks()[0]).toMatchObject({ downloadedAt: expect.any(Number) });
   });
 
   it('keeps explicit downloads after prefetch pruning', async () => {
@@ -198,7 +211,7 @@ describe('track cache management', () => {
     pruneCache([]);
 
     // Then the explicit download and its manifest entry remain available
-    expect(getDownloadedTracks()).toEqual([TRACK]);
+    expect(getDownloadedTracks()).toMatchObject([{ ...TRACK, downloadedAt: expect.any(Number) }]);
     expect(cachedUri(TRACK)).not.toBeNull();
   });
 

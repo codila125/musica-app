@@ -8,4 +8,6 @@ export type Track = {
   readonly artworkUrl?: string;
   /** Uppercased file format, e.g. "MP3", "FLAC", when known. */
   readonly format?: string;
+  /** Unix timestamp for when this track was saved for offline playback. */
+  readonly downloadedAt?: number;
 };

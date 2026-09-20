@@ -6,6 +6,11 @@ import type { Track } from '@/shared/types/track';
 
 import { advanceFinishedTrack, nextPlaybackAction } from '../player.service';
 import { tracksToPrefetch } from '../prefetch.service';
+import {
+  loadShuffleState,
+  saveShuffleState,
+  type PlaybackPreferenceScope,
+} from '../playback-preferences.store';
 import { stepQueue } from '../queue.service';
 import { shuffleTracks } from '../shuffle.service';
 
@@ -34,6 +39,28 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const [isShuffled, setIsShuffled] = useState(false);
   const sourceKeyRef = useRef(sourceKey);
+  const preferenceScope: PlaybackPreferenceScope = sourceKey === 'offline' ? 'offline' : 'online';
+  const shufflePreferenceLoadedRef = useRef(false);
+
+  useEffect(() => {
+    shufflePreferenceLoadedRef.current = false;
+    setIsShuffled(false);
+    let active = true;
+    void loadShuffleState(preferenceScope)
+      .then((savedIsShuffled) => {
+        if (active) {
+          setIsShuffled(savedIsShuffled);
+          shufflePreferenceLoadedRef.current = true;
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) shufflePreferenceLoadedRef.current = true;
+        console.warn(`Failed to load ${preferenceScope} shuffle preference`, error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [preferenceScope]);
 
   // Everything downstream — stepping, prefetching — reads this order, so
   // shuffling reorders playback without touching the list on screen.
@@ -162,7 +189,14 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
     [currentTrack?.id, player, replaceTrack, status.playing],
   );
 
-  const toggleShuffle = useCallback(() => setIsShuffled((shuffled) => !shuffled), []);
+  const toggleShuffle = useCallback((): void => {
+    const nextIsShuffled = !isShuffled;
+    setIsShuffled(nextIsShuffled);
+    if (!shufflePreferenceLoadedRef.current) return;
+    void saveShuffleState(preferenceScope, nextIsShuffled).catch((error: unknown) => {
+      console.warn(`Failed to save ${preferenceScope} shuffle preference`, error);
+    });
+  }, [isShuffled, preferenceScope]);
   const playNext = useCallback(() => playStep(1), [playStep]);
   const playPrevious = useCallback(() => playStep(-1), [playStep]);
 

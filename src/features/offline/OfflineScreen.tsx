@@ -1,11 +1,16 @@
+import { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StyleSheet } from 'react-native';
 
 import { TrackList } from '@/features/home/components/TrackList';
+import { SortButton } from '@/features/home/components/SortButton';
+import { getOfflineSortOptions, sortTracks } from '@/features/home/sort.service';
+import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { PlayerBarOverlay } from '@/features/player/components/PlayerBarOverlay';
 import { usePlayer } from '@/features/player/hooks/use-player';
+import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { ThemedView } from '@/shared/components/ThemedView';
-import { Spacing } from '@/shared/theme';
+import { Spacing, TabBarHeight } from '@/shared/theme';
 
 import type { TrackDownloadActions } from './offline.types';
 import { useDownloads } from './hooks/use-downloads';
@@ -13,6 +18,11 @@ import { useDownloads } from './hooks/use-downloads';
 export function OfflineScreen() {
   const insets = useSafeAreaInsets();
   const downloads = useDownloads();
+  const { sortSelection, setSortSelection } = usePersistentSortSelection('offline');
+  const tracks = useMemo(
+    () => sortTracks(downloads.downloadedTracks, sortSelection),
+    [downloads.downloadedTracks, sortSelection],
+  );
   const {
     currentTrack,
     isPlaying,
@@ -24,7 +34,9 @@ export function OfflineScreen() {
     toggleTrack,
     playNext,
     playPrevious,
-  } = usePlayer(downloads.downloadedTracks, 'offline');
+    isShuffled,
+    toggleShuffle,
+  } = usePlayer(tracks, 'offline');
 
   const downloadActions: TrackDownloadActions = {
     allowRemoveDownload: true,
@@ -37,11 +49,11 @@ export function OfflineScreen() {
   return (
     <ThemedView style={styles.container}>
       <TrackList
-        tracks={downloads.downloadedTracks}
+        tracks={tracks}
         currentTrackId={currentTrack?.id ?? null}
         isLoadingMore={false}
         hasMore={false}
-        contentPaddingTop={insets.top + Spacing.four}
+        contentPaddingTop={insets.top + TabBarHeight + Spacing.three}
         onTrackPress={toggleTrack}
         downloadActions={downloadActions}
       />
@@ -64,6 +76,18 @@ export function OfflineScreen() {
           }}
         />
       ) : null}
+      <View style={[styles.controls, { top: insets.top + Spacing.two }]}>
+        <SortButton
+          options={getOfflineSortOptions()}
+          onSelect={setSortSelection}
+          style={styles.controlButton}
+        />
+        <ShuffleButton
+          isShuffled={isShuffled}
+          onPress={toggleShuffle}
+          style={styles.controlButton}
+        />
+      </View>
     </ThemedView>
   );
 }
@@ -71,5 +95,16 @@ export function OfflineScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  controls: {
+    position: 'absolute',
+    left: Spacing.four,
+    right: Spacing.four,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  controlButton: {
+    height: TabBarHeight,
   },
 });

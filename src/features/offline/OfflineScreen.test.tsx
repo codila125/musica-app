@@ -31,6 +31,17 @@ beforeEach(() => {
 });
 
 describe('OfflineScreen', () => {
+  it('shows sorting and shuffle controls for downloaded tracks', () => {
+    // Given downloaded tracks are available
+
+    // When the offline screen opens
+    render(<OfflineScreen />);
+
+    // Then offline playback exposes both controls
+    expect(screen.getByTestId('sort-button')).toBeTruthy();
+    expect(screen.getByTestId('shuffle-button')).toBeTruthy();
+  });
+
   it('shows downloaded tracks and removes one from its action menu', () => {
     // Given one downloaded track
 

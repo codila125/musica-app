@@ -1,4 +1,5 @@
 import type { MusicSource } from '@/features/library/library.types';
+import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
@@ -40,8 +41,37 @@ const SERVER_SUPPORTED_SORTS: Readonly<Record<MusicSource, readonly TrackSort[]>
   subsonic: [],
 };
 
+const OFFLINE_SUPPORTED_SORTS: readonly TrackSort[] = [
+  TrackSort.Date,
+  TrackSort.Length,
+  TrackSort.Alphabetical,
+];
+
 export function getSortOptions(source: MusicSource | null): readonly SortOption[] {
   if (source === null) return [];
   const supportedSorts = SERVER_SUPPORTED_SORTS[source];
   return SORT_OPTIONS.filter((option) => supportedSorts.includes(option.selection.sort));
+}
+
+export function getOfflineSortOptions(): readonly SortOption[] {
+  return SORT_OPTIONS.filter((option) => OFFLINE_SUPPORTED_SORTS.includes(option.selection.sort));
+}
+
+export function sortTracks(
+  tracks: readonly Track[],
+  selection: SortSelection,
+): readonly Track[] {
+  const direction = selection.direction === SortDirection.Ascending ? 1 : -1;
+
+  return [...tracks].sort((left, right) => {
+    const comparison =
+      selection.sort === TrackSort.Date
+        ? (left.downloadedAt ?? 0) - (right.downloadedAt ?? 0)
+        : selection.sort === TrackSort.Length
+        ? left.durationMs - right.durationMs
+        : selection.sort === TrackSort.Alphabetical
+          ? left.title.localeCompare(right.title)
+          : 0;
+    return comparison * direction;
+  });
 }

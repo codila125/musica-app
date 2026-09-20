@@ -1,9 +1,22 @@
-import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { act, renderHook } from '@testing-library/react';
+import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 import * as audio from 'expo-audio';
 import type { AudioPlayer, AudioStatus } from 'expo-audio';
 import type { Track } from '@/shared/types/track';
+
+let savedShuffleByScope = new Map<string, boolean>();
+let savedShuffleScope = '';
+let savedShuffleValue = false;
+
+mock.module('../playback-preferences.store', () => ({
+  loadShuffleState: async (scope: string): Promise<boolean> => savedShuffleByScope.get(scope) ?? false,
+  saveShuffleState: async (scope: string, isShuffled: boolean): Promise<void> => {
+    savedShuffleScope = scope;
+    savedShuffleValue = isShuffled;
+    savedShuffleByScope.set(scope, isShuffled);
+  },
+}));
 
 function makeAudioStatus(overrides: Partial<AudioStatus> = {}): AudioStatus {
   return {
@@ -52,6 +65,9 @@ function makeTrack(id: string): Track {
 
 beforeEach(() => {
   audioStatus = makeAudioStatus();
+  savedShuffleByScope = new Map();
+  savedShuffleScope = '';
+  savedShuffleValue = false;
   setAudioModeSpy.mockClear().mockResolvedValue(undefined);
   useAudioPlayerSpy.mockClear().mockReturnValue(player);
   useAudioPlayerStatusSpy.mockClear().mockImplementation(() => audioStatus);
@@ -147,5 +163,30 @@ describe('usePlayer', () => {
 
     // Then the failure is handled for the caller
     expect(warningCount).toBe(1);
+  });
+
+  it('restores shuffle state for offline playback', async () => {
+    // Given offline playback was previously shuffled
+    savedShuffleByScope.set('offline', true);
+
+    // When the player loads its offline preference
+    const { result } = renderHook(() => usePlayer([], 'offline'));
+    await waitFor(() => expect(result.current.isShuffled).toBe(true));
+
+    // Then shuffle is enabled
+    expect(result.current.isShuffled).toBe(true);
+  });
+
+  it('saves shuffle changes for the current playback context', async () => {
+    // Given an online player with its preference loaded
+    const { result } = renderHook(() => usePlayer([], 'local'));
+    await waitFor(() => expect(result.current.isShuffled).toBe(false));
+
+    // When shuffle is enabled
+    act(() => result.current.toggleShuffle());
+    await waitFor(() => expect(savedShuffleScope).toBe('online'));
+
+    // Then the online shuffle state is saved
+    expect(savedShuffleValue).toBe(true);
   });
 });
