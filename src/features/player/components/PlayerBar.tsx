@@ -144,7 +144,11 @@ export function PlayerBar({
         <ThemedText type="small" themeColor="textSecondary">
           {formatDuration(duration * 1000)}
         </ThemedText>
-        {downloadAction ? <DownloadButton {...downloadAction} /> : null}
+        {downloadAction ? (
+          <View testID="download-control" style={styles.downloadControl}>
+            <DownloadButton {...downloadAction} />
+          </View>
+        ) : null}
       </View>
     </GlassView>
   );
@@ -183,5 +187,8 @@ const styles = StyleSheet.create({
   slider: {
     flex: 1,
     height: 24,
+  },
+  downloadControl: {
+    marginLeft: Spacing.two,
   },
 });

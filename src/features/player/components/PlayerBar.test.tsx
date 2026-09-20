@@ -165,4 +165,32 @@ describe('PlayerBar', () => {
     // Then the current track download is requested
     expect(downloadCount).toBe(1);
   });
+
+  it('separates the download control from the total duration', () => {
+    // Given a player bar with a download action
+
+    // When the progress row renders
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying
+        currentTime={42}
+        duration={185}
+        hasNext={false}
+        hasPrevious={false}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+        downloadAction={{
+          isDownloaded: false,
+          isDownloading: false,
+          onDownload: () => {},
+        }}
+      />,
+    );
+
+    // Then the download control has visible space after the total duration
+    expect(getComputedStyle(screen.getByTestId('download-control')).marginLeft).toBe('8px');
+  });
 });
