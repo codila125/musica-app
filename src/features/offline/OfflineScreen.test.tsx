@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import { PlayerProvider } from '@/features/player/player-provider';
 import type { Track } from '@/shared/types/track';
 
 const TRACK: Track = {
@@ -35,7 +36,11 @@ describe('OfflineScreen', () => {
     // Given downloaded tracks are available
 
     // When the offline screen opens
-    render(<OfflineScreen />);
+    render(
+      <PlayerProvider>
+        <OfflineScreen />
+      </PlayerProvider>,
+    );
 
     // Then offline playback exposes both controls
     expect(screen.getByTestId('sort-button')).toBeTruthy();
@@ -46,7 +51,11 @@ describe('OfflineScreen', () => {
     // Given one downloaded track
 
     // When the Offline screen opens and the removal action is pressed
-    render(<OfflineScreen />);
+    render(
+      <PlayerProvider>
+        <OfflineScreen />
+      </PlayerProvider>,
+    );
     fireEvent.click(screen.getByLabelText('Actions for Track One'));
     fireEvent.click(screen.getByText('Remove from downloads'));
 

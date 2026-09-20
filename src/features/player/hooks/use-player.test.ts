@@ -5,6 +5,8 @@ import * as audio from 'expo-audio';
 import type { AudioPlayer, AudioStatus } from 'expo-audio';
 import type { Track } from '@/shared/types/track';
 
+import { PlayerProvider } from '../player-provider';
+
 let savedShuffleByScope = new Map<string, boolean>();
 let savedShuffleScope = '';
 let savedShuffleValue = false;
@@ -53,6 +55,7 @@ const player = {
 const setAudioModeSpy = spyOn(audio, 'setAudioModeAsync');
 const useAudioPlayerSpy = spyOn(audio, 'useAudioPlayer');
 const useAudioPlayerStatusSpy = spyOn(audio, 'useAudioPlayerStatus');
+const replaceSpy = spyOn(player, 'replace');
 const seekToSpy = spyOn(player, 'seekTo');
 
 useAudioPlayerSpy.mockReturnValue(player);
@@ -71,6 +74,7 @@ beforeEach(() => {
   setAudioModeSpy.mockClear().mockResolvedValue(undefined);
   useAudioPlayerSpy.mockClear().mockReturnValue(player);
   useAudioPlayerStatusSpy.mockClear().mockImplementation(() => audioStatus);
+  replaceSpy.mockClear();
   seekToSpy.mockClear().mockResolvedValue(undefined);
 });
 
@@ -78,6 +82,7 @@ afterAll(() => {
   setAudioModeSpy.mockRestore();
   useAudioPlayerSpy.mockRestore();
   useAudioPlayerStatusSpy.mockRestore();
+  replaceSpy.mockRestore();
   seekToSpy.mockRestore();
 });
 
@@ -87,7 +92,7 @@ describe('usePlayer', () => {
     const track = makeTrack('track');
 
     // When the player hook renders
-    const { result } = renderHook(() => usePlayer([track], 'local'));
+    const { result } = renderHook(() => usePlayer([track], 'local'), { wrapper: PlayerProvider });
     act(() => result.current.toggleTrack(track));
 
     // Then the progress bar receives a zero position and the track duration
@@ -100,7 +105,7 @@ describe('usePlayer', () => {
     const track = makeTrack('local-track');
     const { result, rerender } = renderHook(
       ({ source }: { source: string | null }) => usePlayer([track], source),
-      { initialProps: { source: 'local' } },
+      { initialProps: { source: 'local' }, wrapper: PlayerProvider },
     );
     act(() => result.current.toggleTrack(track));
 
@@ -115,7 +120,9 @@ describe('usePlayer', () => {
     // Given two tracks with the first one playing
     const first = makeTrack('first');
     const second = makeTrack('second');
-    const { result } = renderHook(() => usePlayer([first, second], 'local'));
+    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
+      wrapper: PlayerProvider,
+    });
     act(() => result.current.toggleTrack(first));
 
     // When next and previous are pressed
@@ -132,7 +139,9 @@ describe('usePlayer', () => {
     // Given the first track is playing
     const first = makeTrack('first');
     const second = makeTrack('second');
-    const { result, rerender } = renderHook(() => usePlayer([first, second], 'local'));
+    const { result, rerender } = renderHook(() => usePlayer([first, second], 'local'), {
+      wrapper: PlayerProvider,
+    });
     act(() => result.current.toggleTrack(first));
 
     // When the audio boundary reports that the track finished
@@ -151,7 +160,7 @@ describe('usePlayer', () => {
     console.warn = () => {
       warningCount += 1;
     };
-    const { result } = renderHook(() => usePlayer([], 'local'));
+    const { result } = renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
 
     // When a seek is requested
     await act(async () => {
@@ -170,7 +179,7 @@ describe('usePlayer', () => {
     savedShuffleByScope.set('offline', true);
 
     // When the player loads its offline preference
-    const { result } = renderHook(() => usePlayer([], 'offline'));
+    const { result } = renderHook(() => usePlayer([], 'offline'), { wrapper: PlayerProvider });
     await waitFor(() => expect(result.current.isShuffled).toBe(true));
 
     // Then shuffle is enabled
@@ -179,7 +188,7 @@ describe('usePlayer', () => {
 
   it('saves shuffle changes for the current playback context', async () => {
     // Given an online player with its preference loaded
-    const { result } = renderHook(() => usePlayer([], 'local'));
+    const { result } = renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
     await waitFor(() => expect(result.current.isShuffled).toBe(false));
 
     // When shuffle is enabled
@@ -188,5 +197,32 @@ describe('usePlayer', () => {
 
     // Then the online shuffle state is saved
     expect(savedShuffleValue).toBe(true);
+  });
+
+  it('shares one player and queue state between online and offline playback', () => {
+    // Given online and offline pages with separate queues
+    const onlineTrack = makeTrack('online');
+    const offlineFirst = { ...makeTrack('online'), uri: 'file:///offline-online.mp3' };
+    const offlineSecond = makeTrack('offline-second');
+    const onlineTracks = [onlineTrack];
+    const offlineTracks = [offlineFirst, offlineSecond];
+    const { result } = renderHook(
+      () => ({
+        online: usePlayer(onlineTracks, 'local', true),
+        offline: usePlayer(offlineTracks, 'offline', false),
+      }),
+      { wrapper: PlayerProvider },
+    );
+
+    // When playback moves from the online page to the offline page
+    act(() => result.current.online.toggleTrack(onlineTrack));
+    expect(result.current.offline.currentTrack?.id).toBe('online');
+    act(() => result.current.offline.toggleTrack(offlineFirst));
+    expect(replaceSpy).toHaveBeenLastCalledWith({ uri: offlineFirst.uri });
+    act(() => result.current.offline.playNext());
+
+    // Then both pages observe the same player and the offline queue advances
+    expect(result.current.online.currentTrack?.id).toBe('offline-second');
+    expect(result.current.offline.currentTrack?.id).toBe('offline-second');
   });
 });

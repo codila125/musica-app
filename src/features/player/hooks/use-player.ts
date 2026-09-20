@@ -1,23 +1,15 @@
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { cachedUri, cacheTrack, markCachedTrackActive, pruneCache } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
 
-import { advanceFinishedTrack, nextPlaybackAction } from '../player.service';
-import { tracksToPrefetch } from '../prefetch.service';
+import { useSharedPlayer, type PlayerSourceKey } from '../player-provider';
 import {
   loadShuffleState,
   saveShuffleState,
   type PlaybackPreferenceScope,
 } from '../playback-preferences.store';
-import { stepQueue } from '../queue.service';
-import { shuffleTracks } from '../shuffle.service';
 
-/** How many tracks ahead of the current one are downloaded in the background. */
-const PREFETCH_COUNT = 2;
-
-type Player = {
+export type Player = {
   readonly currentTrack: Track | null;
   readonly isPlaying: boolean;
   readonly currentTime: number;
@@ -26,6 +18,7 @@ type Player = {
   readonly hasPrevious: boolean;
   readonly isShuffled: boolean;
   readonly seekTo: (seconds: number) => void;
+  readonly toggleCurrentTrack: () => void;
   readonly toggleShuffle: () => void;
   readonly toggleTrack: (track: Track) => void;
   readonly playNext: () => void;
@@ -33,14 +26,16 @@ type Player = {
 };
 
 /** `tracks` is the visible list; playback follows it unless shuffle is on. */
-export function usePlayer(tracks: readonly Track[], sourceKey: string | null = null): Player {
-  const player = useAudioPlayer(null, { updateInterval: 100 });
-  const status = useAudioPlayerStatus(player);
-  const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
+export function usePlayer(
+  tracks: readonly Track[],
+  sourceKey: PlayerSourceKey = null,
+  isFocused = true,
+): Player {
+  const sharedPlayer = useSharedPlayer();
   const [isShuffled, setIsShuffled] = useState(false);
-  const sourceKeyRef = useRef(sourceKey);
   const preferenceScope: PlaybackPreferenceScope = sourceKey === 'offline' ? 'offline' : 'online';
   const shufflePreferenceLoadedRef = useRef(false);
+  const sourceKeyRef = useRef(sourceKey);
 
   useEffect(() => {
     shufflePreferenceLoadedRef.current = false;
@@ -62,133 +57,26 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
     };
   }, [preferenceScope]);
 
-  // Everything downstream — stepping, prefetching — reads this order, so
-  // shuffling reorders playback without touching the list on screen.
-  const queue = useMemo(() => (isShuffled ? shuffleTracks(tracks) : tracks), [tracks, isShuffled]);
-  // `didJustFinish` stays true until the next status update, so the id of the
-  // track we already advanced from guards against advancing twice per finish.
-  const advancedFromRef = useRef<string | null>(null);
-  const sourceChanged = sourceKeyRef.current !== sourceKey;
+  useEffect(() => {
+    sharedPlayer.registerQueue(sourceKey, tracks, isShuffled);
+  }, [isShuffled, sharedPlayer.registerQueue, sourceKey, tracks]);
 
   useEffect(() => {
-    setAudioModeAsync({
-      playsInSilentMode: true,
-      shouldPlayInBackground: true,
-      interruptionMode: 'doNotMix',
-    }).catch((error: unknown) => {
-      console.warn('Failed to configure audio mode', error);
-    });
-  }, []);
-
-  const playTrack = useCallback(
-    (track: Track): void => {
-      setCurrentTrack(track);
-      // Register controls before playback so Android can bind its media service.
-      const localUri = cachedUri(track);
-      markCachedTrackActive(localUri ? track : null);
-      player.replace({ uri: localUri ?? track.uri });
-      player.setActiveForLockScreen(
-        true,
-        {
-          title: track.title,
-          ...(track.artworkUrl ? { artworkUrl: track.artworkUrl } : {}),
-        },
-        { showSeekForward: true, showSeekBackward: true },
-      );
-      player.play();
-    },
-    [player],
-  );
-
-  const replaceTrack = useCallback(
-    (track: Track): void => {
-      advancedFromRef.current = null;
-      playTrack(track);
-    },
-    [playTrack],
-  );
-
-  const playStep = useCallback(
-    (step: 1 | -1): void => {
-      const track = stepQueue(queue, currentTrack?.id ?? null, step);
-      if (track) replaceTrack(track);
-    },
-    [currentTrack?.id, queue, replaceTrack],
-  );
+    if (isFocused) sharedPlayer.activateQueue(sourceKey);
+  }, [isFocused, sharedPlayer.activateQueue, sourceKey]);
 
   useEffect(() => {
-    if (!sourceChanged) return;
+    if (sourceKeyRef.current === sourceKey) return;
     sourceKeyRef.current = sourceKey;
-    advancedFromRef.current = null;
-    markCachedTrackActive(null);
-    player.pause();
-    player.setActiveForLockScreen(false);
-    setCurrentTrack(null);
-  }, [player, sourceChanged, sourceKey]);
-
-  useEffect(() => {
-    if (sourceChanged) return;
-    if (!status.didJustFinish) {
-      advancedFromRef.current = null;
-      return;
-    }
-
-    const transition = advanceFinishedTrack(
-      queue,
-      currentTrack?.id ?? null,
-      advancedFromRef.current,
-    );
-    advancedFromRef.current = transition.guardTrackId;
-    if (transition.nextTrack) playTrack(transition.nextTrack);
-  });
-
-  const currentTrackId = currentTrack?.id ?? null;
-
-  // Download the next tracks so skipping forward starts without a network
-  // wait, and drop anything outside that window plus what is playing now.
-  useEffect(() => {
-    if (currentTrack === null) return;
-
-    const ahead = tracksToPrefetch(queue, currentTrack.id, PREFETCH_COUNT);
-    pruneCache([currentTrack, ...ahead]);
-
-    for (const track of ahead) {
-      void cacheTrack(track);
-    }
-  }, [queue, currentTrack]);
-
-  const seekTo = useCallback(
-    (seconds: number): void => {
-      void player.seekTo(seconds).catch((error: unknown) => {
-        console.warn('Failed to seek audio', error);
-      });
-    },
-    [player],
-  );
+    if (isFocused) sharedPlayer.changeSource(sourceKey);
+  }, [isFocused, sharedPlayer.changeSource, sourceKey]);
 
   const toggleTrack = useCallback(
     (track: Track): void => {
-      const action = nextPlaybackAction(
-        { currentTrackId: currentTrack?.id ?? null, isPlaying: status.playing },
-        track.id,
-      );
-
-      if (action === 'pause') {
-        player.pause();
-        return;
-      }
-      if (action === 'play') {
-        markCachedTrackActive(cachedUri(track) ? track : null);
-        advancedFromRef.current = null;
-        player.play();
-        return;
-      }
-
-      replaceTrack(track);
+      sharedPlayer.toggleTrack(track, sourceKey);
     },
-    [currentTrack?.id, player, replaceTrack, status.playing],
+    [sharedPlayer.toggleTrack, sourceKey],
   );
-
   const toggleShuffle = useCallback((): void => {
     const nextIsShuffled = !isShuffled;
     setIsShuffled(nextIsShuffled);
@@ -197,18 +85,23 @@ export function usePlayer(tracks: readonly Track[], sourceKey: string | null = n
       console.warn(`Failed to save ${preferenceScope} shuffle preference`, error);
     });
   }, [isShuffled, preferenceScope]);
-  const playNext = useCallback(() => playStep(1), [playStep]);
-  const playPrevious = useCallback(() => playStep(-1), [playStep]);
+  const playNext = useCallback((): void => {
+    sharedPlayer.playNext(sourceKey);
+  }, [sharedPlayer.playNext, sourceKey]);
+  const playPrevious = useCallback((): void => {
+    sharedPlayer.playPrevious(sourceKey);
+  }, [sharedPlayer.playPrevious, sourceKey]);
 
   return {
-    currentTrack,
-    isPlaying: status.playing,
-    currentTime: status.currentTime ?? 0,
-    duration: status.duration > 0 ? status.duration : (currentTrack?.durationMs ?? 0) / 1000,
-    hasNext: stepQueue(queue, currentTrackId, 1) !== null,
-    hasPrevious: stepQueue(queue, currentTrackId, -1) !== null,
+    currentTrack: sharedPlayer.currentTrack,
+    isPlaying: sharedPlayer.isPlaying,
+    currentTime: sharedPlayer.currentTime,
+    duration: sharedPlayer.duration,
+    hasNext: sharedPlayer.hasNext,
+    hasPrevious: sharedPlayer.hasPrevious,
     isShuffled,
-    seekTo,
+    seekTo: sharedPlayer.seekTo,
+    toggleCurrentTrack: sharedPlayer.toggleCurrentTrack,
     toggleShuffle,
     toggleTrack,
     playNext,

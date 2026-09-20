@@ -1,0 +1,293 @@
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import {
+  createContext,
+  type PropsWithChildren,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
+
+import { cachedUri, cacheTrack, markCachedTrackActive, pruneCache } from '@/lib/track-cache';
+import type { Track } from '@/shared/types/track';
+
+import { advanceFinishedTrack, nextPlaybackAction } from './player.service';
+import { tracksToPrefetch } from './prefetch.service';
+import { stepQueue } from './queue.service';
+import { shuffleTracks } from './shuffle.service';
+
+/** How many tracks ahead of the current one are downloaded in the background. */
+const PREFETCH_COUNT = 2;
+const EMPTY_TRACKS: readonly Track[] = [];
+
+export type PlayerSourceKey = string | null;
+
+type QueueState = {
+  readonly tracks: readonly Track[];
+  readonly isShuffled: boolean;
+  readonly playbackTracks: readonly Track[];
+};
+
+type SharedPlayer = {
+  readonly currentTrack: Track | null;
+  readonly isPlaying: boolean;
+  readonly currentTime: number;
+  readonly duration: number;
+  readonly hasNext: boolean;
+  readonly hasPrevious: boolean;
+  readonly registerQueue: (
+    sourceKey: PlayerSourceKey,
+    tracks: readonly Track[],
+    isShuffled: boolean,
+  ) => void;
+  readonly activateQueue: (sourceKey: PlayerSourceKey) => void;
+  readonly changeSource: (sourceKey: PlayerSourceKey) => void;
+  readonly seekTo: (seconds: number) => void;
+  readonly toggleCurrentTrack: () => void;
+  readonly toggleTrack: (track: Track, sourceKey: PlayerSourceKey) => void;
+  readonly playNext: (sourceKey: PlayerSourceKey) => void;
+  readonly playPrevious: (sourceKey: PlayerSourceKey) => void;
+};
+
+const PlayerContext = createContext<SharedPlayer | null>(null);
+
+function tracksMatch(left: readonly Track[], right: readonly Track[]): boolean {
+  if (left.length !== right.length) return false;
+
+  return left.every((leftTrack, index) => {
+    const rightTrack = right[index];
+    return (
+      rightTrack !== undefined &&
+      leftTrack.id === rightTrack.id &&
+      leftTrack.uri === rightTrack.uri &&
+      leftTrack.title === rightTrack.title &&
+      leftTrack.durationMs === rightTrack.durationMs &&
+      leftTrack.artworkUrl === rightTrack.artworkUrl &&
+      leftTrack.format === rightTrack.format &&
+      leftTrack.downloadedAt === rightTrack.downloadedAt
+    );
+  });
+}
+
+export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
+  const player = useAudioPlayer(null, { updateInterval: 100 });
+  const status = useAudioPlayerStatus(player);
+  const [queues, setQueues] = useState<ReadonlyMap<PlayerSourceKey, QueueState>>(
+    () => new Map(),
+  );
+  const [activeSourceKey, setActiveSourceKey] = useState<PlayerSourceKey>(null);
+  const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
+  const currentTrackRef = useRef<Track | null>(null);
+  const currentSourceKeyRef = useRef<PlayerSourceKey>(null);
+  const advancedFromRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldPlayInBackground: true,
+      interruptionMode: 'doNotMix',
+    }).catch((error: unknown) => {
+      console.warn('Failed to configure audio mode', error);
+    });
+  }, []);
+
+  const registerQueue = useCallback(
+    (sourceKey: PlayerSourceKey, tracks: readonly Track[], isShuffled: boolean): void => {
+      setQueues((currentQueues) => {
+        const currentQueue = currentQueues.get(sourceKey);
+        if (
+          currentQueue &&
+          currentQueue.isShuffled === isShuffled &&
+          tracksMatch(currentQueue.tracks, tracks)
+        ) {
+          return currentQueues;
+        }
+
+        const nextQueues = new Map(currentQueues);
+        nextQueues.set(sourceKey, {
+          tracks,
+          isShuffled,
+          playbackTracks: isShuffled ? shuffleTracks(tracks) : tracks,
+        });
+        return nextQueues;
+      });
+    },
+    [],
+  );
+
+  const activateQueue = useCallback((sourceKey: PlayerSourceKey): void => {
+    setActiveSourceKey((currentSourceKey) =>
+      currentSourceKey === sourceKey ? currentSourceKey : sourceKey,
+    );
+  }, []);
+
+  const changeSource = useCallback(
+    (sourceKey: PlayerSourceKey): void => {
+      advancedFromRef.current = null;
+      currentTrackRef.current = null;
+      currentSourceKeyRef.current = null;
+      setActiveSourceKey(sourceKey);
+      setCurrentTrack(null);
+      markCachedTrackActive(null);
+      player.pause();
+      player.setActiveForLockScreen(false);
+    },
+    [player],
+  );
+
+  const playTrack = useCallback(
+    (track: Track, sourceKey: PlayerSourceKey): void => {
+      currentTrackRef.current = track;
+      currentSourceKeyRef.current = sourceKey;
+      setActiveSourceKey(sourceKey);
+      setCurrentTrack(track);
+      const localUri = cachedUri(track);
+      markCachedTrackActive(localUri ? track : null);
+      player.replace({ uri: localUri ?? track.uri });
+      player.setActiveForLockScreen(
+        true,
+        {
+          title: track.title,
+          ...(track.artworkUrl ? { artworkUrl: track.artworkUrl } : {}),
+        },
+        { showSeekForward: true, showSeekBackward: true },
+      );
+      player.play();
+    },
+    [player],
+  );
+
+  const replaceTrack = useCallback(
+    (track: Track, sourceKey: PlayerSourceKey): void => {
+      advancedFromRef.current = null;
+      playTrack(track, sourceKey);
+    },
+    [playTrack],
+  );
+
+  const playStep = useCallback(
+    (sourceKey: PlayerSourceKey, step: 1 | -1): void => {
+      const queue = queues.get(sourceKey)?.playbackTracks ?? EMPTY_TRACKS;
+      setActiveSourceKey(sourceKey);
+      const track = stepQueue(queue, currentTrackRef.current?.id ?? null, step);
+      if (track) replaceTrack(track, sourceKey);
+    },
+    [queues, replaceTrack],
+  );
+
+  const seekTo = useCallback(
+    (seconds: number): void => {
+      void player.seekTo(seconds).catch((error: unknown) => {
+        console.warn('Failed to seek audio', error);
+      });
+    },
+    [player],
+  );
+
+  const toggleCurrentTrack = useCallback((): void => {
+    const currentTrack = currentTrackRef.current;
+    if (currentTrack === null) return;
+
+    const action = nextPlaybackAction(
+      { currentTrackId: currentTrack.id, isPlaying: status.playing },
+      currentTrack.id,
+    );
+    if (action === 'pause') {
+      player.pause();
+      return;
+    }
+
+    markCachedTrackActive(cachedUri(currentTrack) ? currentTrack : null);
+    advancedFromRef.current = null;
+    player.play();
+  }, [player, status.playing]);
+
+  const toggleTrack = useCallback(
+    (track: Track, sourceKey: PlayerSourceKey): void => {
+      setActiveSourceKey(sourceKey);
+      if (
+        currentTrackRef.current?.id === track.id &&
+        currentSourceKeyRef.current === sourceKey
+      ) {
+        toggleCurrentTrack();
+        return;
+      }
+      replaceTrack(track, sourceKey);
+    },
+    [replaceTrack, toggleCurrentTrack],
+  );
+
+  const activeQueue = queues.get(activeSourceKey)?.playbackTracks ?? EMPTY_TRACKS;
+
+  useEffect(() => {
+    if (!status.didJustFinish) {
+      advancedFromRef.current = null;
+      return;
+    }
+
+    const transition = advanceFinishedTrack(
+      activeQueue,
+      currentTrack?.id ?? null,
+      advancedFromRef.current,
+    );
+    advancedFromRef.current = transition.guardTrackId;
+    if (transition.nextTrack) playTrack(transition.nextTrack, activeSourceKey);
+  }, [activeQueue, activeSourceKey, currentTrack?.id, playTrack, status.didJustFinish]);
+
+  useEffect(() => {
+    if (currentTrack === null) return;
+
+    const ahead = tracksToPrefetch(activeQueue, currentTrack.id, PREFETCH_COUNT);
+    pruneCache([currentTrack, ...ahead]);
+
+    for (const track of ahead) {
+      void cacheTrack(track);
+    }
+  }, [activeQueue, currentTrack]);
+
+  const value = useMemo<SharedPlayer>(
+    () => ({
+      currentTrack,
+      isPlaying: status.playing,
+      currentTime: status.currentTime ?? 0,
+      duration: status.duration > 0 ? status.duration : (currentTrack?.durationMs ?? 0) / 1000,
+      hasNext: stepQueue(activeQueue, currentTrack?.id ?? null, 1) !== null,
+      hasPrevious: stepQueue(activeQueue, currentTrack?.id ?? null, -1) !== null,
+      registerQueue,
+      activateQueue,
+      changeSource,
+      seekTo,
+      toggleCurrentTrack,
+      toggleTrack,
+      playNext: (sourceKey) => playStep(sourceKey, 1),
+      playPrevious: (sourceKey) => playStep(sourceKey, -1),
+    }),
+    [
+      currentTrack,
+      status.playing,
+      status.currentTime,
+      status.duration,
+      activeQueue,
+      registerQueue,
+      activateQueue,
+      changeSource,
+      seekTo,
+      toggleCurrentTrack,
+      toggleTrack,
+      playStep,
+    ],
+  );
+
+  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
+}
+
+export function useSharedPlayer(): SharedPlayer {
+  const context = useContext(PlayerContext);
+  if (context === null) {
+    throw new Error('usePlayer must be used inside PlayerProvider');
+  }
+  return context;
+}

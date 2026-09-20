@@ -34,6 +34,7 @@ type PlayerState = {
   readonly hasPrevious: boolean;
   readonly isShuffled: boolean;
   readonly seekTo: () => void;
+  readonly toggleCurrentTrack: () => void;
   readonly toggleShuffle: () => void;
   readonly toggleTrack: () => void;
   readonly playNext: () => void;
@@ -79,6 +80,7 @@ beforeEach(() => {
     hasPrevious: false,
     isShuffled: false,
     seekTo: () => {},
+    toggleCurrentTrack: () => {},
     toggleShuffle: () => {},
     toggleTrack: () => {},
     playNext: () => {},
@@ -129,7 +131,7 @@ describe('HomeScreen', () => {
       ...playerState,
       currentTrack: TRACK,
       duration: 60,
-      toggleTrack: () => {
+      toggleCurrentTrack: () => {
         toggleCount += 1;
       },
     };

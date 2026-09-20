@@ -17,7 +17,11 @@ import { SortButton } from './components/SortButton';
 import { TrackList } from './components/TrackList';
 import { getSortOptions } from './sort.service';
 
-export function HomeScreen() {
+type HomeScreenProps = {
+  readonly isFocused?: boolean;
+};
+
+export function HomeScreen({ isFocused = true }: HomeScreenProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { sortSelection, setSortSelection } = usePersistentSortSelection('online');
@@ -44,11 +48,12 @@ export function HomeScreen() {
     hasPrevious,
     isShuffled,
     seekTo,
+    toggleCurrentTrack,
     toggleTrack,
     playNext,
     playPrevious,
     toggleShuffle,
-  } = usePlayer(tracks, activeSource);
+  } = usePlayer(tracks, activeSource, isFocused);
 
   const downloadActions: TrackDownloadActions = {
     allowRemoveDownload: false,
@@ -129,7 +134,7 @@ export function HomeScreen() {
           hasNext={hasNext}
           hasPrevious={hasPrevious}
           onSeek={seekTo}
-          onPressPlayPause={() => toggleTrack(currentTrack)}
+          onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
           downloadAction={{

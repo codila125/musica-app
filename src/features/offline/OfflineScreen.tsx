@@ -15,7 +15,11 @@ import { Spacing, TabBarHeight } from '@/shared/theme';
 import type { TrackDownloadActions } from './offline.types';
 import { useDownloads } from './hooks/use-downloads';
 
-export function OfflineScreen() {
+type OfflineScreenProps = {
+  readonly isFocused?: boolean;
+};
+
+export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
   const insets = useSafeAreaInsets();
   const downloads = useDownloads();
   const { sortSelection, setSortSelection } = usePersistentSortSelection('offline');
@@ -31,12 +35,13 @@ export function OfflineScreen() {
     hasNext,
     hasPrevious,
     seekTo,
+    toggleCurrentTrack,
     toggleTrack,
     playNext,
     playPrevious,
     isShuffled,
     toggleShuffle,
-  } = usePlayer(tracks, 'offline');
+  } = usePlayer(tracks, 'offline', isFocused);
 
   const downloadActions: TrackDownloadActions = {
     allowRemoveDownload: true,
@@ -66,7 +71,7 @@ export function OfflineScreen() {
           hasNext={hasNext}
           hasPrevious={hasPrevious}
           onSeek={seekTo}
-          onPressPlayPause={() => toggleTrack(currentTrack)}
+          onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
           downloadAction={{

@@ -25,7 +25,9 @@ describe('native app configuration', () => {
     // Then Android receives the matching cleartext network setting
     expect(cleartextPlugin).toEqual([
       'expo-build-properties',
-      expect.objectContaining({ android: { usesCleartextTraffic: true } }),
+      expect.objectContaining({
+        android: expect.objectContaining({ usesCleartextTraffic: true }),
+      }),
     ]);
   });
 
