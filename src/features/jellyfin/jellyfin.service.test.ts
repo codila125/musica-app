@@ -97,6 +97,7 @@ describe('parseItemsResponse', () => {
         {
           Id: 'a1',
           Name: 'Song One',
+          Artists: ['Artist One', 'Artist Two'],
           RunTimeTicks: 2_400_000_000,
           Container: 'flac',
           ImageTags: { Primary: 'hash' },
@@ -113,6 +114,7 @@ describe('parseItemsResponse', () => {
     const [track] = result.value;
     expect(track.id).toBe('a1');
     expect(track.title).toBe('Song One');
+    expect(track.artist).toBe('Artist One, Artist Two');
     expect(track.durationMs).toBe(240_000);
     expect(track.uri).toContain('/Audio/a1/stream');
     expect(track.uri).toContain('api_key=tok-1');

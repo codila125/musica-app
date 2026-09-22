@@ -13,6 +13,31 @@ const TRACK: Track = {
 };
 
 describe('PlayerBar', () => {
+  it('shows the artist beneath the song title', () => {
+    // Given a player bar with a track artist
+    const track = { ...TRACK, artist: 'Artist One' };
+
+    // When the player bar renders
+    render(
+      <PlayerBar
+        track={track}
+        isPlaying={false}
+        currentTime={0}
+        duration={1}
+        hasNext={false}
+        hasPrevious={false}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+      />,
+    );
+
+    // Then the artist is visible below the title
+    expect(screen.getByText('Track One')).toBeTruthy();
+    expect(screen.getByText('Artist One')).toBeTruthy();
+  });
+
   it('calls playback controls when their buttons are pressed', () => {
     // Given a player bar with all controls available
     let playCount = 0;

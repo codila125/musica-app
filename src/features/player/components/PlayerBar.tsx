@@ -78,6 +78,11 @@ export function PlayerBar({
           <ThemedText type="smallBold" numberOfLines={1}>
             {track.title}
           </ThemedText>
+          {track.artist ? (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {track.artist}
+            </ThemedText>
+          ) : null}
         </View>
         <View style={styles.controls}>
           <Pressable

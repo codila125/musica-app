@@ -3,6 +3,8 @@ export type Track = {
   readonly id: string;
   readonly uri: string;
   readonly title: string;
+  /** Artist name, when the source provides one. */
+  readonly artist?: string;
   readonly durationMs: number;
   /** Cover art URL, when the source provides one. */
   readonly artworkUrl?: string;

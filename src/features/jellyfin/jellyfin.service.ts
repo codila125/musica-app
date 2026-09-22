@@ -27,6 +27,14 @@ function hasPrimaryImage(item: Record<string, unknown>): boolean {
   return typeof tags === 'object' && tags !== null && 'Primary' in tags;
 }
 
+function artistNames(item: Record<string, unknown>): string | undefined {
+  if (!Array.isArray(item.Artists)) return undefined;
+  const names = item.Artists
+    .map((artist: unknown) => (typeof artist === 'string' ? artist.trim() : ''))
+    .filter((artist) => artist.length > 0);
+  return names.length > 0 ? names.join(', ') : undefined;
+}
+
 function toTrack(item: Record<string, unknown>, connection: JellyfinConnection): Track | null {
   const id = item.Id;
   const name = item.Name;
@@ -35,11 +43,13 @@ function toTrack(item: Record<string, unknown>, connection: JellyfinConnection):
   }
   const ticks = item.RunTimeTicks;
   const container = item.Container;
+  const artist = artistNames(item);
   return {
     id,
     title: name,
     durationMs: typeof ticks === 'number' ? Math.round(ticks / TICKS_PER_MS) : 0,
     uri: streamUrl(connection, id),
+    ...(artist ? { artist } : {}),
     ...(hasPrimaryImage(item) ? { artworkUrl: artworkUrl(connection, id) } : {}),
     ...(typeof container === 'string' && container.length > 0
       ? { format: container.split(',')[0].toUpperCase() }

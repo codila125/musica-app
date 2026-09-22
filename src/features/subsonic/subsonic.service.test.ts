@@ -104,7 +104,16 @@ describe('parseSongsResponse', () => {
       'subsonic-response': {
         status: 'ok',
         searchResult3: {
-          song: [{ id: 's1', title: 'Track One', duration: 200, coverArt: 'c1', suffix: 'flac' }],
+          song: [
+            {
+              id: 's1',
+              title: 'Track One',
+              artist: 'Artist One',
+              duration: 200,
+              coverArt: 'c1',
+              suffix: 'flac',
+            },
+          ],
         },
       },
     };
@@ -118,6 +127,7 @@ describe('parseSongsResponse', () => {
     const [track] = result.value;
     expect(track.id).toBe('s1');
     expect(track.title).toBe('Track One');
+    expect(track.artist).toBe('Artist One');
     expect(track.durationMs).toBe(200_000);
     expect(track.uri).toContain('/rest/stream.view?id=s1');
     expect(track.uri).toContain('t=tok');

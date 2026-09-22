@@ -77,6 +77,7 @@ function toTrack(song: Record<string, unknown>, connection: SubsonicConnection):
     return null;
   }
   const duration = song.duration;
+  const artist = typeof song.artist === 'string' ? song.artist.trim() : '';
   const coverArt = song.coverArt;
   const suffix = song.suffix;
   return {
@@ -84,6 +85,7 @@ function toTrack(song: Record<string, unknown>, connection: SubsonicConnection):
     title,
     durationMs: typeof duration === 'number' ? duration * 1000 : 0,
     uri: streamUrl(connection, id),
+    ...(artist ? { artist } : {}),
     ...(typeof coverArt === 'string' ? { artworkUrl: coverArtUrl(connection, coverArt) } : {}),
     ...(typeof suffix === 'string' && suffix.length > 0 ? { format: suffix.toUpperCase() } : {}),
   };
