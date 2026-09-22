@@ -144,7 +144,13 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
 
       <View style={[styles.controlsOverlay, { top: overlayTop }]} pointerEvents="box-none">
         {sortOptions.length > 0 ? (
-          <SortButton options={sortOptions} onSelect={setSortSelection} style={styles.sortHost} />
+          <SortButton
+            options={sortOptions}
+            selection={sortSelection}
+            dateLabel="Date added"
+            onSelect={setSortSelection}
+            style={styles.sortHost}
+          />
         ) : null}
         <ShuffleButton isShuffled={isShuffled} onPress={toggleShuffle} style={styles.shuffleHost} />
       </View>

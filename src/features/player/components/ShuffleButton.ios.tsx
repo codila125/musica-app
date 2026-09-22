@@ -8,7 +8,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement } from 'react';
 
-import { HAS_NATIVE_GLASS_EFFECT } from '@/shared/theme';
+import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT } from '@/shared/theme';
 
 import type { ShuffleButtonProps } from './shuffle-button.types';
 
@@ -17,14 +17,17 @@ const INACTIVE_BUTTON_STYLE = HAS_NATIVE_GLASS_EFFECT ? 'glass' : 'bordered';
 
 export function ShuffleButton({ isShuffled, onPress, style }: ShuffleButtonProps): ReactElement {
   return (
-    <Host matchContents style={style}>
+    <Host
+      matchContents
+      style={[style, { width: ControlButtonSize, height: ControlButtonSize }]}
+    >
       <Button
         onPress={onPress}
         testID="shuffle-button"
         modifiers={[
           buttonStyle(isShuffled ? ACTIVE_BUTTON_STYLE : INACTIVE_BUTTON_STYLE),
           buttonBorderShape('circle'),
-          frame({ width: 56, height: 56 }),
+          frame({ width: ControlButtonSize, height: ControlButtonSize }),
           accessibilityLabel(isShuffled ? 'Shuffle on' : 'Shuffle off'),
           accessibilityValue(isShuffled ? 'On' : 'Off'),
         ]}

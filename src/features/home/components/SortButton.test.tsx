@@ -11,6 +11,8 @@ describe('SortButton', () => {
     render(
       <SortButton
         options={SORT_OPTIONS}
+        selection={{ sort: TrackSort.Alphabetical, direction: SortDirection.Ascending }}
+        dateLabel="Date added"
         onSelect={(selection) => {
           selectedSelection = selection;
         }}
@@ -19,12 +21,48 @@ describe('SortButton', () => {
 
     // When the native menu selects descending date order
     expect(screen.getByTestId('sort-button')).toBeTruthy();
-    fireEvent.click(screen.getAllByText('Date')[1]);
+    fireEvent.click(screen.getByText('Date added · Newest first'));
 
     // Then the complete sort selection is reported
     expect(selectedSelection).toEqual({
       sort: TrackSort.Date,
       direction: SortDirection.Descending,
     });
+  });
+
+  it('shows explicit menu labels', () => {
+    // Given a sort button using reverse title order
+    render(
+      <SortButton
+        options={SORT_OPTIONS}
+        selection={{ sort: TrackSort.Alphabetical, direction: SortDirection.Descending }}
+        dateLabel="Date added"
+        onSelect={() => {}}
+      />,
+    );
+
+    // When the sort control renders
+
+    // Then the active order and readable menu labels are visible
+    expect(screen.getByText('Date added · Newest first')).toBeTruthy();
+    expect(screen.getByText('Title · Z–A')).toBeTruthy();
+  });
+
+  it('uses a compact action-menu trigger', () => {
+    // Given a sort button with an active order
+    render(
+      <SortButton
+        options={SORT_OPTIONS}
+        selection={{ sort: TrackSort.Alphabetical, direction: SortDirection.Descending }}
+        dateLabel="Date added"
+        onSelect={() => {}}
+      />,
+    );
+
+    // When the sort trigger renders
+
+    // Then it presents the three-dot action menu without exposing the sort as a pill label
+    expect(screen.getByTestId('sort-button')).toBeTruthy();
+    expect(screen.queryByLabelText('Sort: Z–A')).toBeNull();
   });
 });

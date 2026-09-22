@@ -1,6 +1,5 @@
-import arrowDownIcon from '@expo/material-symbols/arrow_downward.xml';
-import arrowUpIcon from '@expo/material-symbols/arrow_upward.xml';
-import sortIcon from '@expo/material-symbols/sort.xml';
+import checkIcon from '@expo/material-symbols/check.xml';
+import moreHorizIcon from '@expo/material-symbols/more_horiz.xml';
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -14,11 +13,23 @@ import { size, testID } from '@expo/ui/jetpack-compose/modifiers';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 
-import { SortDirection } from '../sort.service';
+import { ControlButtonSize } from '@/shared/theme';
+
+import {
+  getSortOptionLabel,
+  getSortSelectionLabel,
+} from '../sort.service';
 import type { SortButtonProps } from './sort-button.types';
 
-export function SortButton({ onSelect, options, style }: SortButtonProps): ReactElement {
+export function SortButton({
+  dateLabel,
+  onSelect,
+  options,
+  selection,
+  style,
+}: SortButtonProps): ReactElement {
   const [isExpanded, setIsExpanded] = useState(false);
+  const currentLabel = getSortSelectionLabel(selection);
   const materialColors = useMaterialColors();
 
   return (
@@ -31,36 +42,41 @@ export function SortButton({ onSelect, options, style }: SortButtonProps): React
               containerColor: materialColors.surfaceContainerHighest,
               contentColor: materialColors.onSurfaceVariant,
             }}
-            modifiers={[size(56, 56), testID('sort-button')]}
+            modifiers={[size(ControlButtonSize, ControlButtonSize), testID('sort-button')]}
           >
-            <Icon source={sortIcon} size={20} contentDescription="Sort tracks" />
+            <Icon
+              source={moreHorizIcon}
+              size={20}
+              contentDescription={`Sort tracks, currently ${currentLabel}`}
+            />
           </FilledIconButton>
         </DropdownMenu.Trigger>
         <DropdownMenu.Items>
-          {options.map((option) => (
-            <DropdownMenuItem
-              key={`${option.label}-${option.selection.direction}`}
-              onClick={() => {
-                setIsExpanded(false);
-                onSelect(option.selection);
-              }}
-            >
-              <DropdownMenuItem.Text>
-                <Text>{option.label}</Text>
-              </DropdownMenuItem.Text>
-              <DropdownMenuItem.TrailingIcon>
-                <Icon
-                  source={
-                    option.selection.direction === SortDirection.Ascending
-                      ? arrowUpIcon
-                      : arrowDownIcon
-                  }
-                  size={20}
-                  contentDescription={option.selection.direction}
-                />
-              </DropdownMenuItem.TrailingIcon>
-            </DropdownMenuItem>
-          ))}
+          {options.map((option) => {
+            const optionLabel = getSortOptionLabel(option, dateLabel);
+            const isSelected =
+              option.selection.sort === selection.sort &&
+              option.selection.direction === selection.direction;
+
+            return (
+              <DropdownMenuItem
+                key={`${option.label}-${option.selection.direction}`}
+                onClick={() => {
+                  setIsExpanded(false);
+                  onSelect(option.selection);
+                }}
+              >
+                <DropdownMenuItem.Text>
+                  <Text>{optionLabel}</Text>
+                </DropdownMenuItem.Text>
+                {isSelected ? (
+                  <DropdownMenuItem.TrailingIcon>
+                    <Icon source={checkIcon} size={20} contentDescription="Selected" />
+                  </DropdownMenuItem.TrailingIcon>
+                ) : null}
+              </DropdownMenuItem>
+            );
+          })}
         </DropdownMenu.Items>
       </DropdownMenu>
     </Host>

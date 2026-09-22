@@ -155,6 +155,7 @@ plugin({
           export const frame = noop;
           export const accessibilityLabel = noop;
           export const accessibilityValue = noop;
+          export const controlSize = noop;
           export const labelStyle = noop;
           export const disabled = noop;
           export const tint = noop;

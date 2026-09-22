@@ -84,6 +84,8 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
       <View style={[styles.controls, { top: insets.top + Spacing.two }]}>
         <SortButton
           options={getOfflineSortOptions()}
+          selection={sortSelection}
+          dateLabel="Downloaded"
           onSelect={setSortSelection}
           style={styles.controlButton}
         />

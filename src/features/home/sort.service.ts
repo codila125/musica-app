@@ -35,6 +35,26 @@ export const SORT_OPTIONS = [
 
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
+export function getSortSelectionLabel(selection: SortSelection): string {
+  if (selection.sort === TrackSort.Alphabetical) {
+    return selection.direction === SortDirection.Ascending ? 'A–Z' : 'Z–A';
+  }
+  if (selection.sort === TrackSort.Length) {
+    return selection.direction === SortDirection.Ascending ? 'Shortest first' : 'Longest first';
+  }
+  return selection.direction === SortDirection.Ascending ? 'Oldest first' : 'Newest first';
+}
+
+export function getSortOptionLabel(option: SortOption, dateLabel: string): string {
+  const sortLabel =
+    option.selection.sort === TrackSort.Date
+      ? dateLabel
+      : option.selection.sort === TrackSort.Length
+        ? 'Duration'
+        : 'Title';
+  return `${sortLabel} · ${getSortSelectionLabel(option.selection)}`;
+}
+
 const SERVER_SUPPORTED_SORTS: Readonly<Record<MusicSource, readonly TrackSort[]>> = {
   local: [],
   jellyfin: [TrackSort.Date, TrackSort.Length, TrackSort.Alphabetical],

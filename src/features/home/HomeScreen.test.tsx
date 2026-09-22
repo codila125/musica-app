@@ -170,7 +170,7 @@ describe('HomeScreen', () => {
 
     // When the user selects descending date order
     render(<HomeScreen />);
-    fireEvent.click(screen.getAllByText('Date')[1]);
+    fireEvent.click(screen.getByText('Date added · Newest first'));
 
     // Then the persistent online sort handler receives the selection
     expect(selectedSort).toEqual({ sort: 'date', direction: 'descending' });
