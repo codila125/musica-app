@@ -53,12 +53,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
       onDownload: downloads.download,
       onRemoveDownload: downloads.remove,
     }),
-    [
-      downloads.download,
-      downloads.isDownloaded,
-      downloads.isDownloading,
-      downloads.remove,
-    ],
+    [downloads.download, downloads.isDownloaded, downloads.isDownloading, downloads.remove],
   );
 
   if (activeSource === null) {

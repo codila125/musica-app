@@ -12,10 +12,7 @@ import type { ReactElement } from 'react';
 
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT } from '@/shared/theme';
 
-import {
-  getSortOptionLabel,
-  getSortSelectionLabel,
-} from '../sort.service';
+import { getSortOptionLabel, getSortSelectionLabel } from '../sort.service';
 import type { SortButtonProps } from './sort-button.types';
 
 const MENU_BUTTON_STYLE = HAS_NATIVE_GLASS_EFFECT ? 'glass' : 'bordered';
@@ -30,10 +27,7 @@ export function SortButton({
   const currentLabel = getSortSelectionLabel(selection);
 
   return (
-    <Host
-      matchContents
-      style={[style, { width: ControlButtonSize, height: ControlButtonSize }]}
-    >
+    <Host matchContents style={[style, { width: ControlButtonSize, height: ControlButtonSize }]}>
       <Menu
         label="Sort tracks"
         systemImage="ellipsis"

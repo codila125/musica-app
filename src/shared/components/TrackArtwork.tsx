@@ -12,12 +12,7 @@ type TrackArtworkProps = {
 
 export function TrackArtwork({ track, testID }: TrackArtworkProps): ReactElement {
   return (
-    <Image
-      testID={testID}
-      source={track.artworkUrl}
-      style={styles.cover}
-      contentFit="cover"
-    />
+    <Image testID={testID} source={track.artworkUrl} style={styles.cover} contentFit="cover" />
   );
 }
 

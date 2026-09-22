@@ -17,10 +17,7 @@ const INACTIVE_BUTTON_STYLE = HAS_NATIVE_GLASS_EFFECT ? 'glass' : 'bordered';
 
 export function ShuffleButton({ isShuffled, onPress, style }: ShuffleButtonProps): ReactElement {
   return (
-    <Host
-      matchContents
-      style={[style, { width: ControlButtonSize, height: ControlButtonSize }]}
-    >
+    <Host matchContents style={[style, { width: ControlButtonSize, height: ControlButtonSize }]}>
       <Button
         onPress={onPress}
         testID="shuffle-button"

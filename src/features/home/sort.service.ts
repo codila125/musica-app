@@ -77,10 +77,7 @@ export function getOfflineSortOptions(): readonly SortOption[] {
   return SORT_OPTIONS.filter((option) => OFFLINE_SUPPORTED_SORTS.includes(option.selection.sort));
 }
 
-export function sortTracks(
-  tracks: readonly Track[],
-  selection: SortSelection,
-): readonly Track[] {
+export function sortTracks(tracks: readonly Track[], selection: SortSelection): readonly Track[] {
   const direction = selection.direction === SortDirection.Ascending ? 1 : -1;
 
   return [...tracks].sort((left, right) => {
@@ -88,10 +85,10 @@ export function sortTracks(
       selection.sort === TrackSort.Date
         ? (left.downloadedAt ?? 0) - (right.downloadedAt ?? 0)
         : selection.sort === TrackSort.Length
-        ? left.durationMs - right.durationMs
-        : selection.sort === TrackSort.Alphabetical
-          ? left.title.localeCompare(right.title)
-          : 0;
+          ? left.durationMs - right.durationMs
+          : selection.sort === TrackSort.Alphabetical
+            ? left.title.localeCompare(right.title)
+            : 0;
     return comparison * direction;
   });
 }

@@ -1,12 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { render, screen } from '@testing-library/react';
-
-import * as audio from 'expo-audio';
 import type { AudioStatus } from 'expo-audio';
+import * as audio from 'expo-audio';
 import type { Track } from '@/shared/types/track';
-
-import { PlayerBarController } from './PlayerBarController';
 import { PlayerProvider } from '../player-provider';
+import { PlayerBarController } from './PlayerBarController';
 
 const TRACK: Track = {
   id: 'track-1',

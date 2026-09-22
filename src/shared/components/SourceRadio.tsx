@@ -14,7 +14,12 @@ export type SourceRadioProps = {
 
 export type SourceRadioSelection = Pick<SourceRadioProps, 'selected' | 'disabled' | 'onPress'>;
 
-export function SourceRadio({ label, selected, disabled, onPress }: SourceRadioProps): ReactElement {
+export function SourceRadio({
+  label,
+  selected,
+  disabled,
+  onPress,
+}: SourceRadioProps): ReactElement {
   const theme = useTheme();
   const color = disabled ? theme.textSecondary : theme.text;
 

@@ -1,9 +1,8 @@
 import { Button, Host } from '@expo/ui';
 import { ActivityIndicator } from 'react-native';
-
+import { SourceRadio, type SourceRadioSelection } from '@/shared/components/SourceRadio';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
-import { SourceRadio, type SourceRadioSelection } from '@/shared/components/SourceRadio';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { SETTINGS_STYLES } from '@/shared/settings-styles';
 

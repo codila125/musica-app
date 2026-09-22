@@ -1,5 +1,5 @@
-import { Button, HStack, Host, Image, TextField } from '@expo/ui/swift-ui';
 import type { TextFieldRef } from '@expo/ui/swift-ui';
+import { Button, Host, HStack, Image, TextField } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
   autocorrectionDisabled,
@@ -33,8 +33,7 @@ export function TrackSearchInput({
 }: TrackSearchInputProps): ReactElement {
   const fieldRef = useRef<TextFieldRef>(null);
   const latestQuery = useRef(query);
-  const inputWidth =
-    width - SEARCH_ICON_WIDTH - (query.length > 0 ? CLEAR_BUTTON_WIDTH : 0);
+  const inputWidth = width - SEARCH_ICON_WIDTH - (query.length > 0 ? CLEAR_BUTTON_WIDTH : 0);
 
   const handleTextChange = (value: string): void => {
     latestQuery.current = value;

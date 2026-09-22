@@ -228,6 +228,29 @@ describe('track cache management', () => {
     expect(getDownloadedTracks()).toMatchObject([{ lyrics: 'Saved lyric' }]);
   });
 
+  it('saves LRCLIB lyrics with an explicit download when the source has none', async () => {
+    // Given a remote track with artist metadata but no source lyrics endpoint
+    resetFileSystem();
+    globalThis.fetch = Object.assign(
+      async () =>
+        new Response(
+          JSON.stringify({ artistName: 'Artist One', plainLyrics: 'Saved backup lyric' }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      { preconnect: originalFetch.preconnect },
+    );
+    const track = { ...TRACK, artist: 'Artist One', durationMs: 181_000 };
+
+    // When the track is downloaded for offline playback
+    await downloadTrack(track);
+
+    // Then the offline manifest keeps the LRCLIB lyrics with the audio metadata
+    expect(getDownloadedTracks()).toMatchObject([{ lyrics: 'Saved backup lyric' }]);
+  });
+
   it('keeps explicit downloads after prefetch pruning', async () => {
     // Given a track explicitly downloaded for offline playback
     resetFileSystem();

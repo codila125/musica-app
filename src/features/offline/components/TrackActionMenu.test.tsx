@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { Children, isValidElement, useState, type ReactElement, type ReactNode } from 'react';
+import { Children, isValidElement, type ReactElement, type ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import type { Track } from '@/shared/types/track';
@@ -25,15 +25,15 @@ mock.module('@expo/ui/community/menu', () => ({
 
     return (
       <View>
-        <Pressable onPress={() => !isInteractiveTrigger && setIsOpen(true)}>
-          {trigger}
-        </Pressable>
+        <Pressable onPress={() => !isInteractiveTrigger && setIsOpen(true)}>{trigger}</Pressable>
         {isOpen
           ? actions.map((action) => (
               <Pressable
                 key={action.id ?? action.title}
                 disabled={action.attributes?.disabled}
-                onPress={() => onPressAction?.({ nativeEvent: { event: action.id ?? action.title } })}
+                onPress={() =>
+                  onPressAction?.({ nativeEvent: { event: action.id ?? action.title } })
+                }
               >
                 <Text>{action.title}</Text>
               </Pressable>

@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Track } from '@/shared/types/track';
-
-import {
-  useSharedPlayerControls,
-  useSharedPlayerProgress,
-  type PlayerSourceKey,
-} from '../player-provider';
 import {
   loadShuffleState,
-  saveShuffleState,
   type PlaybackPreferenceScope,
+  saveShuffleState,
 } from '../playback-preferences.store';
+import {
+  type PlayerSourceKey,
+  useSharedPlayerControls,
+  useSharedPlayerProgress,
+} from '../player-provider';
 
 export type Player = {
   readonly currentTrack: Track | null;

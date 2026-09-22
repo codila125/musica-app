@@ -5,8 +5,8 @@ import {
   getOfflineSortOptions,
   getSortOptions,
   SORT_OPTIONS,
-  sortTracks,
   SortDirection,
+  sortTracks,
   TrackSort,
 } from './sort.service';
 

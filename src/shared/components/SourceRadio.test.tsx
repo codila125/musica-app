@@ -27,9 +27,7 @@ describe('SourceRadio', () => {
 
   it('exposes the selected state to accessibility tools', () => {
     // Given the active source radio
-    render(
-      <SourceRadio label="Local" selected disabled={false} onPress={() => {}} />,
-    );
+    render(<SourceRadio label="Local" selected disabled={false} onPress={() => {}} />);
 
     // When the source radio renders
     const radio = screen.getByRole('radio');

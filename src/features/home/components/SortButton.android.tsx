@@ -15,10 +15,7 @@ import { useState } from 'react';
 
 import { ControlButtonSize } from '@/shared/theme';
 
-import {
-  getSortOptionLabel,
-  getSortSelectionLabel,
-} from '../sort.service';
+import { getSortOptionLabel, getSortSelectionLabel } from '../sort.service';
 import type { SortButtonProps } from './sort-button.types';
 
 export function SortButton({

@@ -78,8 +78,16 @@ describe('PlayerBar', () => {
     expect(screen.getByLabelText('Play')).toBeTruthy();
   });
 
-  it('shows the missing lyrics message when the track has no lyrics', () => {
+  it('shows the missing lyrics message when the track has no lyrics', async () => {
     // Given a player bar for a track without lyrics
+    globalThis.fetch = Object.assign(
+      async () =>
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      { preconnect: originalFetch.preconnect },
+    );
 
     // When the lyrics arrow is pressed
     render(
@@ -99,7 +107,7 @@ describe('PlayerBar', () => {
     fireEvent.click(screen.getByLabelText('Show lyrics'));
 
     // Then the player explains that no lyrics were found
-    expect(screen.getByText('No lyrics found')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('No lyrics found')).toBeTruthy());
   });
 
   it('loads lyrics from the track endpoint when the panel opens', async () => {
@@ -132,6 +140,77 @@ describe('PlayerBar', () => {
     fireEvent.click(screen.getByLabelText('Show lyrics'));
 
     // Then the loaded lyrics replace the loading state
+    await waitFor(() => expect(screen.getByText('Loaded line')).toBeTruthy());
+  });
+
+  it('uses LRCLIB when the track has no source lyrics endpoint', async () => {
+    // Given a track with artist metadata but no server lyrics endpoint
+    globalThis.fetch = Object.assign(
+      async () =>
+        new Response(JSON.stringify({ artistName: 'Artist One', plainLyrics: 'Backup line' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      { preconnect: originalFetch.preconnect },
+    );
+    const track = { ...TRACK, artist: 'Artist One', durationMs: 181_000 };
+
+    // When the lyrics arrow is pressed
+    render(
+      <PlayerBar
+        track={track}
+        isPlaying={false}
+        currentTime={0}
+        duration={181}
+        hasNext={false}
+        hasPrevious={false}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Show lyrics'));
+
+    // Then the fallback lyrics are shown in the player
+    await waitFor(() => expect(screen.getByText('Backup line')).toBeTruthy());
+  });
+
+  it('uses title-only LRCLIB search for a local track', async () => {
+    // Given a local track without artist metadata
+    globalThis.fetch = Object.assign(
+      async () =>
+        new Response(
+          JSON.stringify([{ trackName: 'Paniyon Sa', duration: 236, plainLyrics: 'Loaded line' }]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      { preconnect: originalFetch.preconnect },
+    );
+    const track = {
+      ...TRACK,
+      title: 'Paniyon Sa',
+      uri: 'file:///music/Paniyon Sa.mp3',
+      durationMs: 236_000,
+    };
+
+    // When the lyrics arrow is pressed
+    render(
+      <PlayerBar
+        track={track}
+        isPlaying={false}
+        currentTime={0}
+        duration={236}
+        hasNext={false}
+        hasPrevious={false}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Show lyrics'));
+
+    // Then the title-only fallback lyrics are shown
     await waitFor(() => expect(screen.getByText('Loaded line')).toBeTruthy());
   });
 

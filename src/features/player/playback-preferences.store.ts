@@ -36,9 +36,7 @@ export async function saveSortSelection(
   await SecureStore.setItemAsync(sortKey(scope), JSON.stringify(selection));
 }
 
-export async function loadSortSelection(
-  scope: PlaybackPreferenceScope,
-): Promise<SortSelection> {
+export async function loadSortSelection(scope: PlaybackPreferenceScope): Promise<SortSelection> {
   const raw = await SecureStore.getItemAsync(sortKey(scope));
   if (raw === null) return DEFAULT_SORT_SELECTION;
 

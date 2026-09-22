@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
-
-import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 import type { SortSelection } from '@/shared/types/track-sort';
+import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
 let savedSelection: SortSelection = {
   sort: TrackSort.Alphabetical,

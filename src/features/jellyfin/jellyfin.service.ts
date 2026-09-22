@@ -37,9 +37,9 @@ function hasPrimaryImage(item: Record<string, unknown>): boolean {
 
 function artistNames(item: Record<string, unknown>): string | undefined {
   if (!Array.isArray(item.Artists)) return undefined;
-  const names = item.Artists
-    .map((artist: unknown) => (typeof artist === 'string' ? artist.trim() : ''))
-    .filter((artist) => artist.length > 0);
+  const names = item.Artists.map((artist: unknown) =>
+    typeof artist === 'string' ? artist.trim() : '',
+  ).filter((artist) => artist.length > 0);
   return names.length > 0 ? names.join(', ') : undefined;
 }
 

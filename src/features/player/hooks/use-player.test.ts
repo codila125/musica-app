@@ -1,9 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
-import { createElement, useState } from 'react';
+import type { AudioPlayer, AudioStatus } from 'expo-audio';
 
 import * as audio from 'expo-audio';
-import type { AudioPlayer, AudioStatus } from 'expo-audio';
+import { createElement, useState } from 'react';
 import type { Track } from '@/shared/types/track';
 
 import {
@@ -17,7 +17,8 @@ let savedShuffleScope = '';
 let savedShuffleValue = false;
 
 mock.module('../playback-preferences.store', () => ({
-  loadShuffleState: async (scope: string): Promise<boolean> => savedShuffleByScope.get(scope) ?? false,
+  loadShuffleState: async (scope: string): Promise<boolean> =>
+    savedShuffleByScope.get(scope) ?? false,
   saveShuffleState: async (scope: string, isShuffled: boolean): Promise<void> => {
     savedShuffleScope = scope;
     savedShuffleValue = isShuffled;

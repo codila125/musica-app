@@ -2,13 +2,13 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-au
 import {
   createContext,
   type PropsWithChildren,
+  type ReactElement,
   useCallback,
   useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ReactElement,
 } from 'react';
 
 import { cachedUri, cacheTrack, markCachedTrackActive, pruneCache } from '@/lib/track-cache';
@@ -81,9 +81,7 @@ function tracksMatch(left: readonly Track[], right: readonly Track[]): boolean {
 export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const player = useAudioPlayer(null, { updateInterval: 500 });
   const status = useAudioPlayerStatus(player);
-  const [queues, setQueues] = useState<ReadonlyMap<PlayerSourceKey, QueueState>>(
-    () => new Map(),
-  );
+  const [queues, setQueues] = useState<ReadonlyMap<PlayerSourceKey, QueueState>>(() => new Map());
   const [activeSourceKey, setActiveSourceKey] = useState<PlayerSourceKey>(null);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const currentTrackRef = useRef<Track | null>(null);
@@ -214,10 +212,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const toggleTrack = useCallback(
     (track: Track, sourceKey: PlayerSourceKey): void => {
       setActiveSourceKey(sourceKey);
-      if (
-        currentTrackRef.current?.id === track.id &&
-        currentSourceKeyRef.current === sourceKey
-      ) {
+      if (currentTrackRef.current?.id === track.id && currentSourceKeyRef.current === sourceKey) {
         toggleCurrentTrack();
         return;
       }

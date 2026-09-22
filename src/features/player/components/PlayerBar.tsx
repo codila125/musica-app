@@ -2,17 +2,15 @@ import { GlassView } from 'expo-glass-effect';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-
+import { DownloadButton } from '@/features/offline/components/DownloadButton';
+import type { TrackDownloadAction } from '@/features/offline/offline.types';
+import { fetchLyricsForTrack } from '@/lib/lyrics';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import { formatDuration } from '@/shared/utils/format-duration';
-import { fetchLyrics } from '@/lib/lyrics';
-
-import { DownloadButton } from '@/features/offline/components/DownloadButton';
-import type { TrackDownloadAction } from '@/features/offline/offline.types';
 import { LyricsPanel } from './LyricsPanel';
 import { PlayerProgress } from './PlayerProgress';
 
@@ -62,11 +60,11 @@ export function PlayerBar({
   }, [track.id, track.lyrics]);
 
   useEffect(() => {
-    if (!isLyricsExpanded || lyrics !== undefined || !track.lyricsUri) return;
+    if (!isLyricsExpanded || lyrics !== undefined) return;
 
     let isActive = true;
     setIsLoadingLyrics(true);
-    void fetchLyrics(track.lyricsUri).then((loadedLyrics) => {
+    void fetchLyricsForTrack(track).then((loadedLyrics) => {
       if (!isActive) return;
       setLyrics(loadedLyrics);
       setIsLoadingLyrics(false);
@@ -75,7 +73,7 @@ export function PlayerBar({
     return () => {
       isActive = false;
     };
-  }, [isLyricsExpanded, lyrics, track.lyricsUri]);
+  }, [isLyricsExpanded, lyrics, track]);
 
   function handleProgressChange(seconds: number): void {
     pendingSeekRef.current = seconds;

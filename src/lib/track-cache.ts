@@ -1,7 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
-
-import { fetchLyrics } from './lyrics';
 import type { Track } from '@/shared/types/track';
+import { fetchLyricsForTrack } from './lyrics';
 
 const CACHE_DIRECTORY_NAME = 'tracks';
 const DOWNLOAD_DIRECTORY_NAME = 'downloads';
@@ -122,8 +121,8 @@ function rememberDownloadedTrack(track: Track): void {
 }
 
 async function trackWithLyrics(track: Track): Promise<Track> {
-  if (track.lyrics?.trim() || !track.lyricsUri) return track;
-  const lyrics = await fetchLyrics(track.lyricsUri);
+  if (track.lyrics?.trim()) return track;
+  const lyrics = await fetchLyricsForTrack(track);
   return lyrics ? { ...track, lyrics } : track;
 }
 
@@ -248,7 +247,9 @@ export function cacheTrack(track: Track): Promise<string | null> {
 export function downloadTrack(track: Track): Promise<string | null> {
   const existing = downloadedUri(track);
   if (existing) {
-    const savedTrack = getDownloadedTracks().find((downloadedTrack) => downloadedTrack.id === track.id);
+    const savedTrack = getDownloadedTracks().find(
+      (downloadedTrack) => downloadedTrack.id === track.id,
+    );
     if (savedTrack?.lyrics) return Promise.resolve(existing);
     return startSharedDownload(inFlightSavedDownloads, fileNameFor(track), async () => {
       rememberDownloadedTrack(await trackWithLyrics(track));

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-
-import type { RemoteSourceAdapter } from './remote-source.contract';
 import { RemoteSourceSetting } from './RemoteSourceSetting';
+import type { RemoteSourceAdapter } from './remote-source.contract';
 
 type TestConnection = { readonly serverUrl: string };
 

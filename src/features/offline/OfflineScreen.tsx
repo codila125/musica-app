@@ -50,12 +50,7 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
       onDownload: downloads.download,
       onRemoveDownload: downloads.remove,
     }),
-    [
-      downloads.download,
-      downloads.isDownloaded,
-      downloads.isDownloading,
-      downloads.remove,
-    ],
+    [downloads.download, downloads.isDownloaded, downloads.isDownloading, downloads.remove],
   );
 
   return (

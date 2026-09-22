@@ -6,18 +6,16 @@ let invalidValue: string | null = null;
 const storedValues = new Map<string, string>();
 
 mock.module('expo-secure-store', () => ({
-  getItemAsync: async (key: string): Promise<string | null> => invalidValue ?? storedValues.get(key) ?? null,
+  getItemAsync: async (key: string): Promise<string | null> =>
+    invalidValue ?? storedValues.get(key) ?? null,
   setItemAsync: async (key: string, value: string): Promise<void> => {
     storedValues.set(key, value);
   },
 }));
 
-const {
-  loadShuffleState,
-  loadSortSelection,
-  saveShuffleState,
-  saveSortSelection,
-} = await import('./playback-preferences.store');
+const { loadShuffleState, loadSortSelection, saveShuffleState, saveSortSelection } = await import(
+  './playback-preferences.store'
+);
 
 beforeEach(() => {
   invalidValue = null;

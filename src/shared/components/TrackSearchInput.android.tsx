@@ -1,14 +1,7 @@
 import closeIcon from '@expo/material-symbols/close.xml';
 import searchIcon from '@expo/material-symbols/search.xml';
-import {
-  Host,
-  Icon,
-  IconButton,
-  Shape,
-  Text,
-  TextField,
-} from '@expo/ui/jetpack-compose';
 import type { TextFieldRef } from '@expo/ui/jetpack-compose';
+import { Host, Icon, IconButton, Shape, Text, TextField } from '@expo/ui/jetpack-compose';
 import {
   height as heightModifier,
   testID,
@@ -71,10 +64,7 @@ export function TrackSearchInput({
         </TextField.Placeholder>
         {query.length > 0 ? (
           <TextField.TrailingIcon>
-            <IconButton
-              onClick={handleClear}
-              modifiers={[testID('clear-search')]}
-            >
+            <IconButton onClick={handleClear} modifiers={[testID('clear-search')]}>
               <Icon source={closeIcon} size={20} contentDescription="Clear search" />
             </IconButton>
           </TextField.TrailingIcon>

@@ -1,4 +1,4 @@
-import { MenuView, type MenuAction } from '@expo/ui/community/menu';
+import { type MenuAction, MenuView } from '@expo/ui/community/menu';
 import { SymbolView } from 'expo-symbols';
 import type { ReactElement } from 'react';
 import { Platform, Text, View } from 'react-native';
