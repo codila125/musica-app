@@ -82,6 +82,18 @@ describe('useTrackPages', () => {
     expect(result.current.hasMore).toBe(false);
   });
 
+  it('filters the local library when a search query is provided', async () => {
+    // Given a local library with one matching asset
+    audioAssets = [makeAsset('night-drive'), makeAsset('morning-walk')];
+
+    // When the local source loads a search query
+    const { result } = renderHook(() => useTrackPages('local', undefined, '  NIGHT  '));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    // Then only the matching track is exposed
+    expect(result.current.tracks.map((track) => track.id)).toEqual(['night-drive']);
+  });
+
   it('appends the next local page and stops after a short page', async () => {
     // Given a local library with one full page and one remaining asset
     audioAssets = makeAssets(51);
@@ -189,5 +201,25 @@ describe('useTrackPages', () => {
     const query = new URL(requestedUrl).searchParams;
     expect(query.get('SortBy')).toBe('DateCreated');
     expect(query.get('SortOrder')).toBe('Descending');
+  });
+
+  it('forwards the search query to Jellyfin', async () => {
+    // Given a saved Jellyfin connection and a request capture
+    savedConnection = makeJellyfinConnection();
+    let requestedUrl = '';
+    globalThis.fetch = Object.assign(
+      async (input: RequestInfo | URL) => {
+        requestedUrl = input.toString();
+        return new Response(JSON.stringify({ Items: [] }), { status: 200 });
+      },
+      { preconnect: originalFetch.preconnect },
+    );
+
+    // When the Jellyfin source loads a search query
+    const { result } = renderHook(() => useTrackPages('jellyfin', undefined, 'night drive'));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    // Then the remote request contains the search term
+    expect(new URL(requestedUrl).searchParams.get('SearchTerm')).toBe('night drive');
   });
 });

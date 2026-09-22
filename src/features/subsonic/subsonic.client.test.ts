@@ -4,6 +4,7 @@ import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import { createAuth, fetchScanCount, fetchSongs, ping } from './subsonic.client';
 
 const originalFetch = globalThis.fetch;
+let requestedUrl = '';
 
 function makeConnection(): SubsonicConnection {
   return {
@@ -29,8 +30,19 @@ function rejectWith(error: Error): void {
   );
 }
 
+function respondWithCapturedUrl(response: Response): void {
+  globalThis.fetch = Object.assign(
+    async (input: RequestInfo | URL) => {
+      requestedUrl = input.toString();
+      return response;
+    },
+    { preconnect: originalFetch.preconnect },
+  );
+}
+
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  requestedUrl = '';
 });
 
 describe('createAuth', () => {
@@ -157,6 +169,22 @@ describe('fetchSongs', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.map((track) => track.id)).toEqual(['song-1']);
+  });
+
+  it('sends the trimmed search query to Subsonic', async () => {
+    // Given Subsonic returns an empty search result
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ 'subsonic-response': { searchResult3: {} } }), {
+        status: 200,
+      }),
+    );
+
+    // When a page is requested with a search query
+    await fetchSongs(makeConnection(), { offset: 0, limit: 50, query: '  night drive  ' });
+
+    // Then Subsonic receives the trimmed query
+    const query = new URL(requestedUrl).searchParams;
+    expect(query.get('query')).toBe('night drive');
   });
 
   it('reports an invalid session for a failed search response', async () => {

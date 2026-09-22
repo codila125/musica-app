@@ -94,7 +94,9 @@ plugin({
     build.onLoad({ filter: /@expo\/ui\/src\/swift-ui\/index\.tsx$/ }, () => ({
       contents: `
           import React from 'react';
-          import { View, Pressable, Text as NativeText } from 'react-native-web';
+          import { View, Pressable, Text as NativeText, TextInput } from 'react-native-web';
+          const modifierValue = (modifiers = [], key) =>
+            modifiers.find((modifier) => modifier?.[key])?.[key];
           export const Host = (props) => React.createElement(View, props);
           export const Slider = ({ value, min = 0, max = 1, onValueChange, onEditingChanged, ...props }) =>
             React.createElement('input', {
@@ -106,8 +108,16 @@ plugin({
               onChange: (event) => onValueChange?.(event.target.valueAsNumber),
               onBlur: () => onEditingChanged?.(false),
             });
-          export const Button = ({ onPress, label, children, ...props }) =>
-            React.createElement(Pressable, { onPress, ...props }, label ?? children);
+          export const Button = ({ onPress, label, children, modifiers, ...props }) =>
+            React.createElement(
+              Pressable,
+              {
+                onPress,
+                accessibilityLabel: modifierValue(modifiers, 'accessibilityLabel'),
+                ...props,
+              },
+              label ?? children,
+            );
           export const Menu = ({ label, children, ...props }) =>
             React.createElement(View, { accessibilityLabel: label, ...props }, children);
           export const HStack = ({ children, ...props }) =>
@@ -116,6 +126,21 @@ plugin({
           export const Text = ({ children, ...props }) =>
             React.createElement(NativeText, props, children);
           export const Image = (props) => React.createElement(View, props);
+          export const TextField = React.forwardRef(({ onTextChange, placeholder, autoFocus, testID, modifiers }, ref) => {
+            const inputRef = React.useRef(null);
+            React.useImperativeHandle(ref, () => ({
+              clear: () => inputRef.current?.clear(),
+            }));
+            return React.createElement(TextInput, {
+              ref: inputRef,
+              autoFocus,
+              onChangeText: onTextChange,
+              onSubmitEditing: () => modifierValue(modifiers, 'onSubmit')?.(),
+              placeholder,
+              returnKeyType: 'search',
+              testID,
+            });
+          });
         `,
       loader: 'js',
     }));
@@ -150,15 +175,24 @@ plugin({
     build.onLoad({ filter: /@expo\/ui\/src\/swift-ui\/modifiers\/index\.ts$/ }, () => ({
       contents: `
           const noop = () => ({});
+          const named = (key) => (value) => ({ [key]: value });
           export const buttonStyle = noop;
           export const buttonBorderShape = noop;
           export const frame = noop;
-          export const accessibilityLabel = noop;
+          export const accessibilityLabel = named('accessibilityLabel');
           export const accessibilityValue = noop;
           export const controlSize = noop;
           export const labelStyle = noop;
           export const disabled = noop;
           export const tint = noop;
+          export const background = noop;
+          export const glassEffect = noop;
+          export const onSubmit = named('onSubmit');
+          export const autocorrectionDisabled = noop;
+          export const submitLabel = noop;
+          export const textFieldStyle = noop;
+          export const textInputAutocapitalization = noop;
+          export const shapes = { capsule: noop };
         `,
       loader: 'js',
     }));

@@ -1,15 +1,17 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
-import type { TrackDownloadActions } from '@/features/offline/offline.types';
 import { useDownloads } from '@/features/offline/hooks/use-downloads';
+import type { TrackDownloadActions } from '@/features/offline/offline.types';
 import { PlayerBarOverlay } from '@/features/player/components/PlayerBarOverlay';
 import { ShuffleButton } from '@/features/player/components/ShuffleButton';
-import { usePlayer } from '@/features/player/hooks/use-player';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
+import { usePlayer } from '@/features/player/hooks/use-player';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
+import { TrackSearch } from '@/shared/components/TrackSearch';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import { SortButton } from './components/SortButton';
@@ -23,17 +25,10 @@ type HomeScreenProps = {
 export function HomeScreen({ isFocused = true }: HomeScreenProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const [searchQuery, setSearchQuery] = useState('');
   const { sortSelection, setSortSelection } = usePersistentSortSelection('online');
-  const {
-    activeSource,
-    tracks,
-    isLoading,
-    isLoadingMore,
-    hasMore,
-    error,
-    retry,
-    loadMore,
-  } = useMusicSource(sortSelection, isFocused);
+  const { activeSource, tracks, isLoading, isLoadingMore, hasMore, error, retry, loadMore } =
+    useMusicSource(sortSelection, isFocused, searchQuery);
   const downloads = useDownloads();
   const sortOptions = getSortOptions(activeSource);
   const {
@@ -152,6 +147,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
             style={styles.sortHost}
           />
         ) : null}
+        <TrackSearch onSubmit={setSearchQuery} />
         <ShuffleButton isShuffled={isShuffled} onPress={toggleShuffle} style={styles.shuffleHost} />
       </View>
     </ThemedView>

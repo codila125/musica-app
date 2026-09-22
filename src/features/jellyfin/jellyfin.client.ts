@@ -83,7 +83,8 @@ export async function fetchItems(
   page: TrackPage,
 ): Promise<ParseResult<readonly Track[]>> {
   const sort = page.sort ?? DEFAULT_SORT;
-  const query = `userId=${encodeURIComponent(connection.userId)}&IncludeItemTypes=Audio&Recursive=true&SortBy=${JELLYFIN_SORT_BY[sort.sort]}&SortOrder=${JELLYFIN_SORT_ORDER[sort.direction]}&StartIndex=${page.offset}&Limit=${page.limit}`;
+  const searchTerm = page.query?.trim();
+  const query = `userId=${encodeURIComponent(connection.userId)}&IncludeItemTypes=Audio&Recursive=true&SortBy=${JELLYFIN_SORT_BY[sort.sort]}&SortOrder=${JELLYFIN_SORT_ORDER[sort.direction]}&StartIndex=${page.offset}&Limit=${page.limit}${searchTerm ? `&SearchTerm=${encodeURIComponent(searchTerm)}` : ''}`;
   try {
     const response = await fetch(`${connection.serverUrl}/Items?${query}`, {
       headers: {

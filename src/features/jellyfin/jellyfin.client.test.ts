@@ -183,6 +183,22 @@ describe('fetchItems', () => {
     expect(query.get('SortOrder')).toBe('Descending');
   });
 
+  it('sends the trimmed search query to Jellyfin', async () => {
+    // Given Jellyfin returns a page of search results
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ Items: [] }), {
+        status: 200,
+      }),
+    );
+
+    // When a page is requested with a search query
+    await fetchItems(makeConnection(), { offset: 0, limit: 50, query: '  night drive  ' });
+
+    // Then Jellyfin receives the trimmed search term
+    const query = new URL(requestedUrl).searchParams;
+    expect(query.get('SearchTerm')).toBe('night drive');
+  });
+
   it('reports an invalid session for a failed items response', async () => {
     // Given the saved session is rejected
     respondWith(new Response('', { status: 401 }));

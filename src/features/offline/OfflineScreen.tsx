@@ -1,19 +1,19 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { TrackList } from '@/features/home/components/TrackList';
 import { SortButton } from '@/features/home/components/SortButton';
+import { TrackList } from '@/features/home/components/TrackList';
 import { getOfflineSortOptions, sortTracks } from '@/features/home/sort.service';
-import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { PlayerBarOverlay } from '@/features/player/components/PlayerBarOverlay';
-import { usePlayer } from '@/features/player/hooks/use-player';
+import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
+import { usePlayer } from '@/features/player/hooks/use-player';
 import { ThemedView } from '@/shared/components/ThemedView';
+import { TrackSearch } from '@/shared/components/TrackSearch';
 import { Spacing, TabBarHeight } from '@/shared/theme';
-
-import type { TrackDownloadActions } from './offline.types';
+import { filterTracksByQuery } from '@/shared/utils/filter-tracks-by-query';
 import { useDownloads } from './hooks/use-downloads';
+import type { TrackDownloadActions } from './offline.types';
 
 type OfflineScreenProps = {
   readonly isFocused?: boolean;
@@ -22,10 +22,11 @@ type OfflineScreenProps = {
 export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
   const insets = useSafeAreaInsets();
   const downloads = useDownloads();
+  const [searchQuery, setSearchQuery] = useState('');
   const { sortSelection, setSortSelection } = usePersistentSortSelection('offline');
   const tracks = useMemo(
-    () => sortTracks(downloads.downloadedTracks, sortSelection),
-    [downloads.downloadedTracks, sortSelection],
+    () => sortTracks(filterTracksByQuery(downloads.downloadedTracks, searchQuery), sortSelection),
+    [downloads.downloadedTracks, searchQuery, sortSelection],
   );
   const {
     currentTrack,
@@ -89,6 +90,7 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
           onSelect={setSortSelection}
           style={styles.controlButton}
         />
+        <TrackSearch onSubmit={setSearchQuery} />
         <ShuffleButton
           isShuffled={isShuffled}
           onPress={toggleShuffle}

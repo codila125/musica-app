@@ -11,11 +11,19 @@ const TRACK: Track = {
   durationMs: 1000,
 };
 
+const SECOND_TRACK: Track = {
+  id: 'track-2',
+  uri: 'https://example.com/track-2.mp3',
+  title: 'Second Track',
+  durationMs: 1000,
+};
+
 let removeCount = 0;
+let downloadedTracks: readonly Track[] = [TRACK];
 
 mock.module('@/features/offline/hooks/use-downloads', () => ({
   useDownloads: () => ({
-    downloadedTracks: [TRACK],
+    downloadedTracks,
     isDownloaded: () => true,
     isDownloading: () => false,
     download: () => {},
@@ -29,6 +37,7 @@ const { OfflineScreen } = await import('./OfflineScreen');
 
 beforeEach(() => {
   removeCount = 0;
+  downloadedTracks = [TRACK];
 });
 
 describe('OfflineScreen', () => {
@@ -62,5 +71,25 @@ describe('OfflineScreen', () => {
     // Then the offline list is connected to download removal
     expect(screen.getByText('Track One')).toBeTruthy();
     expect(removeCount).toBe(1);
+  });
+
+  it('filters downloaded tracks from the native search control', () => {
+    // Given multiple downloaded tracks
+    downloadedTracks = [TRACK, SECOND_TRACK];
+
+    // When the Offline screen searches for one title
+    render(
+      <PlayerProvider>
+        <OfflineScreen />
+      </PlayerProvider>,
+    );
+    fireEvent.click(screen.getByTestId('search-button'));
+    const input = screen.getByPlaceholderText('Search tracks');
+    fireEvent.change(input, { target: { value: 'second' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+
+    // Then only the matching downloaded track is visible
+    expect(screen.queryByText('Track One')).toBeNull();
+    expect(screen.getByText('Second Track')).toBeTruthy();
   });
 });

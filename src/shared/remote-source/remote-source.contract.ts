@@ -30,5 +30,6 @@ export type RemoteSourceAdapter<C extends RemoteConnectionBase> = {
 export type TrackPage = {
   readonly offset: number;
   readonly limit: number;
+  readonly query?: string;
   readonly sort?: SortSelection;
 };

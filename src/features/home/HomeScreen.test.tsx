@@ -2,8 +2,8 @@ import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import * as musicSourceHook from '@/features/library/hooks/use-music-source';
-import * as playerHook from '@/features/player/hooks/use-player';
 import * as sortHook from '@/features/player/hooks/use-persistent-sort-selection';
+import * as playerHook from '@/features/player/hooks/use-player';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from './sort.service';
 
@@ -144,6 +144,17 @@ describe('HomeScreen', () => {
     expect(screen.getAllByText('Track One').length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Play')).toBeTruthy();
     expect(toggleCount).toBe(1);
+  });
+
+  it('shows the centered native search control for a loaded source', () => {
+    // Given a loaded music source
+    musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
+
+    // When the home screen renders
+    render(<HomeScreen />);
+
+    // Then the search control is available with the other top controls
+    expect(screen.getByTestId('search-button')).toBeTruthy();
   });
 
   it('does not render source selection on Home', () => {

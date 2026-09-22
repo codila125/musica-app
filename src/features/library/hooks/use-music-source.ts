@@ -16,9 +16,13 @@ type UseMusicSource = {
   readonly loadMore: () => void;
 };
 
-export function useMusicSource(sortSelection?: SortSelection, isFocused = true): UseMusicSource {
+export function useMusicSource(
+  sortSelection?: SortSelection,
+  isFocused = true,
+  query = '',
+): UseMusicSource {
   const { activeSource } = useActiveMusicSource(isFocused);
-  const pages = useTrackPages(activeSource, sortSelection);
+  const pages = useTrackPages(activeSource, sortSelection, query);
 
   return { activeSource, ...pages };
 }

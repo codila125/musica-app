@@ -1,0 +1,77 @@
+import closeIcon from '@expo/material-symbols/close.xml';
+import searchIcon from '@expo/material-symbols/search.xml';
+import {
+  Host,
+  Icon,
+  IconButton,
+  Shape,
+  Text,
+  TextField,
+} from '@expo/ui/jetpack-compose';
+import type { TextFieldRef } from '@expo/ui/jetpack-compose';
+import {
+  height as heightModifier,
+  testID,
+  width as widthModifier,
+} from '@expo/ui/jetpack-compose/modifiers';
+import type { ReactElement } from 'react';
+import { useRef } from 'react';
+
+import { ControlButtonSize } from '@/shared/theme';
+
+import type { TrackSearchInputProps } from './track-search-input.types';
+
+export function TrackSearchInput({
+  width,
+  query,
+  onChangeText,
+  onSubmit,
+  onClear,
+}: TrackSearchInputProps): ReactElement {
+  const fieldRef = useRef<TextFieldRef>(null);
+
+  const handleClear = (): void => {
+    void fieldRef.current?.clear();
+    onClear();
+  };
+
+  return (
+    <Host matchContents style={{ width, height: ControlButtonSize }}>
+      <TextField
+        autoFocus
+        keyboardActions={{ onSearch: (value) => onSubmit(value.trim()) }}
+        keyboardOptions={{
+          autoCorrectEnabled: false,
+          capitalization: 'none',
+          imeAction: 'search',
+        }}
+        onValueChange={onChangeText}
+        ref={fieldRef}
+        shape={Shape.Pill({})}
+        singleLine
+        modifiers={[
+          widthModifier(width),
+          heightModifier(ControlButtonSize),
+          testID('search-input'),
+        ]}
+      >
+        <TextField.LeadingIcon>
+          <Icon source={searchIcon} size={20} contentDescription="Search tracks" />
+        </TextField.LeadingIcon>
+        <TextField.Placeholder>
+          <Text>Search tracks</Text>
+        </TextField.Placeholder>
+        {query.length > 0 ? (
+          <TextField.TrailingIcon>
+            <IconButton
+              onClick={handleClear}
+              modifiers={[testID('clear-search')]}
+            >
+              <Icon source={closeIcon} size={20} contentDescription="Clear search" />
+            </IconButton>
+          </TextField.TrailingIcon>
+        ) : null}
+      </TextField>
+    </Host>
+  );
+}

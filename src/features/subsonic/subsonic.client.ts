@@ -65,8 +65,8 @@ export async function fetchSongs(
     token: connection.token,
     salt: connection.salt,
   });
-  // Empty query with only songs requested returns the library's tracks.
-  const query = `query=&songCount=${page.limit}&songOffset=${page.offset}&artistCount=0&albumCount=0&${auth}`;
+  const searchQuery = encodeURIComponent(page.query?.trim() ?? '');
+  const query = `query=${searchQuery}&songCount=${page.limit}&songOffset=${page.offset}&artistCount=0&albumCount=0&${auth}`;
   try {
     const response = await fetch(`${connection.serverUrl}/rest/search3.view?${query}`);
     if (!response.ok) {
