@@ -1,8 +1,10 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { act, render, screen } from '@testing-library/react';
 
+let isFocused = false;
+
 mock.module('expo-router', () => ({
-  useIsFocused: () => false,
+  useIsFocused: () => isFocused,
 }));
 
 const { default: SettingsScreen } = await import('@/app/settings');
@@ -47,5 +49,22 @@ describe('SettingsScreen', () => {
     // Then source controls are not mounted yet
     expect(screen.queryByText('Jellyfin server')).toBeNull();
     expect(screen.queryByText('Subsonic server')).toBeNull();
+  });
+
+  it('shows source radios inside the Settings source cards', async () => {
+    // Given the Settings tab is focused
+    isFocused = true;
+
+    // When the settings screen renders
+    render(<SettingsScreen />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Then source selection is placed on the source information cards
+    expect(screen.getByRole('radio', { name: 'Local music' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Jellyfin' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Subsonic' })).toBeTruthy();
+    isFocused = false;
   });
 });

@@ -1,7 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SourceDropdown } from '@/features/library/components/SourceDropdown';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
 import type { TrackDownloadActions } from '@/features/offline/offline.types';
 import { useDownloads } from '@/features/offline/hooks/use-downloads';
@@ -26,7 +25,6 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
   const theme = useTheme();
   const { sortSelection, setSortSelection } = usePersistentSortSelection('online');
   const {
-    available,
     activeSource,
     tracks,
     isLoading,
@@ -35,8 +33,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     error,
     retry,
     loadMore,
-    selectSource,
-  } = useMusicSource(sortSelection);
+  } = useMusicSource(sortSelection, isFocused);
   const downloads = useDownloads();
   const sortOptions = getSortOptions(activeSource);
   const {
@@ -78,7 +75,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     );
   }
 
-  // Dropdown floats over the top; the list scrolls the full height beneath it
+  // Controls float over the top; the list scrolls the full height beneath them
   // and beneath the native tab bar, so both read as translucent overlays.
   const overlayTop = insets.top + Spacing.two;
   const contentPaddingTop = overlayTop + TabBarHeight + Spacing.three;
@@ -145,12 +142,10 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
         />
       ) : null}
 
-      <View style={[styles.dropdownOverlay, { top: overlayTop }]} pointerEvents="box-none">
+      <View style={[styles.controlsOverlay, { top: overlayTop }]} pointerEvents="box-none">
         {sortOptions.length > 0 ? (
           <SortButton options={sortOptions} onSelect={setSortSelection} style={styles.sortHost} />
         ) : null}
-        <SourceDropdown activeSource={activeSource} available={available} onSelect={selectSource} />
-
         <ShuffleButton isShuffled={isShuffled} onPress={toggleShuffle} style={styles.shuffleHost} />
       </View>
     </ThemedView>
@@ -199,7 +194,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
   },
-  dropdownOverlay: {
+  controlsOverlay: {
     position: 'absolute',
     left: Spacing.four,
     right: Spacing.four,

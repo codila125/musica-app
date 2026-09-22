@@ -3,18 +3,27 @@ import { ActivityIndicator } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
+import { SourceRadio, type SourceRadioSelection } from '@/shared/components/SourceRadio';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { SETTINGS_STYLES } from '@/shared/settings-styles';
 
 import { useMusicLibrary } from '../hooks/use-music-library';
 
-export function MusicSourceSetting() {
+type MusicSourceSettingProps = {
+  readonly selection?: SourceRadioSelection;
+};
+
+export function MusicSourceSetting({ selection }: MusicSourceSettingProps) {
   const { state, requestAccess } = useMusicLibrary();
   const theme = useTheme();
 
   return (
     <ThemedView type="backgroundElement" style={SETTINGS_STYLES.card}>
-      <ThemedText type="smallBold">Local music</ThemedText>
+      {selection ? (
+        <SourceRadio label="Local music" {...selection} />
+      ) : (
+        <ThemedText type="smallBold">Local music</ThemedText>
+      )}
       <ThemedText type="small" themeColor="textSecondary">
         Musica reads the audio already on this device.
       </ThemedText>

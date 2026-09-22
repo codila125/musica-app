@@ -146,6 +146,17 @@ describe('HomeScreen', () => {
     expect(toggleCount).toBe(1);
   });
 
+  it('does not render source selection on Home', () => {
+    // Given a loaded music source
+    musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
+
+    // When the Home screen renders
+    render(<HomeScreen />);
+
+    // Then source selection is kept in Settings
+    expect(screen.queryByTestId('source-dropdown')).toBeNull();
+  });
+
   it('uses the persisted online sort selection', () => {
     // Given a loaded Jellyfin source and a persistent sort handler
     let selectedSort: SortSelection | undefined;

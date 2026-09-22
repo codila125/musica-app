@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
+import { SourceRadio, type SourceRadioSelection } from '@/shared/components/SourceRadio';
 import { SETTINGS_STYLES } from '@/shared/settings-styles';
 
 import { RemoteConnectModal } from './RemoteConnectModal';
@@ -11,6 +12,7 @@ import { useRemoteSource } from './use-remote-source';
 
 type RemoteSourceSettingProps<C extends RemoteConnectionBase> = {
   readonly adapter: RemoteSourceAdapter<C>;
+  readonly selection?: SourceRadioSelection;
 };
 
 function triggerLabel(name: string, state: ReturnType<typeof useRemoteSource>['state']): string {
@@ -21,9 +23,13 @@ function triggerLabel(name: string, state: ReturnType<typeof useRemoteSource>['s
 
 export function RemoteSourceSetting<C extends RemoteConnectionBase>({
   adapter,
+  selection,
 }: RemoteSourceSettingProps<C>) {
   const { state, connect, disconnect } = useRemoteSource(adapter);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const sourceSelection = selection
+    ? { ...selection, disabled: selection.disabled || state.status !== 'connected' }
+    : null;
 
   const handleDisconnect = async () => {
     await disconnect();
@@ -32,7 +38,11 @@ export function RemoteSourceSetting<C extends RemoteConnectionBase>({
 
   return (
     <ThemedView type="backgroundElement" style={SETTINGS_STYLES.card}>
-      <ThemedText type="smallBold">{adapter.name} server</ThemedText>
+      {sourceSelection ? (
+        <SourceRadio label={adapter.name} {...sourceSelection} />
+      ) : (
+        <ThemedText type="smallBold">{adapter.name} server</ThemedText>
+      )}
 
       <Host matchContents style={SETTINGS_STYLES.action}>
         <Button

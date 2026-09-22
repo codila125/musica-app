@@ -3,8 +3,11 @@ import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import { MusicSourceSetting } from '@/features/library/components/MusicSourceSetting';
+import type { MusicSource } from '@/features/library/library.types';
+import { useActiveMusicSource } from '@/features/library/hooks/use-active-music-source';
 import { CacheSetting } from '@/features/settings/components/CacheSetting';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
+import type { SourceRadioSelection } from '@/shared/components/SourceRadio';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { RemoteSourceSetting } from '@/shared/remote-source/RemoteSourceSetting';
@@ -12,6 +15,15 @@ import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 
 export default function SettingsScreen() {
   const isFocused = useIsFocused();
+  const { available, activeSource, selectSource } = useActiveMusicSource(isFocused);
+
+  function sourceSelection(source: MusicSource): SourceRadioSelection {
+    return {
+      selected: activeSource === source,
+      disabled: !available.includes(source),
+      onPress: () => selectSource(source),
+    };
+  }
 
   return (
     <ThemedView style={styles.container}>
@@ -19,10 +31,22 @@ export default function SettingsScreen() {
         <ThemedText type="title">Settings</ThemedText>
         {/* iOS music lives in MPMediaLibrary, not the Photos-backed media library
             expo-media-library reads — hide the control until that path exists. */}
-        {isFocused && Platform.OS !== 'ios' && <MusicSourceSetting />}
+        {isFocused && Platform.OS !== 'ios' ? (
+          <MusicSourceSetting selection={sourceSelection('local')} />
+        ) : null}
         <CacheSetting />
-        {isFocused && <RemoteSourceSetting adapter={jellyfinAdapter} />}
-        {isFocused && <RemoteSourceSetting adapter={subsonicAdapter} />}
+        {isFocused ? (
+          <RemoteSourceSetting
+            adapter={jellyfinAdapter}
+            selection={sourceSelection('jellyfin')}
+          />
+        ) : null}
+        {isFocused ? (
+          <RemoteSourceSetting
+            adapter={subsonicAdapter}
+            selection={sourceSelection('subsonic')}
+          />
+        ) : null}
       </SafeAreaView>
     </ThemedView>
   );

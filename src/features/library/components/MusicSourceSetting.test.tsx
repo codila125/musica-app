@@ -27,6 +27,28 @@ afterAll(() => {
 });
 
 describe('MusicSourceSetting', () => {
+  it('selects local music from its source setting', () => {
+    // Given local music is an available but inactive source
+    let selectCount = 0;
+
+    // When the source radio is pressed
+    render(
+      <MusicSourceSetting
+        selection={{
+          selected: false,
+          disabled: false,
+          onPress: () => {
+            selectCount += 1;
+          },
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Local music' }));
+
+    // Then local music becomes selected
+    expect(selectCount).toBe(1);
+  });
+
   it('asks for access when the local library is idle', () => {
     // Given local music access has not been requested
 

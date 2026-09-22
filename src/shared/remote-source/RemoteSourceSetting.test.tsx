@@ -19,6 +19,31 @@ const adapter: RemoteSourceAdapter<TestConnection> = {
 };
 
 describe('RemoteSourceSetting', () => {
+  it('disables source selection while the source is disconnected', async () => {
+    // Given a disconnected remote source
+    let selectCount = 0;
+    render(
+      <RemoteSourceSetting
+        adapter={adapter}
+        selection={{
+          selected: false,
+          disabled: false,
+          onPress: () => {
+            selectCount += 1;
+          },
+        }}
+      />,
+    );
+
+    // When the source setting finishes checking its connection
+    const radio = await screen.findByRole('radio', { name: 'Test server' });
+    fireEvent.click(radio);
+
+    // Then the disconnected source cannot be selected
+    expect(radio.getAttribute('aria-disabled')).toBe('true');
+    expect(selectCount).toBe(0);
+  });
+
   it('connects, shows the track count, and disconnects the source', async () => {
     // Given a remote source with no saved connection
     render(<RemoteSourceSetting adapter={adapter} />);

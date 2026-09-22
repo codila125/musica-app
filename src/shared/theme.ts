@@ -35,6 +35,6 @@ export const Spacing = {
 } as const;
 
 export const HAS_NATIVE_GLASS_EFFECT = Platform.OS === 'ios' && Number(Platform.Version) >= 26;
-/** Content height of the native tab bar, mirrored by the Home source selector. */
+/** Content height of the native tab bar, mirrored by Home's overlay controls. */
 export const TabBarHeight = Platform.select({ ios: 49, android: 56 }) ?? 49;
 export const MaxContentWidth = 800;
