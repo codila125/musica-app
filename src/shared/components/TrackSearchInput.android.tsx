@@ -25,6 +25,7 @@ export function TrackSearchInput({
   width,
   query,
   onChangeText,
+  onBlur,
   onSubmit,
   onClear,
 }: TrackSearchInputProps): ReactElement {
@@ -33,6 +34,12 @@ export function TrackSearchInput({
   const handleClear = (): void => {
     void fieldRef.current?.clear();
     onClear();
+  };
+
+  const handleFocusChanged = (focused: boolean): void => {
+    if (!focused) {
+      onBlur();
+    }
   };
 
   return (
@@ -46,6 +53,7 @@ export function TrackSearchInput({
           imeAction: 'search',
         }}
         onValueChange={onChangeText}
+        onFocusChanged={handleFocusChanged}
         ref={fieldRef}
         shape={Shape.Pill({})}
         singleLine

@@ -126,7 +126,7 @@ plugin({
           export const Text = ({ children, ...props }) =>
             React.createElement(NativeText, props, children);
           export const Image = (props) => React.createElement(View, props);
-          export const TextField = React.forwardRef(({ onTextChange, placeholder, autoFocus, testID, modifiers }, ref) => {
+          export const TextField = React.forwardRef(({ onTextChange, onFocusChange, placeholder, autoFocus, testID, modifiers }, ref) => {
             const inputRef = React.useRef(null);
             React.useImperativeHandle(ref, () => ({
               clear: () => inputRef.current?.clear(),
@@ -135,6 +135,8 @@ plugin({
               ref: inputRef,
               autoFocus,
               onChangeText: onTextChange,
+              onFocus: () => onFocusChange?.(true),
+              onBlur: () => onFocusChange?.(false),
               onSubmitEditing: () => modifierValue(modifiers, 'onSubmit')?.(),
               placeholder,
               returnKeyType: 'search',

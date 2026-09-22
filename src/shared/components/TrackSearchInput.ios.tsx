@@ -27,6 +27,7 @@ export function TrackSearchInput({
   width,
   query,
   onChangeText,
+  onBlur,
   onSubmit,
   onClear,
 }: TrackSearchInputProps): ReactElement {
@@ -48,6 +49,12 @@ export function TrackSearchInput({
     void fieldRef.current?.clear();
     latestQuery.current = '';
     onClear();
+  };
+
+  const handleFocusChange = (focused: boolean): void => {
+    if (!focused) {
+      onBlur();
+    }
   };
 
   const containerModifiers = HAS_NATIVE_GLASS_EFFECT
@@ -73,6 +80,7 @@ export function TrackSearchInput({
         />
         <TextField
           autoFocus
+          onFocusChange={handleFocusChange}
           onTextChange={handleTextChange}
           placeholder="Search tracks"
           ref={fieldRef}

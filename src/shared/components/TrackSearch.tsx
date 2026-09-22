@@ -27,11 +27,18 @@ export function TrackSearch({ onSubmit }: TrackSearchProps): ReactElement {
     onSubmit('');
   };
 
+  const handleBlur = (): void => {
+    if (query.length === 0) {
+      setIsOpen(false);
+    }
+  };
+
   return (
     <View style={styles.container}>
       {isOpen ? (
         <TrackSearchInput
           onChangeText={setQuery}
+          onBlur={handleBlur}
           onClear={handleClear}
           onSubmit={onSubmit}
           query={query}

@@ -17,6 +17,20 @@ describe('TrackSearch', () => {
     expect(screen.queryByTestId('search-button')).toBeNull();
   });
 
+  it('closes an empty search when the input loses focus', () => {
+    // Given an open track search control with no query
+    render(<TrackSearch onSubmit={() => {}} />);
+    fireEvent.click(screen.getByTestId('search-button'));
+    const input = screen.getByTestId('search-input');
+
+    // When the user taps another part of the screen
+    fireEvent.blur(input);
+
+    // Then the search button is restored
+    expect(screen.getByTestId('search-button')).toBeTruthy();
+    expect(screen.queryByTestId('search-input')).toBeNull();
+  });
+
   it('submits the entered query', () => {
     // Given an open track search control
     let submittedQuery = '';
