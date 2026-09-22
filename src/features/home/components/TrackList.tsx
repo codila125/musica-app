@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { TrackActionMenu } from '@/features/offline/components/TrackActionMenu';
@@ -20,20 +20,24 @@ type TrackListProps = {
   readonly downloadActions?: TrackDownloadActions;
 };
 
-function TrackRow({
+const TrackRow = memo(function TrackRow({
   track,
   isCurrent,
-  onPress,
+  onTrackPress,
   downloadActions,
 }: {
   readonly track: Track;
   readonly isCurrent: boolean;
-  readonly onPress: () => void;
+  readonly onTrackPress: (track: Track) => void;
   readonly downloadActions?: TrackDownloadActions;
 }) {
   return (
     <View style={[styles.row, isCurrent && styles.rowCurrent]}>
-      <Pressable accessibilityRole="button" onPress={onPress} style={styles.rowContent}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => onTrackPress(track)}
+        style={styles.rowContent}
+      >
         <TrackArtwork track={track} />
         <ThemedText type="smallBold" numberOfLines={1} style={styles.rowTitle}>
           {track.title}
@@ -50,7 +54,7 @@ function TrackRow({
       {downloadActions ? <TrackActionMenu track={track} actions={downloadActions} /> : null}
     </View>
   );
-}
+});
 
 function Separator() {
   return <View style={styles.separator} />;
@@ -66,6 +70,18 @@ export const TrackList = memo(function TrackList({
   onTrackPress,
   downloadActions,
 }: TrackListProps) {
+  const renderItem = useCallback(
+    ({ item }: { readonly item: Track }) => (
+      <TrackRow
+        track={item}
+        isCurrent={item.id === currentTrackId}
+        onTrackPress={onTrackPress}
+        downloadActions={downloadActions}
+      />
+    ),
+    [currentTrackId, downloadActions, onTrackPress],
+  );
+
   return (
     <FlatList
       style={styles.list}
@@ -75,14 +91,7 @@ export const TrackList = memo(function TrackList({
       }}
       data={tracks}
       keyExtractor={(track) => track.id}
-      renderItem={({ item }) => (
-        <TrackRow
-          track={item}
-          isCurrent={item.id === currentTrackId}
-          onPress={() => onTrackPress(item)}
-          downloadActions={downloadActions}
-        />
-      )}
+      renderItem={renderItem}
       ItemSeparatorComponent={Separator}
       onEndReached={hasMore && onLoadMore ? onLoadMore : undefined}
       onEndReachedThreshold={0.5}

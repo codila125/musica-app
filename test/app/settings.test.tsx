@@ -10,6 +10,19 @@ mock.module('expo-router', () => ({
 const { default: SettingsScreen } = await import('@/app/settings');
 
 describe('SettingsScreen', () => {
+  it('renders settings content in a vertical scroll view', async () => {
+    // Given settings content can exceed the available screen height
+
+    // When the settings screen renders
+    render(<SettingsScreen />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Then the content is hosted by the screen's scroll container
+    expect(getComputedStyle(screen.getByTestId('settings-scroll-view')).overflowY).toBe('auto');
+  });
+
   it('shows the Settings heading', async () => {
     // Given the settings screen
 

@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import { MusicSourceSetting } from '@/features/library/components/MusicSourceSetting';
@@ -28,25 +28,31 @@ export default function SettingsScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ThemedText type="title">Settings</ThemedText>
-        {/* iOS music lives in MPMediaLibrary, not the Photos-backed media library
-            expo-media-library reads — hide the control until that path exists. */}
-        {isFocused && Platform.OS !== 'ios' ? (
-          <MusicSourceSetting selection={sourceSelection('local')} />
-        ) : null}
-        <CacheSetting />
-        {isFocused ? (
-          <RemoteSourceSetting
-            adapter={jellyfinAdapter}
-            selection={sourceSelection('jellyfin')}
-          />
-        ) : null}
-        {isFocused ? (
-          <RemoteSourceSetting
-            adapter={subsonicAdapter}
-            selection={sourceSelection('subsonic')}
-          />
-        ) : null}
+        <ScrollView
+          testID="settings-scroll-view"
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <ThemedText type="title">Settings</ThemedText>
+          {/* iOS music lives in MPMediaLibrary, not the Photos-backed media library
+              expo-media-library reads — hide the control until that path exists. */}
+          {isFocused && Platform.OS !== 'ios' ? (
+            <MusicSourceSetting selection={sourceSelection('local')} />
+          ) : null}
+          <CacheSetting />
+          {isFocused ? (
+            <RemoteSourceSetting
+              adapter={jellyfinAdapter}
+              selection={sourceSelection('jellyfin')}
+            />
+          ) : null}
+          {isFocused ? (
+            <RemoteSourceSetting
+              adapter={subsonicAdapter}
+              selection={sourceSelection('subsonic')}
+            />
+          ) : null}
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -66,5 +72,11 @@ const styles = StyleSheet.create({
     gap: Spacing.four,
     paddingBottom: TabBarHeight + Spacing.three,
     maxWidth: MaxContentWidth,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    gap: Spacing.four,
   },
 });

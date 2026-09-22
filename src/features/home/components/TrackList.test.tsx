@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
 
 import { TrackList } from './TrackList';
@@ -13,6 +14,42 @@ const TRACK: Track = {
 };
 
 describe('TrackList', () => {
+  it('keeps unchanged rows mounted when another track becomes current', () => {
+    // Given a list with a stable track press handler
+    const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
+    const handleTrackPress = (): void => {};
+    const { rerender } = render(
+      <TrackList
+        tracks={[TRACK]}
+        currentTrackId={null}
+        isLoadingMore={false}
+        hasMore={false}
+        contentPaddingTop={0}
+        onTrackPress={handleTrackPress}
+      />,
+    );
+    const initialArtworkRenderCount = artworkSpy.mock.calls.length;
+
+    // When a different, non-visible track becomes current
+    rerender(
+      <TrackList
+        tracks={[TRACK]}
+        currentTrackId="another-track"
+        isLoadingMore={false}
+        hasMore={false}
+        contentPaddingTop={0}
+        onTrackPress={handleTrackPress}
+      />,
+    );
+
+    // Then the unchanged row does not render again
+    try {
+      expect(artworkSpy.mock.calls.length).toBe(initialArtworkRenderCount);
+    } finally {
+      artworkSpy.mockRestore();
+    }
+  });
+
   it('renders a track and forwards its press', () => {
     // Given a list containing one track
     let pressedTrackId = '';

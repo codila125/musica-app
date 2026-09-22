@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Track } from '@/shared/types/track';
 
-import { useSharedPlayer, type PlayerSourceKey } from '../player-provider';
+import {
+  useSharedPlayerControls,
+  useSharedPlayerProgress,
+  type PlayerSourceKey,
+} from '../player-provider';
 import {
   loadShuffleState,
   saveShuffleState,
@@ -25,13 +29,16 @@ export type Player = {
   readonly playPrevious: () => void;
 };
 
+export type PlayerControls = Omit<Player, 'currentTime' | 'duration'>;
+export type PlayerProgress = Pick<Player, 'currentTime' | 'duration'>;
+
 /** `tracks` is the visible list; playback follows it unless shuffle is on. */
-export function usePlayer(
+export function usePlayerControls(
   tracks: readonly Track[],
   sourceKey: PlayerSourceKey = null,
   isFocused = true,
-): Player {
-  const sharedPlayer = useSharedPlayer();
+): PlayerControls {
+  const sharedPlayer = useSharedPlayerControls();
   const [isShuffled, setIsShuffled] = useState(false);
   const preferenceScope: PlaybackPreferenceScope = sourceKey === 'offline' ? 'offline' : 'online';
   const shufflePreferenceLoadedRef = useRef(false);
@@ -95,8 +102,6 @@ export function usePlayer(
   return {
     currentTrack: sharedPlayer.currentTrack,
     isPlaying: sharedPlayer.isPlaying,
-    currentTime: sharedPlayer.currentTime,
-    duration: sharedPlayer.duration,
     hasNext: sharedPlayer.hasNext,
     hasPrevious: sharedPlayer.hasPrevious,
     isShuffled,
@@ -107,4 +112,19 @@ export function usePlayer(
     playNext,
     playPrevious,
   };
+}
+
+export function usePlayerProgress(): PlayerProgress {
+  return useSharedPlayerProgress();
+}
+
+export function usePlayer(
+  tracks: readonly Track[],
+  sourceKey: PlayerSourceKey = null,
+  isFocused = true,
+): Player {
+  const controls = usePlayerControls(tracks, sourceKey, isFocused);
+  const progress = usePlayerProgress();
+
+  return { ...controls, ...progress };
 }

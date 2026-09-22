@@ -1,14 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
 import { useDownloads } from '@/features/offline/hooks/use-downloads';
 import type { TrackDownloadActions } from '@/features/offline/offline.types';
-import { PlayerBarOverlay } from '@/features/player/components/PlayerBarOverlay';
+import { PlayerBarController } from '@/features/player/components/PlayerBarController';
 import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
-import { usePlayer } from '@/features/player/hooks/use-player';
+import { usePlayerControls } from '@/features/player/hooks/use-player';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { TrackSearch } from '@/shared/components/TrackSearch';
@@ -34,8 +34,6 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
   const {
     currentTrack,
     isPlaying,
-    currentTime,
-    duration,
     hasNext,
     hasPrevious,
     isShuffled,
@@ -45,15 +43,23 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     playNext,
     playPrevious,
     toggleShuffle,
-  } = usePlayer(tracks, activeSource, isFocused);
+  } = usePlayerControls(tracks, activeSource, isFocused);
 
-  const downloadActions: TrackDownloadActions = {
-    allowRemoveDownload: false,
-    isDownloaded: downloads.isDownloaded,
-    isDownloading: downloads.isDownloading,
-    onDownload: downloads.download,
-    onRemoveDownload: downloads.remove,
-  };
+  const downloadActions = useMemo<TrackDownloadActions>(
+    () => ({
+      allowRemoveDownload: false,
+      isDownloaded: downloads.isDownloaded,
+      isDownloading: downloads.isDownloading,
+      onDownload: downloads.download,
+      onRemoveDownload: downloads.remove,
+    }),
+    [
+      downloads.download,
+      downloads.isDownloaded,
+      downloads.isDownloading,
+      downloads.remove,
+    ],
+  );
 
   if (activeSource === null) {
     return (
@@ -118,11 +124,9 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
         style={[styles.fade, { top: 0, height: contentPaddingTop }]}
       />
       {currentTrack ? (
-        <PlayerBarOverlay
+        <PlayerBarController
           track={currentTrack}
           isPlaying={isPlaying}
-          currentTime={currentTime}
-          duration={duration}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
           onSeek={seekTo}

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as musicSourceHook from '@/features/library/hooks/use-music-source';
 import * as sortHook from '@/features/player/hooks/use-persistent-sort-selection';
 import * as playerHook from '@/features/player/hooks/use-player';
+import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from './sort.service';
 
@@ -46,7 +47,8 @@ let playerState: PlayerState;
 let sortState: SortState;
 
 const musicSourceSpy = spyOn(musicSourceHook, 'useMusicSource');
-const playerSpy = spyOn(playerHook, 'usePlayer');
+const playerControlsSpy = spyOn(playerHook, 'usePlayerControls');
+const playerProgressSpy = spyOn(playerHook, 'usePlayerProgress');
 const sortSpy = spyOn(sortHook, 'usePersistentSortSelection');
 
 const { HomeScreen } = await import('./HomeScreen');
@@ -91,17 +93,41 @@ beforeEach(() => {
     setSortSelection: () => {},
   };
   musicSourceSpy.mockImplementation(() => musicSourceState);
-  playerSpy.mockImplementation(() => playerState);
+  playerControlsSpy.mockImplementation(() => playerState);
+  playerProgressSpy.mockImplementation(() => ({
+    currentTime: playerState.currentTime,
+    duration: playerState.duration,
+  }));
   sortSpy.mockImplementation(() => sortState);
 });
 
 afterAll(() => {
   musicSourceSpy.mockRestore();
-  playerSpy.mockRestore();
+  playerControlsSpy.mockRestore();
+  playerProgressSpy.mockRestore();
   sortSpy.mockRestore();
 });
 
 describe('HomeScreen', () => {
+  it('does not rerender the track list for playback progress updates', () => {
+    // Given a loaded source with one visible track
+    musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
+    const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
+    const view = render(<HomeScreen />);
+    const initialArtworkRenderCount = artworkSpy.mock.calls.length;
+
+    // When playback progress changes without changing the track list
+    playerState = { ...playerState, currentTime: 1 };
+    view.rerender(<HomeScreen />);
+
+    // Then the visible track row does not render again
+    try {
+      expect(artworkSpy.mock.calls.length).toBe(initialArtworkRenderCount);
+    } finally {
+      artworkSpy.mockRestore();
+    }
+  });
+
   it('points to Settings when no source is available', async () => {
     // Given no local permission and no remote connections (test stubs)
 

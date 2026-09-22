@@ -1,11 +1,16 @@
 import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, waitFor } from '@testing-library/react';
+import { createElement, useState } from 'react';
 
 import * as audio from 'expo-audio';
 import type { AudioPlayer, AudioStatus } from 'expo-audio';
 import type { Track } from '@/shared/types/track';
 
-import { PlayerProvider } from '../player-provider';
+import {
+  PlayerProvider,
+  useSharedPlayerControls,
+  useSharedPlayerProgress,
+} from '../player-provider';
 
 let savedShuffleByScope = new Map<string, boolean>();
 let savedShuffleScope = '';
@@ -87,6 +92,67 @@ afterAll(() => {
 });
 
 describe('usePlayer', () => {
+  it('updates progress consumers without rerendering control consumers', () => {
+    // Given separate consumers for player controls and playback progress
+    let publishStatus: (status: AudioStatus) => void = () => {};
+    let controlsRenderCount = 0;
+    let progressRenderCount = 0;
+
+    function StatusSource(): AudioStatus {
+      const [status, setStatus] = useState(audioStatus);
+      publishStatus = setStatus;
+      return status;
+    }
+
+    function ControlsProbe(): null {
+      useSharedPlayerControls();
+      controlsRenderCount += 1;
+      return null;
+    }
+
+    function ProgressProbe(): null {
+      useSharedPlayerProgress();
+      progressRenderCount += 1;
+      return null;
+    }
+
+    useAudioPlayerStatusSpy.mockImplementation(StatusSource);
+    const view = render(
+      createElement(
+        PlayerProvider,
+        null,
+        createElement(ControlsProbe),
+        createElement(ProgressProbe),
+      ),
+    );
+    const initialControlsRenderCount = controlsRenderCount;
+    const initialProgressRenderCount = progressRenderCount;
+
+    // When the playback position changes
+    act(() => {
+      publishStatus({ ...audioStatus, currentTime: 1 });
+    });
+
+    // Then only the progress consumer rerenders
+    try {
+      expect(controlsRenderCount).toBe(initialControlsRenderCount);
+      expect(progressRenderCount).toBeGreaterThan(initialProgressRenderCount);
+    } finally {
+      view.unmount();
+      useAudioPlayerStatusSpy.mockImplementation(() => audioStatus);
+    }
+  });
+
+  it('uses a lower-frequency status update interval for app responsiveness', () => {
+    // Given the shared player is created for a music source
+    renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
+
+    // When the player is initialized
+
+    // Then playback status is not broadcast every 100 milliseconds
+    expect(useAudioPlayerSpy).toHaveBeenCalledWith(null, { updateInterval: 500 });
+  });
+
   it('exposes progress state for the current track', () => {
     // Given a track available to the player
     const track = makeTrack('track');

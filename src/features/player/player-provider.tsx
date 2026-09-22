@@ -52,7 +52,11 @@ type SharedPlayer = {
   readonly playPrevious: (sourceKey: PlayerSourceKey) => void;
 };
 
-const PlayerContext = createContext<SharedPlayer | null>(null);
+type PlayerControls = Omit<SharedPlayer, 'currentTime' | 'duration'>;
+type PlayerProgress = Pick<SharedPlayer, 'currentTime' | 'duration'>;
+
+const PlayerContext = createContext<PlayerControls | null>(null);
+const PlayerProgressContext = createContext<PlayerProgress | null>(null);
 
 function tracksMatch(left: readonly Track[], right: readonly Track[]): boolean {
   if (left.length !== right.length) return false;
@@ -73,7 +77,7 @@ function tracksMatch(left: readonly Track[], right: readonly Track[]): boolean {
 }
 
 export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
-  const player = useAudioPlayer(null, { updateInterval: 100 });
+  const player = useAudioPlayer(null, { updateInterval: 500 });
   const status = useAudioPlayerStatus(player);
   const [queues, setQueues] = useState<ReadonlyMap<PlayerSourceKey, QueueState>>(
     () => new Map(),
@@ -248,12 +252,10 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     }
   }, [activeQueue, currentTrack]);
 
-  const value = useMemo<SharedPlayer>(
+  const controls = useMemo<PlayerControls>(
     () => ({
       currentTrack,
       isPlaying: status.playing,
-      currentTime: status.currentTime ?? 0,
-      duration: status.duration > 0 ? status.duration : (currentTrack?.durationMs ?? 0) / 1000,
       hasNext: stepQueue(activeQueue, currentTrack?.id ?? null, 1) !== null,
       hasPrevious: stepQueue(activeQueue, currentTrack?.id ?? null, -1) !== null,
       registerQueue,
@@ -268,8 +270,6 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [
       currentTrack,
       status.playing,
-      status.currentTime,
-      status.duration,
       activeQueue,
       registerQueue,
       activateQueue,
@@ -281,13 +281,33 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     ],
   );
 
-  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
+  const progress = useMemo<PlayerProgress>(
+    () => ({
+      currentTime: status.currentTime ?? 0,
+      duration: status.duration > 0 ? status.duration : (currentTrack?.durationMs ?? 0) / 1000,
+    }),
+    [currentTrack, status.currentTime, status.duration],
+  );
+
+  return (
+    <PlayerContext.Provider value={controls}>
+      <PlayerProgressContext.Provider value={progress}>{children}</PlayerProgressContext.Provider>
+    </PlayerContext.Provider>
+  );
 }
 
-export function useSharedPlayer(): SharedPlayer {
+export function useSharedPlayerControls(): PlayerControls {
   const context = useContext(PlayerContext);
   if (context === null) {
     throw new Error('usePlayer must be used inside PlayerProvider');
+  }
+  return context;
+}
+
+export function useSharedPlayerProgress(): PlayerProgress {
+  const context = useContext(PlayerProgressContext);
+  if (context === null) {
+    throw new Error('usePlayerProgress must be used inside PlayerProvider');
   }
   return context;
 }

@@ -4,10 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SortButton } from '@/features/home/components/SortButton';
 import { TrackList } from '@/features/home/components/TrackList';
 import { getOfflineSortOptions, sortTracks } from '@/features/home/sort.service';
-import { PlayerBarOverlay } from '@/features/player/components/PlayerBarOverlay';
+import { PlayerBarController } from '@/features/player/components/PlayerBarController';
 import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
-import { usePlayer } from '@/features/player/hooks/use-player';
+import { usePlayerControls } from '@/features/player/hooks/use-player';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { TrackSearch } from '@/shared/components/TrackSearch';
 import { Spacing, TabBarHeight } from '@/shared/theme';
@@ -31,8 +31,6 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
   const {
     currentTrack,
     isPlaying,
-    currentTime,
-    duration,
     hasNext,
     hasPrevious,
     seekTo,
@@ -42,15 +40,23 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
     playPrevious,
     isShuffled,
     toggleShuffle,
-  } = usePlayer(tracks, 'offline', isFocused);
+  } = usePlayerControls(tracks, 'offline', isFocused);
 
-  const downloadActions: TrackDownloadActions = {
-    allowRemoveDownload: true,
-    isDownloaded: downloads.isDownloaded,
-    isDownloading: downloads.isDownloading,
-    onDownload: downloads.download,
-    onRemoveDownload: downloads.remove,
-  };
+  const downloadActions = useMemo<TrackDownloadActions>(
+    () => ({
+      allowRemoveDownload: true,
+      isDownloaded: downloads.isDownloaded,
+      isDownloading: downloads.isDownloading,
+      onDownload: downloads.download,
+      onRemoveDownload: downloads.remove,
+    }),
+    [
+      downloads.download,
+      downloads.isDownloaded,
+      downloads.isDownloading,
+      downloads.remove,
+    ],
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -64,11 +70,9 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
         downloadActions={downloadActions}
       />
       {currentTrack ? (
-        <PlayerBarOverlay
+        <PlayerBarController
           track={currentTrack}
           isPlaying={isPlaying}
-          currentTime={currentTime}
-          duration={duration}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
           onSeek={seekTo}
