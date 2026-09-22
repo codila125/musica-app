@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { fetchLyrics } from './lyrics';
 import type { Track } from '@/shared/types/track';
 
 const CACHE_DIRECTORY_NAME = 'tracks';
@@ -69,6 +70,8 @@ function isTrack(value: unknown): value is Track {
     typeof record.title === 'string' &&
     typeof record.durationMs === 'number' &&
     (record.artworkUrl === undefined || typeof record.artworkUrl === 'string') &&
+    (record.lyrics === undefined || typeof record.lyrics === 'string') &&
+    (record.lyricsUri === undefined || typeof record.lyricsUri === 'string') &&
     (record.format === undefined || typeof record.format === 'string') &&
     (record.downloadedAt === undefined || typeof record.downloadedAt === 'number')
   );
@@ -103,12 +106,25 @@ function rememberDownloadedTrack(track: Track): void {
     writeDownloadedTracks([...tracks, savedTrack]);
     return;
   }
-  if (tracks[existingIndex]?.downloadedAt !== undefined) return;
+  const existingTrack = tracks[existingIndex];
+  if (
+    existingTrack?.downloadedAt !== undefined &&
+    existingTrack.lyrics === savedTrack.lyrics &&
+    existingTrack.lyricsUri === savedTrack.lyricsUri
+  ) {
+    return;
+  }
   writeDownloadedTracks([
     ...tracks.slice(0, existingIndex),
     savedTrack,
     ...tracks.slice(existingIndex + 1),
   ]);
+}
+
+async function trackWithLyrics(track: Track): Promise<Track> {
+  if (track.lyrics?.trim() || !track.lyricsUri) return track;
+  const lyrics = await fetchLyrics(track.lyricsUri);
+  return lyrics ? { ...track, lyrics } : track;
 }
 
 function startSharedDownload(
@@ -232,8 +248,12 @@ export function cacheTrack(track: Track): Promise<string | null> {
 export function downloadTrack(track: Track): Promise<string | null> {
   const existing = downloadedUri(track);
   if (existing) {
-    rememberDownloadedTrack(track);
-    return Promise.resolve(existing);
+    const savedTrack = getDownloadedTracks().find((downloadedTrack) => downloadedTrack.id === track.id);
+    if (savedTrack?.lyrics) return Promise.resolve(existing);
+    return startSharedDownload(inFlightSavedDownloads, fileNameFor(track), async () => {
+      rememberDownloadedTrack(await trackWithLyrics(track));
+      return existing;
+    });
   }
 
   const key = fileNameFor(track);
@@ -244,7 +264,7 @@ export function downloadTrack(track: Track): Promise<string | null> {
       downloadedFileFor(track),
     );
     if (uri !== null) {
-      rememberDownloadedTrack(track);
+      rememberDownloadedTrack(await trackWithLyrics(track));
       notifyTrackCacheChanged();
     }
     return uri;

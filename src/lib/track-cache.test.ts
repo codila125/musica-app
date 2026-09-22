@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from 'bun:test';
+import { afterEach, describe, expect, it, mock } from 'bun:test';
 
 import type { Track } from '@/shared/types/track';
 
@@ -117,6 +117,12 @@ const {
   subscribeToTrackCache,
 } = await import('./track-cache');
 
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
 const TRACK: Track = {
   id: 'one',
   uri: 'https://example.com/one.mp3',
@@ -200,6 +206,26 @@ describe('track cache management', () => {
 
     // Then its offline record includes a download timestamp
     expect(getDownloadedTracks()[0]).toMatchObject({ downloadedAt: expect.any(Number) });
+  });
+
+  it('saves fetched lyrics with an explicit download', async () => {
+    // Given a remote track with a lyrics endpoint
+    resetFileSystem();
+    globalThis.fetch = Object.assign(
+      async () =>
+        new Response(JSON.stringify({ Lyrics: [{ Text: 'Saved lyric' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      { preconnect: originalFetch.preconnect },
+    );
+    const track = { ...TRACK, lyricsUri: 'https://example.com/lyrics' };
+
+    // When the track is downloaded for offline playback
+    await downloadTrack(track);
+
+    // Then the offline manifest keeps the lyrics with the audio metadata
+    expect(getDownloadedTracks()).toMatchObject([{ lyrics: 'Saved lyric' }]);
   });
 
   it('keeps explicit downloads after prefetch pruning', async () => {

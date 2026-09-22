@@ -22,6 +22,14 @@ function artworkUrl(connection: JellyfinConnection, itemId: string): string {
   return `${connection.serverUrl}/Items/${itemId}/Images/Primary?fillHeight=${COVER_ART_SIZE}&fillWidth=${COVER_ART_SIZE}&api_key=${connection.token}`;
 }
 
+function lyricsUrl(connection: JellyfinConnection, itemId: string): string {
+  const query = new URLSearchParams({
+    api_key: connection.token,
+    deviceId: connection.deviceId,
+  });
+  return `${connection.serverUrl}/Audio/${itemId}/Lyrics?${query.toString()}`;
+}
+
 function hasPrimaryImage(item: Record<string, unknown>): boolean {
   const tags = item.ImageTags;
   return typeof tags === 'object' && tags !== null && 'Primary' in tags;
@@ -49,6 +57,7 @@ function toTrack(item: Record<string, unknown>, connection: JellyfinConnection):
     title: name,
     durationMs: typeof ticks === 'number' ? Math.round(ticks / TICKS_PER_MS) : 0,
     uri: streamUrl(connection, id),
+    lyricsUri: lyricsUrl(connection, id),
     ...(artist ? { artist } : {}),
     ...(hasPrimaryImage(item) ? { artworkUrl: artworkUrl(connection, id) } : {}),
     ...(typeof container === 'string' && container.length > 0

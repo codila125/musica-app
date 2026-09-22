@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'bun:test';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'bun:test';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import type { Track } from '@/shared/types/track';
 
@@ -11,6 +11,12 @@ const TRACK: Track = {
   title: 'Track One',
   durationMs: 1000,
 };
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
 
 describe('PlayerBar', () => {
   it('shows the artist beneath the song title', () => {
@@ -36,6 +42,97 @@ describe('PlayerBar', () => {
     // Then the artist is visible below the title
     expect(screen.getByText('Track One')).toBeTruthy();
     expect(screen.getByText('Artist One')).toBeTruthy();
+  });
+
+  it('opens and closes the lyrics panel from the top arrow', () => {
+    // Given a player bar with lyrics for the current track
+    const track = { ...TRACK, lyrics: 'First line\nSecond line' };
+
+    // When the lyrics arrow is pressed twice
+    render(
+      <PlayerBar
+        track={track}
+        isPlaying={false}
+        currentTime={0}
+        duration={1}
+        hasNext={false}
+        hasPrevious={false}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Show lyrics'));
+
+    // Then the lyrics are visible above the player controls
+    expect(screen.getByTestId('lyrics-panel')).toBeTruthy();
+    expect(screen.getByTestId('lyrics-scroll').textContent).toContain('First line');
+    expect(screen.getByTestId('lyrics-scroll').textContent).toContain('Second line');
+    expect(screen.getByLabelText('Hide lyrics')).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('Hide lyrics'));
+
+    // And the panel closes without changing playback controls
+    expect(screen.queryByTestId('lyrics-panel')).toBeNull();
+    expect(screen.getByLabelText('Play')).toBeTruthy();
+  });
+
+  it('shows the missing lyrics message when the track has no lyrics', () => {
+    // Given a player bar for a track without lyrics
+
+    // When the lyrics arrow is pressed
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying={false}
+        currentTime={0}
+        duration={1}
+        hasNext={false}
+        hasPrevious={false}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Show lyrics'));
+
+    // Then the player explains that no lyrics were found
+    expect(screen.getByText('No lyrics found')).toBeTruthy();
+  });
+
+  it('loads lyrics from the track endpoint when the panel opens', async () => {
+    // Given a track with a remote lyrics endpoint
+    globalThis.fetch = Object.assign(
+      async () =>
+        new Response(JSON.stringify({ Lyrics: [{ Text: 'Loaded line' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      { preconnect: originalFetch.preconnect },
+    );
+    const track = { ...TRACK, lyricsUri: 'https://example.com/lyrics' };
+
+    // When the lyrics arrow is pressed
+    render(
+      <PlayerBar
+        track={track}
+        isPlaying={false}
+        currentTime={0}
+        duration={1}
+        hasNext={false}
+        hasPrevious={false}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Show lyrics'));
+
+    // Then the loaded lyrics replace the loading state
+    await waitFor(() => expect(screen.getByText('Loaded line')).toBeTruthy());
   });
 
   it('calls playback controls when their buttons are pressed', () => {

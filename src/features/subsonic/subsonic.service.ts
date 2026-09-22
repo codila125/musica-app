@@ -70,6 +70,19 @@ function coverArtUrl(connection: SubsonicConnection, coverArtId: string): string
   return `${connection.serverUrl}/rest/getCoverArt.view?id=${encodeURIComponent(coverArtId)}&size=${COVER_ART_SIZE}&${auth}`;
 }
 
+function lyricsUrl(connection: SubsonicConnection, title: string, artist?: string): string {
+  const params = new URLSearchParams(
+    buildAuthParams({
+      username: connection.username,
+      token: connection.token,
+      salt: connection.salt,
+    }),
+  );
+  params.set('title', title);
+  if (artist) params.set('artist', artist);
+  return `${connection.serverUrl}/rest/getLyrics.view?${params.toString()}`;
+}
+
 function toTrack(song: Record<string, unknown>, connection: SubsonicConnection): Track | null {
   const id = song.id;
   const title = song.title;
@@ -85,6 +98,7 @@ function toTrack(song: Record<string, unknown>, connection: SubsonicConnection):
     title,
     durationMs: typeof duration === 'number' ? duration * 1000 : 0,
     uri: streamUrl(connection, id),
+    lyricsUri: lyricsUrl(connection, title, artist || undefined),
     ...(artist ? { artist } : {}),
     ...(typeof coverArt === 'string' ? { artworkUrl: coverArtUrl(connection, coverArt) } : {}),
     ...(typeof suffix === 'string' && suffix.length > 0 ? { format: suffix.toUpperCase() } : {}),

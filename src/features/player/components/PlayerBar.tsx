@@ -9,9 +9,11 @@ import { useTheme } from '@/shared/hooks/use-theme';
 import { HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import { formatDuration } from '@/shared/utils/format-duration';
+import { fetchLyrics } from '@/lib/lyrics';
 
 import { DownloadButton } from '@/features/offline/components/DownloadButton';
 import type { TrackDownloadAction } from '@/features/offline/offline.types';
+import { LyricsPanel } from './LyricsPanel';
 import { PlayerProgress } from './PlayerProgress';
 
 export type PlayerBarProps = {
@@ -43,6 +45,9 @@ export function PlayerBar({
 }: PlayerBarProps) {
   const theme = useTheme();
   const [pendingSeek, setPendingSeek] = useState<number | null>(null);
+  const [isLyricsExpanded, setIsLyricsExpanded] = useState(false);
+  const [lyrics, setLyrics] = useState<string | null | undefined>(track.lyrics);
+  const [isLoadingLyrics, setIsLoadingLyrics] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
   const trackIdRef = useRef(track.id);
 
@@ -51,7 +56,26 @@ export function PlayerBar({
     trackIdRef.current = track.id;
     pendingSeekRef.current = null;
     setPendingSeek(null);
-  }, [track.id]);
+    setIsLyricsExpanded(false);
+    setLyrics(track.lyrics);
+    setIsLoadingLyrics(false);
+  }, [track.id, track.lyrics]);
+
+  useEffect(() => {
+    if (!isLyricsExpanded || lyrics !== undefined || !track.lyricsUri) return;
+
+    let isActive = true;
+    setIsLoadingLyrics(true);
+    void fetchLyrics(track.lyricsUri).then((loadedLyrics) => {
+      if (!isActive) return;
+      setLyrics(loadedLyrics);
+      setIsLoadingLyrics(false);
+    });
+
+    return () => {
+      isActive = false;
+    };
+  }, [isLyricsExpanded, lyrics, track.lyricsUri]);
 
   function handleProgressChange(seconds: number): void {
     pendingSeekRef.current = seconds;
@@ -72,6 +96,26 @@ export function PlayerBar({
       style={[styles.bar, !HAS_NATIVE_GLASS_EFFECT && { backgroundColor: theme.backgroundElement }]}
       glassEffectStyle="regular"
     >
+      <Pressable
+        testID="lyrics-toggle"
+        onPress={() => setIsLyricsExpanded((expanded) => !expanded)}
+        hitSlop={Spacing.two}
+        accessibilityRole="button"
+        accessibilityLabel={isLyricsExpanded ? 'Hide lyrics' : 'Show lyrics'}
+        style={styles.lyricsToggle}
+      >
+        <SymbolView
+          name={{
+            ios: isLyricsExpanded ? 'chevron.down' : 'chevron.up',
+            android: isLyricsExpanded ? 'expand_more' : 'expand_less',
+            web: isLyricsExpanded ? 'expand_more' : 'expand_less',
+          }}
+          size={18}
+          style={styles.lyricsArrow}
+          tintColor={theme.text}
+        />
+      </Pressable>
+      {isLyricsExpanded ? <LyricsPanel lyrics={lyrics} isLoading={isLoadingLyrics} /> : null}
       <View style={styles.content}>
         <TrackArtwork track={track} />
         <View style={styles.title}>
@@ -173,6 +217,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
+  },
+  lyricsToggle: {
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.one,
+    paddingVertical: 0,
+  },
+  lyricsArrow: {
+    transform: [{ scaleX: 2.5 }],
   },
   title: {
     flex: 1,

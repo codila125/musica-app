@@ -70,6 +70,8 @@ function tracksMatch(left: readonly Track[], right: readonly Track[]): boolean {
       leftTrack.title === rightTrack.title &&
       leftTrack.durationMs === rightTrack.durationMs &&
       leftTrack.artworkUrl === rightTrack.artworkUrl &&
+      leftTrack.lyrics === rightTrack.lyrics &&
+      leftTrack.lyricsUri === rightTrack.lyricsUri &&
       leftTrack.format === rightTrack.format &&
       leftTrack.downloadedAt === rightTrack.downloadedAt
     );

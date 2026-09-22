@@ -8,6 +8,10 @@ export type Track = {
   readonly durationMs: number;
   /** Cover art URL, when the source provides one. */
   readonly artworkUrl?: string;
+  /** Plain-text lyrics, when the source provides them. */
+  readonly lyrics?: string;
+  /** Authenticated lyrics endpoint, when the source supports on-demand lyrics. */
+  readonly lyricsUri?: string;
   /** Uppercased file format, e.g. "MP3", "FLAC", when known. */
   readonly format?: string;
   /** Unix timestamp for when this track was saved for offline playback. */
