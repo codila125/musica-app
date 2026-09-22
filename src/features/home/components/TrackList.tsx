@@ -86,6 +86,7 @@ export const TrackList = memo(function TrackList({
     <FlatList
       style={styles.list}
       contentContainerStyle={{
+        flexGrow: tracks.length === 0 ? 1 : 0,
         paddingTop: contentPaddingTop,
         paddingHorizontal: Spacing.three,
       }}
@@ -95,7 +96,11 @@ export const TrackList = memo(function TrackList({
       ItemSeparatorComponent={Separator}
       onEndReached={hasMore && onLoadMore ? onLoadMore : undefined}
       onEndReachedThreshold={0.5}
-      ListEmptyComponent={<ThemedText type="small">No tracks found</ThemedText>}
+      ListEmptyComponent={
+        <View testID="empty-track-list" style={styles.emptyState}>
+          <ThemedText type="small">No tracks found</ThemedText>
+        </View>
+      }
       ListFooterComponent={isLoadingMore ? <ActivityIndicator style={styles.footer} /> : null}
     />
   );
@@ -104,6 +109,12 @@ export const TrackList = memo(function TrackList({
 const styles = StyleSheet.create({
   list: {
     flex: 1,
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.four,
   },
   row: {
     flexDirection: 'row',

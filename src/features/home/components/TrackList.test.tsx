@@ -75,6 +75,29 @@ describe('TrackList', () => {
     expect(screen.getByText('1:05')).toBeTruthy();
   });
 
+  it('centers the empty state when no tracks are found', () => {
+    // Given an empty track list
+
+    // When the list renders
+    render(
+      <TrackList
+        tracks={[]}
+        currentTrackId={null}
+        isLoadingMore={false}
+        hasMore={false}
+        contentPaddingTop={0}
+        onTrackPress={() => {}}
+      />,
+    );
+
+    // Then the empty state fills and centers the list
+    const emptyState = screen.getByTestId('empty-track-list');
+    const computedStyle = getComputedStyle(emptyState);
+    expect(computedStyle.flexGrow).toBe('1');
+    expect(computedStyle.alignItems).toBe('center');
+    expect(computedStyle.justifyContent).toBe('center');
+  });
+
   it('offers the download action from the track menu', () => {
     // Given a track that is not downloaded
     let downloadCount = 0;
