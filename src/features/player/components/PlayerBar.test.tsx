@@ -87,6 +87,38 @@ describe('PlayerBar', () => {
     expect(screen.queryByTestId('lyrics-panel')).toBeNull();
   });
 
+  it('forwards an upcoming track removal and keeps the panel open', () => {
+    // Given the Up Next panel open for a queue with one upcoming track
+    let removedTrackId = '';
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying
+        currentTime={0}
+        duration={1}
+        hasNext
+        hasPrevious={false}
+        queueTracks={[TRACK, NEXT_TRACK]}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+        onSelectQueueTrack={() => {}}
+        onRemoveQueueTrack={(selectedTrack) => {
+          removedTrackId = selectedTrack.id;
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Open Up Next'));
+
+    // When the upcoming track's remove action is pressed
+    fireEvent.click(screen.getByLabelText('Remove Track Two from Up Next'));
+
+    // Then the track is removed and the player panel stays open
+    expect(removedTrackId).toBe(NEXT_TRACK.id);
+    expect(screen.getByTestId('lyrics-panel')).toBeTruthy();
+  });
+
   it('places the queue button left of elapsed time and separates the progress row', () => {
     // Given a player bar with queue and download controls
     render(

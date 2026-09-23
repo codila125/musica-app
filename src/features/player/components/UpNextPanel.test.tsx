@@ -39,4 +39,26 @@ describe('UpNextPanel', () => {
     // Then it is sent to the player
     expect(selectedTrackId).toBe(NEXT_TRACK.id);
   });
+
+  it('removes an upcoming track when its remove action is pressed', () => {
+    // Given an upcoming track in the player queue
+    let removedTrackId = '';
+    render(
+      <UpNextPanel
+        currentTrack={CURRENT_TRACK}
+        upcomingTracks={[NEXT_TRACK]}
+        onSelectTrack={() => {}}
+        onRemoveTrack={(track) => {
+          removedTrackId = track.id;
+        }}
+      />,
+    );
+
+    // When its remove action is pressed
+    fireEvent.click(screen.getByLabelText('Remove Track Two from Up Next'));
+
+    // Then that track is sent to the queue removal handler
+    expect(removedTrackId).toBe(NEXT_TRACK.id);
+    expect(screen.queryByLabelText('Remove Track One from Up Next')).toBeNull();
+  });
 });

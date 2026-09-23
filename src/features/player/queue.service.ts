@@ -37,3 +37,15 @@ export function moveTrackNext(
     ...reorderedQueue.slice(reorderedCurrentIndex + 1),
   ];
 }
+
+export function removeUpcomingTrack(
+  queue: readonly Track[],
+  currentTrackId: string,
+  trackIdToRemove: string,
+): readonly Track[] {
+  const currentIndex = queue.findIndex((track) => track.id === currentTrackId);
+  const trackIndex = queue.findIndex((track) => track.id === trackIdToRemove);
+  if (currentIndex === -1 || trackIndex <= currentIndex) return queue;
+
+  return [...queue.slice(0, trackIndex), ...queue.slice(trackIndex + 1)];
+}

@@ -16,7 +16,7 @@ import type { Track } from '@/shared/types/track';
 
 import { advanceFinishedTrack, nextPlaybackAction } from './player.service';
 import { tracksToPrefetch } from './prefetch.service';
-import { moveTrackNext, stepQueue } from './queue.service';
+import { moveTrackNext, removeUpcomingTrack, stepQueue } from './queue.service';
 import { shuffleTracks } from './shuffle.service';
 
 /** How many tracks ahead of the current one are downloaded in the background. */
@@ -50,6 +50,7 @@ type SharedPlayer = {
   readonly toggleCurrentTrack: () => void;
   readonly toggleTrack: (track: Track, sourceKey: PlayerSourceKey) => void;
   readonly playTrackNext: (track: Track, sourceKey: PlayerSourceKey) => void;
+  readonly removeQueueTrack: (track: Track, sourceKey: PlayerSourceKey) => void;
   readonly playNext: (sourceKey: PlayerSourceKey) => void;
   readonly playPrevious: (sourceKey: PlayerSourceKey) => void;
 };
@@ -201,6 +202,23 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     });
   }, []);
 
+  const removeQueueTrack = useCallback((track: Track, sourceKey: PlayerSourceKey): void => {
+    const currentTrackId = currentTrackRef.current?.id;
+    if (!currentTrackId) return;
+
+    setQueues((currentQueues) => {
+      const queue = currentQueues.get(sourceKey);
+      if (!queue) return currentQueues;
+
+      const playbackTracks = removeUpcomingTrack(queue.playbackTracks, currentTrackId, track.id);
+      if (playbackTracks === queue.playbackTracks) return currentQueues;
+
+      const nextQueues = new Map(currentQueues);
+      nextQueues.set(sourceKey, { ...queue, playbackTracks });
+      return nextQueues;
+    });
+  }, []);
+
   const seekTo = useCallback(
     (seconds: number): void => {
       void player.seekTo(seconds).catch((error: unknown) => {
@@ -282,6 +300,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       toggleCurrentTrack,
       toggleTrack,
       playTrackNext,
+      removeQueueTrack,
       playNext: (sourceKey) => playStep(sourceKey, 1),
       playPrevious: (sourceKey) => playStep(sourceKey, -1),
     }),
@@ -296,6 +315,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       toggleCurrentTrack,
       toggleTrack,
       playTrackNext,
+      removeQueueTrack,
       playStep,
     ],
   );

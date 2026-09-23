@@ -26,6 +26,7 @@ export type Player = {
   readonly toggleShuffle: () => void;
   readonly toggleTrack: (track: Track) => void;
   readonly playTrackNext: (track: Track) => void;
+  readonly removeQueueTrack: (track: Track) => void;
   readonly playNext: () => void;
   readonly playPrevious: () => void;
 };
@@ -91,6 +92,12 @@ export function usePlayerControls(
     },
     [sharedPlayer.playTrackNext, sourceKey],
   );
+  const removeQueueTrack = useCallback(
+    (track: Track): void => {
+      sharedPlayer.removeQueueTrack(track, sourceKey);
+    },
+    [sharedPlayer.removeQueueTrack, sourceKey],
+  );
   const toggleShuffle = useCallback((): void => {
     const nextIsShuffled = !isShuffled;
     setIsShuffled(nextIsShuffled);
@@ -118,6 +125,7 @@ export function usePlayerControls(
     toggleShuffle,
     toggleTrack,
     playTrackNext,
+    removeQueueTrack,
     playNext,
     playPrevious,
   };

@@ -225,6 +225,25 @@ describe('usePlayer', () => {
     expect(result.current.currentTrack?.id).toBe('third');
   });
 
+  it('removes a selected upcoming track from the playback queue', () => {
+    // Given the first of three tracks playing
+    const first = makeTrack('first');
+    const second = makeTrack('second');
+    const third = makeTrack('third');
+    const { result } = renderHook(() => usePlayer([first, second, third], 'local'), {
+      wrapper: PlayerProvider,
+    });
+    act(() => result.current.toggleTrack(first));
+
+    // When the second track is removed from Up Next
+    act(() => result.current.removeQueueTrack(second));
+
+    // Then it leaves the queue and the next track remains playable
+    expect(result.current.queueTracks.map((track) => track.id)).toEqual(['first', 'third']);
+    act(() => result.current.playNext());
+    expect(result.current.currentTrack?.id).toBe('third');
+  });
+
   it('advances when the current track finishes', () => {
     // Given the first track is playing
     const first = makeTrack('first');

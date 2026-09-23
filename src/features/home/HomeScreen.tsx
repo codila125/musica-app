@@ -42,6 +42,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     toggleCurrentTrack,
     toggleTrack,
     playTrackNext,
+    removeQueueTrack,
     playNext,
     playPrevious,
     toggleShuffle,
@@ -133,6 +134,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           onPressPrevious={playPrevious}
           queueTracks={queueTracks}
           onSelectQueueTrack={toggleTrack}
+          onRemoveQueueTrack={removeQueueTrack}
           downloadAction={{
             isDownloaded: downloads.isDownloaded(currentTrack),
             isDownloading: downloads.isDownloading(currentTrack),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { moveTrackNext, stepQueue } from './queue.service';
+import { moveTrackNext, removeUpcomingTrack, stepQueue } from './queue.service';
 import { makeQueue } from './test-helpers';
 
 describe('stepQueue', () => {
@@ -103,5 +103,40 @@ describe('moveTrackNext', () => {
 
     // Then track a follows the current track and b and d retain their order
     expect(nextQueue.map((track) => track.id)).toEqual(['b', 'c', 'a', 'd']);
+  });
+});
+
+describe('removeUpcomingTrack', () => {
+  it('removes an upcoming track and keeps the remaining order', () => {
+    // Given a queue with a current track and two upcoming tracks
+    const queue = makeQueue(['a', 'b', 'c', 'd']);
+
+    // When track c is removed from Up Next
+    const nextQueue = removeUpcomingTrack(queue, 'a', 'c');
+
+    // Then the current track and other upcoming tracks remain in order
+    expect(nextQueue.map((track) => track.id)).toEqual(['a', 'b', 'd']);
+  });
+
+  it('keeps the queue unchanged when the current track is selected', () => {
+    // Given a queue with a current track and one upcoming track
+    const queue = makeQueue(['a', 'b']);
+
+    // When the current track is removed from Up Next
+    const nextQueue = removeUpcomingTrack(queue, 'a', 'a');
+
+    // Then the queue remains unchanged
+    expect(nextQueue).toBe(queue);
+  });
+
+  it('keeps the queue unchanged when the current track is missing', () => {
+    // Given a queue without its current track
+    const queue = makeQueue(['a', 'b']);
+
+    // When an upcoming track is removed
+    const nextQueue = removeUpcomingTrack(queue, 'gone', 'b');
+
+    // Then the queue remains unchanged
+    expect(nextQueue).toBe(queue);
   });
 });

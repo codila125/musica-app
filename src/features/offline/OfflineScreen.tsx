@@ -38,6 +38,7 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
     toggleCurrentTrack,
     toggleTrack,
     playTrackNext,
+    removeQueueTrack,
     playNext,
     playPrevious,
     isShuffled,
@@ -79,6 +80,7 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
           onPressPrevious={playPrevious}
           queueTracks={queueTracks}
           onSelectQueueTrack={toggleTrack}
+          onRemoveQueueTrack={removeQueueTrack}
           downloadAction={{
             isDownloaded: downloads.isDownloaded(currentTrack),
             isDownloading: downloads.isDownloading(currentTrack),

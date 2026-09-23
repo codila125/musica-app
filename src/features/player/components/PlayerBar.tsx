@@ -28,6 +28,7 @@ export type PlayerBarProps = {
   readonly onPressPrevious: () => void;
   readonly queueTracks?: readonly Track[];
   readonly onSelectQueueTrack?: (track: Track) => void;
+  readonly onRemoveQueueTrack?: (track: Track) => void;
   readonly downloadAction?: TrackDownloadAction;
 };
 
@@ -44,6 +45,7 @@ export function PlayerBar({
   onPressPrevious,
   queueTracks,
   onSelectQueueTrack,
+  onRemoveQueueTrack,
   downloadAction,
 }: PlayerBarProps) {
   const theme = useTheme();
@@ -109,6 +111,7 @@ export function PlayerBar({
         <UpNextPanel
           currentTrack={track}
           upcomingTracks={upcomingTracks}
+          onRemoveTrack={onRemoveQueueTrack}
           onSelectTrack={(selectedTrack) => {
             onSelectQueueTrack(selectedTrack);
             setExpandedPanel(null);

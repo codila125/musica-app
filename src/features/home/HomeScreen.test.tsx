@@ -40,6 +40,7 @@ type PlayerState = {
   readonly toggleShuffle: () => void;
   readonly toggleTrack: () => void;
   readonly playTrackNext: () => void;
+  readonly removeQueueTrack: () => void;
   readonly playNext: () => void;
   readonly playPrevious: () => void;
 };
@@ -89,6 +90,7 @@ beforeEach(() => {
     toggleShuffle: () => {},
     toggleTrack: () => {},
     playTrackNext: () => {},
+    removeQueueTrack: () => {},
     playNext: () => {},
     playPrevious: () => {},
   };
