@@ -2,13 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
-import type { AudioAssetRecord } from '@/features/library/library.types';
+import type { AudioAssetRecord, MusicSource } from '@/features/library/library.types';
+import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
 let audioAssets: readonly AudioAssetRecord[] = [];
 let audioAssetsError: Error | null = null;
 let savedConnection: unknown = null;
 let requestedAudioPages: Array<{ readonly offset?: number; readonly limit?: number }> = [];
+let pendingAudioPageOffset: number | null = null;
+let releasePendingAudioPage: (() => void) | null = null;
 
 type AudioPageOptions = {
   readonly offset?: number;
@@ -21,6 +24,11 @@ mock.module('@/lib/media-library', () => ({
   ): Promise<readonly AudioAssetRecord[]> => {
     if (audioAssetsError !== null) throw audioAssetsError;
     requestedAudioPages.push(options);
+    if (options.offset === pendingAudioPageOffset) {
+      await new Promise<void>((resolve) => {
+        releasePendingAudioPage = resolve;
+      });
+    }
     const offset = options.offset ?? 0;
     const limit = options.limit ?? audioAssets.length;
     return audioAssets.slice(offset, offset + limit);
@@ -57,11 +65,22 @@ function makeJellyfinConnection(): JellyfinConnection {
   };
 }
 
+function makeSubsonicConnection(): SubsonicConnection {
+  return {
+    serverUrl: 'https://sonic.example.com',
+    username: 'user-1',
+    salt: 'salt-1',
+    token: 'token-1',
+  };
+}
+
 beforeEach(() => {
   audioAssets = [];
   audioAssetsError = null;
   savedConnection = null;
   requestedAudioPages = [];
+  pendingAudioPageOffset = null;
+  releasePendingAudioPage = null;
 });
 
 afterEach(() => {
@@ -80,6 +99,21 @@ describe('useTrackPages', () => {
     // Then both assets are available as tracks
     expect(result.current.tracks.map((track) => track.id)).toEqual(['one', 'two']);
     expect(result.current.hasMore).toBe(false);
+  });
+
+  it('stays idle when no music source is selected', async () => {
+    // Given the library has no active source
+
+    // When the page hook starts
+    const { result } = renderHook(() => useTrackPages(null));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Then it does not request tracks or show a loading state
+    expect(result.current.tracks).toEqual([]);
+    expect(result.current.isLoading).toBe(false);
+    expect(requestedAudioPages).toEqual([]);
   });
 
   it('filters the local library when a search query is provided', async () => {
@@ -124,6 +158,82 @@ describe('useTrackPages', () => {
       { offset: 0, limit: 50 },
       { offset: 50, limit: 50 },
     ]);
+  });
+
+  it('does not start another page request while one is still loading', async () => {
+    // Given a full first page and a delayed second page
+    audioAssets = makeAssets(51);
+    const { result } = renderHook(() => useTrackPages('local'));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    pendingAudioPageOffset = 50;
+
+    // When the next page is requested twice before the first request resolves
+    act(() => {
+      result.current.loadMore();
+      result.current.loadMore();
+    });
+
+    // Then only one next-page request is active
+    expect(requestedAudioPages).toEqual([
+      { offset: 0, limit: 50 },
+      { offset: 50, limit: 50 },
+    ]);
+    expect(result.current.isLoadingMore).toBe(true);
+
+    releasePendingAudioPage?.();
+    await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
+  });
+
+  it('clears a pagination error and reloads the first page after retry', async () => {
+    // Given the first local page is full and the next page request fails
+    audioAssets = makeAssets(51);
+    const { result } = renderHook(() => useTrackPages('local'));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    audioAssetsError = new Error('second page failed');
+
+    // When the next page fails and the user retries
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.error).toBe('Could not load tracks. Try again.'));
+    expect(result.current.isLoadingMore).toBe(false);
+    audioAssetsError = null;
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+
+    // Then the initial page is loaded again without the old error
+    expect(result.current.tracks).toHaveLength(50);
+    expect(result.current.error).toBeNull();
+  });
+
+  it('ignores a local page that resolves after the source changes', async () => {
+    // Given a local request held while a source change is pending
+    audioAssets = [makeAsset('stale-local')];
+    pendingAudioPageOffset = 0;
+    let activeSource: MusicSource | null = 'local';
+    const { result, rerender } = renderHook(() => useTrackPages(activeSource));
+
+    // When the hook switches to Jellyfin and the earlier local page resolves
+    savedConnection = makeJellyfinConnection();
+    globalThis.fetch = Object.assign(
+      async () =>
+        new Response(
+          JSON.stringify({ Items: [{ Id: 'current-remote', Name: 'Current Remote' }] }),
+          {
+            status: 200,
+          },
+        ),
+      { preconnect: originalFetch.preconnect },
+    );
+    activeSource = 'jellyfin';
+    rerender();
+    await waitFor(() => expect(result.current.tracks[0]?.id).toBe('current-remote'));
+    pendingAudioPageOffset = null;
+    releasePendingAudioPage?.();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Then the stale local page cannot replace the current source tracks
+    expect(result.current.tracks.map((track) => track.id)).toEqual(['current-remote']);
   });
 
   it('shows an error and recovers after retrying a failed local load', async () => {
@@ -174,6 +284,30 @@ describe('useTrackPages', () => {
 
     // Then the remote track is exposed
     expect(result.current.tracks.map((track) => track.id)).toEqual(['remote-1']);
+  });
+
+  it('loads a remote page through the saved Subsonic connection', async () => {
+    // Given a saved Subsonic connection and one remote song
+    savedConnection = makeSubsonicConnection();
+    globalThis.fetch = Object.assign(
+      async () =>
+        new Response(
+          JSON.stringify({
+            'subsonic-response': {
+              searchResult3: { song: [{ id: 'song-1', title: 'Song One', duration: 120 }] },
+            },
+          }),
+          { status: 200 },
+        ),
+      { preconnect: originalFetch.preconnect },
+    );
+
+    // When Subsonic tracks are loaded
+    const { result } = renderHook(() => useTrackPages('subsonic'));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    // Then the remote song is exposed as a track
+    expect(result.current.tracks.map((track) => track.id)).toEqual(['song-1']);
   });
 
   it('forwards Jellyfin sorting to the server', async () => {

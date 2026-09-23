@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { PlayerProvider } from '@/features/player/player-provider';
 import type { Track } from '@/shared/types/track';
+import * as downloadsHook from './hooks/use-downloads';
 
 const TRACK: Track = {
   id: 'track-1',
@@ -21,16 +22,16 @@ const SECOND_TRACK: Track = {
 let removeCount = 0;
 let downloadedTracks: readonly Track[] = [TRACK];
 
-mock.module('@/features/offline/hooks/use-downloads', () => ({
-  useDownloads: () => ({
-    downloadedTracks,
-    isDownloaded: () => true,
-    isDownloading: () => false,
-    download: () => {},
-    remove: () => {
-      removeCount += 1;
-    },
-  }),
+const useDownloadsSpy = spyOn(downloadsHook, 'useDownloads');
+
+useDownloadsSpy.mockImplementation(() => ({
+  downloadedTracks,
+  isDownloaded: () => true,
+  isDownloading: () => false,
+  download: () => {},
+  remove: () => {
+    removeCount += 1;
+  },
 }));
 
 const { OfflineScreen } = await import('./OfflineScreen');
@@ -38,6 +39,15 @@ const { OfflineScreen } = await import('./OfflineScreen');
 beforeEach(() => {
   removeCount = 0;
   downloadedTracks = [TRACK];
+  useDownloadsSpy.mockImplementation(() => ({
+    downloadedTracks,
+    isDownloaded: () => true,
+    isDownloading: () => false,
+    download: () => {},
+    remove: () => {
+      removeCount += 1;
+    },
+  }));
 });
 
 describe('OfflineScreen', () => {
@@ -71,6 +81,37 @@ describe('OfflineScreen', () => {
     // Then the offline list is connected to download removal
     expect(screen.getByText('Track One')).toBeTruthy();
     expect(removeCount).toBe(1);
+  });
+
+  it('shows playback controls after a downloaded track is selected', () => {
+    // Given one downloaded track in the offline library
+    render(
+      <PlayerProvider>
+        <OfflineScreen />
+      </PlayerProvider>,
+    );
+
+    // When the user selects that track
+    fireEvent.click(screen.getByText('Track One'));
+
+    // Then the player controls expose the current track and offline action
+    expect(screen.getByTestId('playback-progress-row')).toBeTruthy();
+    expect(screen.getByTestId('download-control')).toBeTruthy();
+  });
+
+  it('shows the empty state when no tracks are downloaded', () => {
+    // Given there are no downloaded tracks
+    downloadedTracks = [];
+
+    // When the offline screen opens
+    render(
+      <PlayerProvider>
+        <OfflineScreen />
+      </PlayerProvider>,
+    );
+
+    // Then it explains that the library has no tracks
+    expect(screen.getByText('No tracks found')).toBeTruthy();
   });
 
   it('filters downloaded tracks from the native search control', () => {

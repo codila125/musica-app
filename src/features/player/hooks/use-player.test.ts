@@ -15,11 +15,16 @@ import {
 let savedShuffleByScope = new Map<string, boolean>();
 let savedShuffleScope = '';
 let savedShuffleValue = false;
+let loadShuffleError: Error | null = null;
+let saveShuffleError: Error | null = null;
 
 mock.module('../playback-preferences.store', () => ({
-  loadShuffleState: async (scope: string): Promise<boolean> =>
-    savedShuffleByScope.get(scope) ?? false,
+  loadShuffleState: async (scope: string): Promise<boolean> => {
+    if (loadShuffleError !== null) throw loadShuffleError;
+    return savedShuffleByScope.get(scope) ?? false;
+  },
   saveShuffleState: async (scope: string, isShuffled: boolean): Promise<void> => {
+    if (saveShuffleError !== null) throw saveShuffleError;
     savedShuffleScope = scope;
     savedShuffleValue = isShuffled;
     savedShuffleByScope.set(scope, isShuffled);
@@ -77,6 +82,8 @@ beforeEach(() => {
   savedShuffleByScope = new Map();
   savedShuffleScope = '';
   savedShuffleValue = false;
+  loadShuffleError = null;
+  saveShuffleError = null;
   setAudioModeSpy.mockClear().mockResolvedValue(undefined);
   useAudioPlayerSpy.mockClear().mockReturnValue(player);
   useAudioPlayerStatusSpy.mockClear().mockImplementation(() => audioStatus);
@@ -329,6 +336,48 @@ describe('usePlayer', () => {
 
     // Then the online shuffle state is saved
     expect(savedShuffleValue).toBe(true);
+  });
+
+  it('allows shuffle changes after loading the saved preference fails', async () => {
+    // Given preference storage rejects the saved shuffle state
+    loadShuffleError = new Error('storage failed');
+    const warning = spyOn(console, 'warn').mockImplementation(() => {});
+    const { result } = renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
+    await waitFor(() => expect(warning).toHaveBeenCalled());
+
+    // When the user enables shuffle after the failed load
+    act(() => result.current.toggleShuffle());
+    await waitFor(() => expect(savedShuffleScope).toBe('online'));
+
+    // Then the in-memory change is saved and the load failure is reported
+    expect(result.current.isShuffled).toBe(true);
+    expect(savedShuffleValue).toBe(true);
+    expect(warning).toHaveBeenCalledWith(
+      'Failed to load online shuffle preference',
+      loadShuffleError,
+    );
+    warning.mockRestore();
+  });
+
+  it('keeps a shuffle change when saving the preference fails', async () => {
+    // Given playback was shuffled and preference writes now fail
+    savedShuffleByScope.set('offline', true);
+    saveShuffleError = new Error('storage failed');
+    const warning = spyOn(console, 'warn').mockImplementation(() => {});
+    const { result } = renderHook(() => usePlayer([], 'offline'), { wrapper: PlayerProvider });
+    await waitFor(() => expect(result.current.isShuffled).toBe(true));
+
+    // When the user turns shuffle off
+    act(() => result.current.toggleShuffle());
+    await waitFor(() => expect(warning).toHaveBeenCalled());
+
+    // Then the current session changes and the failed save is reported
+    expect(result.current.isShuffled).toBe(false);
+    expect(warning).toHaveBeenCalledWith(
+      'Failed to save offline shuffle preference',
+      saveShuffleError,
+    );
+    warning.mockRestore();
   });
 
   it('shares one player and queue state between online and offline playback', () => {

@@ -56,6 +56,7 @@ const TRACK: Track = {
 describe('TrackActionMenu', () => {
   it('opens the download action when its Android trigger is pressed', () => {
     // Given a track that is not downloaded
+    let downloadedTrackId = '';
     render(
       <TrackActionMenu
         track={TRACK}
@@ -63,7 +64,9 @@ describe('TrackActionMenu', () => {
           allowRemoveDownload: false,
           isDownloaded: () => false,
           isDownloading: () => false,
-          onDownload: () => {},
+          onDownload: (track) => {
+            downloadedTrackId = track.id;
+          },
           onRemoveDownload: () => {},
         }}
       />,
@@ -74,6 +77,86 @@ describe('TrackActionMenu', () => {
 
     // Then the download action is visible
     expect(screen.getByText('Download')).toBeTruthy();
+    fireEvent.click(screen.getByText('Download'));
+    expect(downloadedTrackId).toBe(TRACK.id);
+  });
+
+  it('shows a disabled action while a track is downloading', () => {
+    // Given a track with an active download
+    let downloadStarted = false;
+    render(
+      <TrackActionMenu
+        track={TRACK}
+        downloadActions={{
+          allowRemoveDownload: true,
+          isDownloaded: () => false,
+          isDownloading: () => true,
+          onDownload: () => {
+            downloadStarted = true;
+          },
+          onRemoveDownload: () => {},
+        }}
+      />,
+    );
+
+    // When the action menu is opened
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+
+    // Then the downloading action is disabled
+    fireEvent.click(screen.getByText('Downloading…'));
+    expect(downloadStarted).toBe(false);
+  });
+
+  it('shows a disabled downloaded action when removal is unavailable', () => {
+    // Given a saved track whose download cannot be removed from this screen
+    let removeStarted = false;
+    render(
+      <TrackActionMenu
+        track={TRACK}
+        downloadActions={{
+          allowRemoveDownload: false,
+          isDownloaded: () => true,
+          isDownloading: () => false,
+          onDownload: () => {},
+          onRemoveDownload: () => {
+            removeStarted = true;
+          },
+        }}
+      />,
+    );
+
+    // When the action menu is opened
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+
+    // Then the downloaded state is visible and disabled
+    fireEvent.click(screen.getByText('Downloaded'));
+    expect(removeStarted).toBe(false);
+  });
+
+  it('removes a downloaded track when its destructive action is selected', () => {
+    // Given a downloaded track that can be removed
+    let removedTrackId = '';
+    render(
+      <TrackActionMenu
+        track={TRACK}
+        downloadActions={{
+          allowRemoveDownload: true,
+          isDownloaded: () => true,
+          isDownloading: () => false,
+          onDownload: () => {},
+          onRemoveDownload: (track) => {
+            removedTrackId = track.id;
+          },
+        }}
+      />,
+    );
+
+    // When the remove action is selected
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    fireEvent.click(screen.getByText('Remove from downloads'));
+
+    // Then the selected track is sent to the removal handler
+    expect(removedTrackId).toBe(TRACK.id);
   });
 
   it('plays a track next when that queue action is selected', () => {

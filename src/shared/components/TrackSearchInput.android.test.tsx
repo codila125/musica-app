@@ -1,27 +1,60 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
-import { useEffect } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { View } from 'react-native';
 
 type MockTextFieldProps = {
   readonly children?: ReactNode;
+  readonly keyboardActions?: { readonly onSearch?: (value: string) => void };
   readonly onFocusChanged?: (focused: boolean) => void;
+  readonly onValueChange?: (value: string) => void;
 };
 
 function MockSlot({ children }: { readonly children?: ReactNode }): ReactElement {
   return <>{children}</>;
 }
 
-function MockTextField({ onFocusChanged }: MockTextFieldProps): ReactElement {
+const MockTextField = forwardRef<{ clear: () => void }, MockTextFieldProps>(function MockTextField(
+  { children, keyboardActions, onFocusChanged, onValueChange },
+  ref,
+) {
+  const [value, setValue] = useState('');
+  useImperativeHandle(ref, () => ({ clear: () => setValue('') }), []);
   useEffect(() => onFocusChanged?.(false), [onFocusChanged]);
 
   return (
-    <input
-      data-testid="search-input"
-      onBlur={() => onFocusChanged?.(false)}
-      onFocus={() => onFocusChanged?.(true)}
-    />
+    <>
+      <input
+        data-testid="search-input"
+        value={value}
+        onBlur={() => onFocusChanged?.(false)}
+        onChange={(event) => {
+          setValue(event.currentTarget.value);
+          onValueChange?.(event.currentTarget.value);
+        }}
+        onFocus={() => onFocusChanged?.(true)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') keyboardActions?.onSearch?.(value);
+        }}
+      />
+      {children}
+    </>
+  );
+});
+
+type MockIconButtonProps = {
+  readonly children?: ReactNode;
+  readonly modifiers?: readonly { readonly testID?: string }[];
+  readonly onClick?: () => void;
+};
+
+function MockIconButton({ children, modifiers, onClick }: MockIconButtonProps): ReactElement {
+  const testId = modifiers?.find((modifier) => modifier.testID)?.testID;
+  return (
+    <button type="button" data-testid={testId} onClick={onClick}>
+      {children}
+    </button>
   );
 }
 
@@ -36,14 +69,14 @@ mock.module('@expo/material-symbols/search.xml', () => ({ default: 'search' }));
 mock.module('@expo/ui/jetpack-compose', () => ({
   Host: ({ children }: { readonly children?: ReactNode }) => <View>{children}</View>,
   Icon: () => null,
-  IconButton: () => null,
+  IconButton: MockIconButton,
   Shape: { Pill: () => ({}) },
   Text: ({ children }: { readonly children?: ReactNode }) => <>{children}</>,
   TextField,
 }));
 mock.module('@expo/ui/jetpack-compose/modifiers', () => ({
   height: () => ({}),
-  testID: () => ({}),
+  testID: (value: string) => ({ testID: value }),
   width: () => ({}),
 }));
 
@@ -71,5 +104,60 @@ describe('Android TrackSearchInput', () => {
 
     // Then only the real blur is reported
     expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it('forwards changed text and submits a trimmed search query', () => {
+    // Given an Android search input with change and submit handlers
+    let changedQuery = '';
+    let submittedQuery = '';
+    render(
+      <TrackSearchInput
+        onBlur={() => {}}
+        onChangeText={(query) => {
+          changedQuery = query;
+        }}
+        onClear={() => {}}
+        onSubmit={(query) => {
+          submittedQuery = query;
+        }}
+        query=""
+        width={200}
+      />,
+    );
+    const input = screen.getByTestId('search-input');
+
+    // When the user enters and submits a query with surrounding spaces
+    fireEvent.change(input, { target: { value: '  night drive  ' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    // Then changes are forwarded and the submitted query is trimmed
+    expect(changedQuery).toBe('  night drive  ');
+    expect(submittedQuery).toBe('night drive');
+  });
+
+  it('clears the field and notifies its owner when Clear is pressed', () => {
+    // Given an Android search input with a query and a trailing clear action
+    let cleared = false;
+    render(
+      <TrackSearchInput
+        onBlur={() => {}}
+        onChangeText={() => {}}
+        onClear={() => {
+          cleared = true;
+        }}
+        onSubmit={() => {}}
+        query="night"
+        width={200}
+      />,
+    );
+    const input = screen.getByTestId('search-input');
+    fireEvent.change(input, { target: { value: 'night' } });
+
+    // When the clear action is pressed
+    fireEvent.click(screen.getByTestId('clear-search'));
+
+    // Then the native field is cleared and its owner is notified
+    expect((input as HTMLInputElement).value).toBe('');
+    expect(cleared).toBe(true);
   });
 });
