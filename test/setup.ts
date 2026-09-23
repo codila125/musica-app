@@ -188,6 +188,7 @@ plugin({
           export const disabled = noop;
           export const tint = noop;
           export const background = noop;
+          export const padding = noop;
           export const glassEffect = noop;
           export const onSubmit = named('onSubmit');
           export const autocorrectionDisabled = noop;

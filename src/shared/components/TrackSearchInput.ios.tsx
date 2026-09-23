@@ -8,6 +8,7 @@ import {
   frame,
   glassEffect,
   onSubmit as onSubmitModifier,
+  padding,
   shapes,
   submitLabel,
   textFieldStyle,
@@ -22,6 +23,7 @@ import type { TrackSearchInputProps } from './track-search-input.types';
 
 const CLEAR_BUTTON_WIDTH = ControlButtonSize - Spacing.two;
 const SEARCH_ICON_WIDTH = ControlButtonSize - Spacing.four;
+const SEARCH_HORIZONTAL_PADDING = Spacing.two + Spacing.one;
 
 export function TrackSearchInput({
   width,
@@ -33,7 +35,11 @@ export function TrackSearchInput({
 }: TrackSearchInputProps): ReactElement {
   const fieldRef = useRef<TextFieldRef>(null);
   const latestQuery = useRef(query);
-  const inputWidth = width - SEARCH_ICON_WIDTH - (query.length > 0 ? CLEAR_BUTTON_WIDTH : 0);
+  const inputWidth =
+    width -
+    SEARCH_ICON_WIDTH -
+    SEARCH_HORIZONTAL_PADDING * 2 -
+    (query.length > 0 ? CLEAR_BUTTON_WIDTH : 0);
 
   const handleTextChange = (value: string): void => {
     latestQuery.current = value;
@@ -56,18 +62,16 @@ export function TrackSearchInput({
     }
   };
 
-  const containerModifiers = HAS_NATIVE_GLASS_EFFECT
-    ? [
-        frame({ width, height: ControlButtonSize }),
-        glassEffect({
+  const containerModifiers = [
+    padding({ horizontal: SEARCH_HORIZONTAL_PADDING }),
+    frame({ width, height: ControlButtonSize }),
+    HAS_NATIVE_GLASS_EFFECT
+      ? glassEffect({
           glass: { variant: 'regular', interactive: true },
           shape: 'capsule',
-        }),
-      ]
-    : [
-        frame({ width, height: ControlButtonSize }),
-        background({ type: 'material', material: 'thin' }, shapes.capsule()),
-      ];
+        })
+      : background({ type: 'material', material: 'thin' }, shapes.capsule()),
+  ];
 
   return (
     <Host matchContents style={{ width, height: ControlButtonSize }}>
