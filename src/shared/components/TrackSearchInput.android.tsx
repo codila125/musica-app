@@ -23,6 +23,7 @@ export function TrackSearchInput({
   onClear,
 }: TrackSearchInputProps): ReactElement {
   const fieldRef = useRef<TextFieldRef>(null);
+  const hasBeenFocused = useRef(false);
 
   const handleClear = (): void => {
     void fieldRef.current?.clear();
@@ -30,9 +31,12 @@ export function TrackSearchInput({
   };
 
   const handleFocusChanged = (focused: boolean): void => {
-    if (!focused) {
-      onBlur();
+    if (focused) {
+      hasBeenFocused.current = true;
+      return;
     }
+
+    if (hasBeenFocused.current) onBlur();
   };
 
   return (
