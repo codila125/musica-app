@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { stepQueue } from './queue.service';
+import { moveTrackNext, stepQueue } from './queue.service';
 import { makeQueue } from './test-helpers';
 
 describe('stepQueue', () => {
@@ -57,5 +57,51 @@ describe('stepQueue', () => {
 
     // Then there is nothing to play
     expect(next).toBeNull();
+  });
+});
+
+describe('moveTrackNext', () => {
+  it('moves a selected track directly after the current track', () => {
+    // Given a queue with the first track playing
+    const queue = makeQueue(['a', 'b', 'c', 'd']);
+
+    // When track d is marked to play next
+    const nextQueue = moveTrackNext(queue, 'a', 'd');
+
+    // Then the selected track follows the current track and the rest keep their order
+    expect(nextQueue.map((track) => track.id)).toEqual(['a', 'd', 'b', 'c']);
+  });
+
+  it('leaves the queue unchanged when the current track is missing', () => {
+    // Given a queue without the current track
+    const queue = makeQueue(['a', 'b', 'c']);
+
+    // When another track is marked to play next
+    const nextQueue = moveTrackNext(queue, 'gone', 'c');
+
+    // Then the queue remains unchanged
+    expect(nextQueue).toBe(queue);
+  });
+
+  it('leaves a track in place when it is already next', () => {
+    // Given a queue where the selected track already follows the current track
+    const queue = makeQueue(['a', 'b', 'c']);
+
+    // When the selected track is marked to play next
+    const nextQueue = moveTrackNext(queue, 'a', 'b');
+
+    // Then the original queue is reused
+    expect(nextQueue).toBe(queue);
+  });
+
+  it('moves a previous track after the current track', () => {
+    // Given a queue with track c playing
+    const queue = makeQueue(['a', 'b', 'c', 'd']);
+
+    // When track a is marked to play next
+    const nextQueue = moveTrackNext(queue, 'c', 'a');
+
+    // Then track a follows the current track and b and d retain their order
+    expect(nextQueue.map((track) => track.id)).toEqual(['b', 'c', 'a', 'd']);
   });
 });

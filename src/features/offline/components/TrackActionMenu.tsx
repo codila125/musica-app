@@ -11,7 +11,8 @@ import type { TrackDownloadActions } from '../offline.types';
 
 type TrackActionMenuProps = {
   readonly track: Track;
-  readonly actions: TrackDownloadActions;
+  readonly downloadActions?: TrackDownloadActions;
+  readonly onPlayNext?: (track: Track) => void;
 };
 
 function getMenuAction(track: Track, actions: TrackDownloadActions): MenuAction {
@@ -40,18 +41,26 @@ function getMenuAction(track: Track, actions: TrackDownloadActions): MenuAction 
   return { id: 'download', title: 'Download' };
 }
 
-export function TrackActionMenu({ track, actions }: TrackActionMenuProps): ReactElement {
+export function TrackActionMenu({
+  track,
+  downloadActions,
+  onPlayNext,
+}: TrackActionMenuProps): ReactElement {
   const theme = useTheme();
-  const menuAction = getMenuAction(track, actions);
+  const menuActions: MenuAction[] = [
+    ...(onPlayNext ? [{ id: 'play-next', title: 'Play next' }] : []),
+    ...(downloadActions ? [getMenuAction(track, downloadActions)] : []),
+  ];
 
   function handlePressAction(event: { readonly nativeEvent: { readonly event: string } }): void {
-    if (event.nativeEvent.event === 'download') actions.onDownload(track);
-    if (event.nativeEvent.event === 'remove-download') actions.onRemoveDownload(track);
+    if (event.nativeEvent.event === 'play-next') onPlayNext?.(track);
+    if (event.nativeEvent.event === 'download') downloadActions?.onDownload(track);
+    if (event.nativeEvent.event === 'remove-download') downloadActions?.onRemoveDownload(track);
   }
 
   return (
     <MenuView
-      actions={[menuAction]}
+      actions={menuActions}
       onPressAction={handlePressAction}
       style={{ marginLeft: Spacing.two }}
       testID={`track-actions-${track.id}`}

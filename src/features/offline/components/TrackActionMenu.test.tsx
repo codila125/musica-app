@@ -59,7 +59,7 @@ describe('TrackActionMenu', () => {
     render(
       <TrackActionMenu
         track={TRACK}
-        actions={{
+        downloadActions={{
           allowRemoveDownload: false,
           isDownloaded: () => false,
           isDownloading: () => false,
@@ -74,5 +74,25 @@ describe('TrackActionMenu', () => {
 
     // Then the download action is visible
     expect(screen.getByText('Download')).toBeTruthy();
+  });
+
+  it('plays a track next when that queue action is selected', () => {
+    // Given a track with a play-next action
+    let selectedTrackId = '';
+    render(
+      <TrackActionMenu
+        track={TRACK}
+        onPlayNext={(track) => {
+          selectedTrackId = track.id;
+        }}
+      />,
+    );
+
+    // When Play next is selected from the track menu
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    fireEvent.click(screen.getByText('Play next'));
+
+    // Then the selected track is sent to the player queue
+    expect(selectedTrackId).toBe(TRACK.id);
   });
 });

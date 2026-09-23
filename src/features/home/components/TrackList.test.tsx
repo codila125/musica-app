@@ -75,6 +75,51 @@ describe('TrackList', () => {
     expect(screen.getByText('1:05')).toBeTruthy();
   });
 
+  it('offers a play-next action for a non-current track', () => {
+    // Given a current track and another track in the list
+    let selectedTrackId = '';
+
+    // When Play next is selected from the other track's menu
+    render(
+      <TrackList
+        tracks={[TRACK]}
+        currentTrackId="current-track"
+        isLoadingMore={false}
+        hasMore={false}
+        contentPaddingTop={0}
+        onTrackPress={() => {}}
+        onPlayNext={(track) => {
+          selectedTrackId = track.id;
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    fireEvent.click(screen.getByText('Play next'));
+
+    // Then the selected track is requested as the next track
+    expect(selectedTrackId).toBe(TRACK.id);
+  });
+
+  it('hides the play-next action before a track starts playing', () => {
+    // Given a track list with no current track
+
+    // When the track list renders
+    render(
+      <TrackList
+        tracks={[TRACK]}
+        currentTrackId={null}
+        isLoadingMore={false}
+        hasMore={false}
+        contentPaddingTop={0}
+        onTrackPress={() => {}}
+        onPlayNext={() => {}}
+      />,
+    );
+
+    // Then no track action menu is shown
+    expect(screen.queryByLabelText('Actions for Track One')).toBeNull();
+  });
+
   it('centers the empty state when no tracks are found', () => {
     // Given an empty track list
 

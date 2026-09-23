@@ -31,11 +31,13 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
   const {
     currentTrack,
     isPlaying,
+    queueTracks,
     hasNext,
     hasPrevious,
     seekTo,
     toggleCurrentTrack,
     toggleTrack,
+    playTrackNext,
     playNext,
     playPrevious,
     isShuffled,
@@ -62,6 +64,7 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
         hasMore={false}
         contentPaddingTop={insets.top + TabBarHeight + Spacing.three}
         onTrackPress={toggleTrack}
+        onPlayNext={playTrackNext}
         downloadActions={downloadActions}
       />
       {currentTrack ? (
@@ -74,6 +77,8 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
+          queueTracks={queueTracks}
+          onSelectQueueTrack={toggleTrack}
           downloadAction={{
             isDownloaded: downloads.isDownloaded(currentTrack),
             isDownloading: downloads.isDownloading(currentTrack),

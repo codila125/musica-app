@@ -34,12 +34,14 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
   const {
     currentTrack,
     isPlaying,
+    queueTracks,
     hasNext,
     hasPrevious,
     isShuffled,
     seekTo,
     toggleCurrentTrack,
     toggleTrack,
+    playTrackNext,
     playNext,
     playPrevious,
     toggleShuffle,
@@ -109,6 +111,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           contentPaddingTop={contentPaddingTop}
           onLoadMore={loadMore}
           onTrackPress={toggleTrack}
+          onPlayNext={playTrackNext}
           downloadActions={downloadActions}
         />
       )}
@@ -128,6 +131,8 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
+          queueTracks={queueTracks}
+          onSelectQueueTrack={toggleTrack}
           downloadAction={{
             isDownloaded: downloads.isDownloaded(currentTrack),
             isDownloading: downloads.isDownloading(currentTrack),

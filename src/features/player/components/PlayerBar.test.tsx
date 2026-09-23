@@ -12,6 +12,13 @@ const TRACK: Track = {
   durationMs: 1000,
 };
 
+const NEXT_TRACK: Track = {
+  id: 'track-2',
+  uri: 'file:///music/track-2.mp3',
+  title: 'Track Two',
+  durationMs: 1000,
+};
+
 const originalFetch = globalThis.fetch;
 
 afterEach(() => {
@@ -19,6 +26,111 @@ afterEach(() => {
 });
 
 describe('PlayerBar', () => {
+  it('shows the upcoming tracks from the player queue', () => {
+    // Given a player bar with one upcoming track
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying={false}
+        currentTime={0}
+        duration={1}
+        hasNext
+        hasPrevious={false}
+        queueTracks={[TRACK, NEXT_TRACK]}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+        onSelectQueueTrack={() => {}}
+      />,
+    );
+
+    // When the Up Next control is opened
+    fireEvent.click(screen.getByLabelText('Open Up Next'));
+
+    // Then the current and upcoming tracks are visible
+    expect(screen.getByTestId('lyrics-panel')).toBeTruthy();
+    expect(screen.queryByTestId('up-next-sheet')).toBeNull();
+    expect(screen.getByText('Currently playing')).toBeTruthy();
+    expect(screen.getByText('Next in queue')).toBeTruthy();
+    expect(screen.getByText('Track Two')).toBeTruthy();
+  });
+
+  it('plays a selected upcoming track and collapses the shared panel', () => {
+    // Given the Up Next content open in the lyrics panel
+    let selectedTrackId = '';
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying
+        currentTime={0}
+        duration={1}
+        hasNext
+        hasPrevious={false}
+        queueTracks={[TRACK, NEXT_TRACK]}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+        onSelectQueueTrack={(track) => {
+          selectedTrackId = track.id;
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Open Up Next'));
+
+    // When the upcoming track is selected
+    fireEvent.click(screen.getByLabelText('Play Track Two'));
+
+    // Then the player selects it and closes the panel
+    expect(selectedTrackId).toBe(NEXT_TRACK.id);
+    expect(screen.queryByTestId('lyrics-panel')).toBeNull();
+  });
+
+  it('places the queue button left of elapsed time and separates the progress row', () => {
+    // Given a player bar with queue and download controls
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying
+        currentTime={0}
+        duration={1}
+        hasNext
+        hasPrevious={false}
+        queueTracks={[TRACK, NEXT_TRACK]}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+        onSelectQueueTrack={() => {}}
+        downloadAction={{
+          isDownloaded: false,
+          isDownloading: false,
+          onDownload: () => {},
+        }}
+      />,
+    );
+
+    // When the elapsed time, queue button and download button are inspected
+    const elapsedTime = screen.getByTestId('playback-start-time');
+    const queueControl = screen.getByTestId('queue-control');
+    const downloadControl = screen.getByTestId('download-control');
+    const progressRow = screen.getByTestId('playback-progress-row');
+    const queueButton = screen.getByLabelText('Open Up Next');
+
+    // Then the queue sits left of elapsed time and the progress row has more separation
+    expect(queueControl.parentElement).toBe(elapsedTime.parentElement);
+    expect(Array.from(elapsedTime.parentElement?.children ?? []).indexOf(queueControl)).toBe(0);
+    expect(Array.from(elapsedTime.parentElement?.children ?? []).indexOf(elapsedTime)).toBe(1);
+    expect(getComputedStyle(queueControl).marginRight).toBe(
+      getComputedStyle(downloadControl).marginLeft,
+    );
+    expect(getComputedStyle(queueButton).width).toBe('28px');
+    expect(getComputedStyle(queueButton).height).toBe('28px');
+    expect(getComputedStyle(progressRow).marginTop).toBe('16px');
+    expect(getComputedStyle(screen.getByTestId('lyrics-toggle')).alignSelf).toBe('center');
+  });
+
   it('shows the artist beneath the song title', () => {
     // Given a player bar with a track artist
     const track = { ...TRACK, artist: 'Artist One' };

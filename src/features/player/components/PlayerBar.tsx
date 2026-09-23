@@ -1,6 +1,6 @@
 import { GlassView } from 'expo-glass-effect';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DownloadButton } from '@/features/offline/components/DownloadButton';
 import type { TrackDownloadAction } from '@/features/offline/offline.types';
@@ -13,6 +13,7 @@ import type { Track } from '@/shared/types/track';
 import { formatDuration } from '@/shared/utils/format-duration';
 import { LyricsPanel } from './LyricsPanel';
 import { PlayerProgress } from './PlayerProgress';
+import { UpNextPanel } from './UpNextPanel';
 
 export type PlayerBarProps = {
   readonly track: Track;
@@ -25,6 +26,8 @@ export type PlayerBarProps = {
   readonly onPressPlayPause: () => void;
   readonly onPressNext: () => void;
   readonly onPressPrevious: () => void;
+  readonly queueTracks?: readonly Track[];
+  readonly onSelectQueueTrack?: (track: Track) => void;
   readonly downloadAction?: TrackDownloadAction;
 };
 
@@ -39,28 +42,32 @@ export function PlayerBar({
   onPressPlayPause,
   onPressNext,
   onPressPrevious,
+  queueTracks,
+  onSelectQueueTrack,
   downloadAction,
 }: PlayerBarProps) {
   const theme = useTheme();
   const [pendingSeek, setPendingSeek] = useState<number | null>(null);
-  const [isLyricsExpanded, setIsLyricsExpanded] = useState(false);
+  const [expandedPanel, setExpandedPanel] = useState<'lyrics' | 'queue' | null>(null);
   const [lyrics, setLyrics] = useState<string | null | undefined>(track.lyrics);
   const [isLoadingLyrics, setIsLoadingLyrics] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
   const trackIdRef = useRef(track.id);
+  const isLyricsExpanded = expandedPanel === 'lyrics';
+  const isPanelExpanded = expandedPanel !== null;
 
   useEffect(() => {
     if (trackIdRef.current === track.id) return;
     trackIdRef.current = track.id;
     pendingSeekRef.current = null;
     setPendingSeek(null);
-    setIsLyricsExpanded(false);
+    setExpandedPanel(null);
     setLyrics(track.lyrics);
     setIsLoadingLyrics(false);
   }, [track.id, track.lyrics]);
 
   useEffect(() => {
-    if (!isLyricsExpanded || lyrics !== undefined) return;
+    if (expandedPanel !== 'lyrics' || lyrics !== undefined) return;
 
     let isActive = true;
     setIsLoadingLyrics(true);
@@ -73,7 +80,7 @@ export function PlayerBar({
     return () => {
       isActive = false;
     };
-  }, [isLyricsExpanded, lyrics, track]);
+  }, [expandedPanel, lyrics, track]);
 
   function handleProgressChange(seconds: number): void {
     pendingSeekRef.current = seconds;
@@ -88,6 +95,27 @@ export function PlayerBar({
   }
 
   const displayedCurrentTime = pendingSeek ?? currentTime;
+  const upcomingTracks = useMemo(() => {
+    const currentTrackIndex = queueTracks?.findIndex((queuedTrack) => queuedTrack.id === track.id);
+    return !queueTracks || currentTrackIndex === undefined || currentTrackIndex === -1
+      ? []
+      : queueTracks.slice(currentTrackIndex + 1);
+  }, [queueTracks, track.id]);
+  const expandedContent =
+    expandedPanel === 'lyrics' ? (
+      <LyricsPanel lyrics={lyrics} isLoading={isLoadingLyrics} />
+    ) : expandedPanel === 'queue' && queueTracks && onSelectQueueTrack ? (
+      <LyricsPanel>
+        <UpNextPanel
+          currentTrack={track}
+          upcomingTracks={upcomingTracks}
+          onSelectTrack={(selectedTrack) => {
+            onSelectQueueTrack(selectedTrack);
+            setExpandedPanel(null);
+          }}
+        />
+      </LyricsPanel>
+    ) : null;
 
   return (
     <GlassView
@@ -96,24 +124,30 @@ export function PlayerBar({
     >
       <Pressable
         testID="lyrics-toggle"
-        onPress={() => setIsLyricsExpanded((expanded) => !expanded)}
+        onPress={() => setExpandedPanel((panel) => (panel === null ? 'lyrics' : null))}
         hitSlop={Spacing.two}
         accessibilityRole="button"
-        accessibilityLabel={isLyricsExpanded ? 'Hide lyrics' : 'Show lyrics'}
+        accessibilityLabel={
+          isLyricsExpanded
+            ? 'Hide lyrics'
+            : expandedPanel === 'queue'
+              ? 'Collapse player panel'
+              : 'Show lyrics'
+        }
         style={styles.lyricsToggle}
       >
         <SymbolView
           name={{
-            ios: isLyricsExpanded ? 'chevron.down' : 'chevron.up',
-            android: isLyricsExpanded ? 'expand_more' : 'expand_less',
-            web: isLyricsExpanded ? 'expand_more' : 'expand_less',
+            ios: isPanelExpanded ? 'chevron.down' : 'chevron.up',
+            android: isPanelExpanded ? 'expand_more' : 'expand_less',
+            web: isPanelExpanded ? 'expand_more' : 'expand_less',
           }}
           size={18}
           style={styles.lyricsArrow}
           tintColor={theme.text}
         />
       </Pressable>
-      {isLyricsExpanded ? <LyricsPanel lyrics={lyrics} isLoading={isLoadingLyrics} /> : null}
+      {expandedContent}
       <View style={styles.content}>
         <TrackArtwork track={track} />
         <View style={styles.title}>
@@ -173,8 +207,31 @@ export function PlayerBar({
           </Pressable>
         </View>
       </View>
-      <View accessible accessibilityLabel="Playback progress" style={styles.progress}>
-        <ThemedText type="small" themeColor="textSecondary">
+      <View
+        testID="playback-progress-row"
+        accessible
+        accessibilityLabel="Playback progress"
+        style={styles.progress}
+      >
+        {queueTracks && onSelectQueueTrack ? (
+          <View testID="queue-control" style={styles.queueControl}>
+            <Pressable
+              testID="up-next-toggle"
+              onPress={() => setExpandedPanel((panel) => (panel === 'queue' ? null : 'queue'))}
+              hitSlop={Spacing.two}
+              accessibilityRole="button"
+              accessibilityLabel={expandedPanel === 'queue' ? 'Hide Up Next' : 'Open Up Next'}
+              style={styles.queueButton}
+            >
+              <SymbolView
+                name={{ ios: 'list.bullet', android: 'queue_music', web: 'queue_music' }}
+                size={28}
+                tintColor={theme.text}
+              />
+            </Pressable>
+          </View>
+        ) : null}
+        <ThemedText testID="playback-start-time" type="small" themeColor="textSecondary">
           {formatDuration(displayedCurrentTime * 1000)}
         </ThemedText>
         <PlayerProgress
@@ -237,11 +294,21 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'center',
     gap: Spacing.one,
+    marginTop: Spacing.three,
     minHeight: 24,
   },
   slider: {
     flex: 1,
     height: 24,
+  },
+  queueControl: {
+    marginRight: Spacing.two,
+  },
+  queueButton: {
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   downloadControl: {
     marginLeft: Spacing.two,

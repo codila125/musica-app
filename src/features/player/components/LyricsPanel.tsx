@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -17,9 +18,10 @@ export function lyricsPanelHeight(contentHeight: number): number {
 type LyricsPanelProps = {
   readonly lyrics?: string | null;
   readonly isLoading?: boolean;
+  readonly children?: ReactNode;
 };
 
-export function LyricsPanel({ lyrics, isLoading = false }: LyricsPanelProps) {
+export function LyricsPanel({ lyrics, isLoading = false, children }: LyricsPanelProps) {
   const [contentHeight, setContentHeight] = useState(0);
   const text = isLoading ? 'Loading lyrics…' : lyrics?.trim() || 'No lyrics found';
 
@@ -33,9 +35,11 @@ export function LyricsPanel({ lyrics, isLoading = false }: LyricsPanelProps) {
         contentContainerStyle={styles.content}
         onContentSizeChange={(_width, height) => setContentHeight(height)}
       >
-        <ThemedText type="small" style={styles.text}>
-          {text}
-        </ThemedText>
+        {children ?? (
+          <ThemedText type="small" style={styles.text}>
+            {text}
+          </ThemedText>
+        )}
       </ScrollView>
     </View>
   );

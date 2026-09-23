@@ -14,3 +14,26 @@ export function stepQueue(
 
   return queue[index + step] ?? null;
 }
+
+export function moveTrackNext(
+  queue: readonly Track[],
+  currentTrackId: string,
+  nextTrackId: string,
+): readonly Track[] {
+  if (currentTrackId === nextTrackId) return queue;
+
+  const currentIndex = queue.findIndex((track) => track.id === currentTrackId);
+  const nextIndex = queue.findIndex((track) => track.id === nextTrackId);
+  const nextTrack = queue[nextIndex];
+  if (currentIndex === -1 || nextIndex === -1 || !nextTrack) return queue;
+  if (nextIndex === currentIndex + 1) return queue;
+
+  const reorderedQueue = [...queue.slice(0, nextIndex), ...queue.slice(nextIndex + 1)];
+  const reorderedCurrentIndex = reorderedQueue.findIndex((track) => track.id === currentTrackId);
+
+  return [
+    ...reorderedQueue.slice(0, reorderedCurrentIndex + 1),
+    nextTrack,
+    ...reorderedQueue.slice(reorderedCurrentIndex + 1),
+  ];
+}

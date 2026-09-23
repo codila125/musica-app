@@ -202,6 +202,29 @@ describe('usePlayer', () => {
     expect(result.current.currentTrack?.id).toBe('first');
   });
 
+  it('moves a selected track to the front of the upcoming queue', () => {
+    // Given the first of three tracks playing
+    const first = makeTrack('first');
+    const second = makeTrack('second');
+    const third = makeTrack('third');
+    const { result } = renderHook(() => usePlayer([first, second, third], 'local'), {
+      wrapper: PlayerProvider,
+    });
+    act(() => result.current.toggleTrack(first));
+
+    // When the third track is marked to play next
+    act(() => result.current.playTrackNext(third));
+
+    // Then it becomes the next track in the shared playback queue
+    expect(result.current.queueTracks.map((track) => track.id)).toEqual([
+      'first',
+      'third',
+      'second',
+    ]);
+    act(() => result.current.playNext());
+    expect(result.current.currentTrack?.id).toBe('third');
+  });
+
   it('advances when the current track finishes', () => {
     // Given the first track is playing
     const first = makeTrack('first');

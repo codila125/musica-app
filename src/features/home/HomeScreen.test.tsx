@@ -29,6 +29,7 @@ type SortState = {
 type PlayerState = {
   readonly currentTrack: Track | null;
   readonly isPlaying: boolean;
+  readonly queueTracks: readonly Track[];
   readonly currentTime: number;
   readonly duration: number;
   readonly hasNext: boolean;
@@ -38,6 +39,7 @@ type PlayerState = {
   readonly toggleCurrentTrack: () => void;
   readonly toggleShuffle: () => void;
   readonly toggleTrack: () => void;
+  readonly playTrackNext: () => void;
   readonly playNext: () => void;
   readonly playPrevious: () => void;
 };
@@ -76,6 +78,7 @@ beforeEach(() => {
   playerState = {
     currentTrack: null,
     isPlaying: false,
+    queueTracks: [],
     currentTime: 0,
     duration: 0,
     hasNext: false,
@@ -85,6 +88,7 @@ beforeEach(() => {
     toggleCurrentTrack: () => {},
     toggleShuffle: () => {},
     toggleTrack: () => {},
+    playTrackNext: () => {},
     playNext: () => {},
     playPrevious: () => {},
   };

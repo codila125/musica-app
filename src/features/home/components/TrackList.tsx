@@ -17,6 +17,7 @@ type TrackListProps = {
   readonly contentPaddingTop: number;
   readonly onLoadMore?: () => void;
   readonly onTrackPress: (track: Track) => void;
+  readonly onPlayNext?: (track: Track) => void;
   readonly downloadActions?: TrackDownloadActions;
 };
 
@@ -24,11 +25,13 @@ const TrackRow = memo(function TrackRow({
   track,
   isCurrent,
   onTrackPress,
+  onPlayNext,
   downloadActions,
 }: {
   readonly track: Track;
   readonly isCurrent: boolean;
   readonly onTrackPress: (track: Track) => void;
+  readonly onPlayNext?: (track: Track) => void;
   readonly downloadActions?: TrackDownloadActions;
 }) {
   return (
@@ -51,7 +54,9 @@ const TrackRow = memo(function TrackRow({
           {formatDuration(track.durationMs)}
         </ThemedText>
       </Pressable>
-      {downloadActions ? <TrackActionMenu track={track} actions={downloadActions} /> : null}
+      {downloadActions || onPlayNext ? (
+        <TrackActionMenu track={track} downloadActions={downloadActions} onPlayNext={onPlayNext} />
+      ) : null}
     </View>
   );
 });
@@ -68,18 +73,25 @@ export const TrackList = memo(function TrackList({
   contentPaddingTop,
   onLoadMore,
   onTrackPress,
+  onPlayNext,
   downloadActions,
 }: TrackListProps) {
   const renderItem = useCallback(
-    ({ item }: { readonly item: Track }) => (
-      <TrackRow
-        track={item}
-        isCurrent={item.id === currentTrackId}
-        onTrackPress={onTrackPress}
-        downloadActions={downloadActions}
-      />
-    ),
-    [currentTrackId, downloadActions, onTrackPress],
+    ({ item }: { readonly item: Track }) => {
+      const isCurrent = item.id === currentTrackId;
+      const canPlayNext = currentTrackId !== null && !isCurrent;
+
+      return (
+        <TrackRow
+          track={item}
+          isCurrent={isCurrent}
+          onTrackPress={onTrackPress}
+          onPlayNext={canPlayNext ? onPlayNext : undefined}
+          downloadActions={downloadActions}
+        />
+      );
+    },
+    [currentTrackId, downloadActions, onPlayNext, onTrackPress],
   );
 
   return (

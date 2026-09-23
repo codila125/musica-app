@@ -15,6 +15,7 @@ import {
 export type Player = {
   readonly currentTrack: Track | null;
   readonly isPlaying: boolean;
+  readonly queueTracks: readonly Track[];
   readonly currentTime: number;
   readonly duration: number;
   readonly hasNext: boolean;
@@ -24,6 +25,7 @@ export type Player = {
   readonly toggleCurrentTrack: () => void;
   readonly toggleShuffle: () => void;
   readonly toggleTrack: (track: Track) => void;
+  readonly playTrackNext: (track: Track) => void;
   readonly playNext: () => void;
   readonly playPrevious: () => void;
 };
@@ -83,6 +85,12 @@ export function usePlayerControls(
     },
     [sharedPlayer.toggleTrack, sourceKey],
   );
+  const playTrackNext = useCallback(
+    (track: Track): void => {
+      sharedPlayer.playTrackNext(track, sourceKey);
+    },
+    [sharedPlayer.playTrackNext, sourceKey],
+  );
   const toggleShuffle = useCallback((): void => {
     const nextIsShuffled = !isShuffled;
     setIsShuffled(nextIsShuffled);
@@ -101,6 +109,7 @@ export function usePlayerControls(
   return {
     currentTrack: sharedPlayer.currentTrack,
     isPlaying: sharedPlayer.isPlaying,
+    queueTracks: sharedPlayer.queueTracks,
     hasNext: sharedPlayer.hasNext,
     hasPrevious: sharedPlayer.hasPrevious,
     isShuffled,
@@ -108,6 +117,7 @@ export function usePlayerControls(
     toggleCurrentTrack: sharedPlayer.toggleCurrentTrack,
     toggleShuffle,
     toggleTrack,
+    playTrackNext,
     playNext,
     playPrevious,
   };
