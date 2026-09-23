@@ -49,3 +49,42 @@ export function removeUpcomingTrack(
 
   return [...queue.slice(0, trackIndex), ...queue.slice(trackIndex + 1)];
 }
+
+export function moveTrackToIndex(
+  tracks: readonly Track[],
+  trackId: string,
+  targetIndex: number,
+): readonly Track[] {
+  const currentIndex = tracks.findIndex((track) => track.id === trackId);
+  if (
+    currentIndex === -1 ||
+    !Number.isInteger(targetIndex) ||
+    targetIndex < 0 ||
+    targetIndex >= tracks.length ||
+    currentIndex === targetIndex
+  ) {
+    return tracks;
+  }
+
+  const nextTracks = [...tracks];
+  const [track] = nextTracks.splice(currentIndex, 1);
+  if (!track) return tracks;
+  nextTracks.splice(targetIndex, 0, track);
+  return nextTracks;
+}
+
+export function moveUpcomingTrack(
+  queue: readonly Track[],
+  currentTrackId: string,
+  trackIdToMove: string,
+  targetIndex: number,
+): readonly Track[] {
+  const currentIndex = queue.findIndex((track) => track.id === currentTrackId);
+  if (currentIndex === -1) return queue;
+
+  const upcomingTracks = queue.slice(currentIndex + 1);
+  const nextUpcomingTracks = moveTrackToIndex(upcomingTracks, trackIdToMove, targetIndex);
+  if (nextUpcomingTracks === upcomingTracks) return queue;
+
+  return [...queue.slice(0, currentIndex + 1), ...nextUpcomingTracks];
+}

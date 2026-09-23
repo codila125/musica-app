@@ -56,6 +56,40 @@ describe('PlayerBar', () => {
     expect(screen.getByText('Track Two')).toBeTruthy();
   });
 
+  it('disables queue scrolling while the drag handle is active', () => {
+    // Given the Up Next panel open in its shared scroll container
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying
+        currentTime={0}
+        duration={1}
+        hasNext
+        hasPrevious={false}
+        queueTracks={[TRACK, NEXT_TRACK]}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+        onSelectQueueTrack={() => {}}
+        onReorderQueueTrack={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Open Up Next'));
+    const dragHandle = screen.getByLabelText('Reorder Track Two');
+    const scrollView = screen.getByTestId('lyrics-scroll');
+    const touch = { identifier: 1, pageX: 0, pageY: 0, target: dragHandle };
+
+    // When the user starts dragging from the queue handle
+    fireEvent.touchStart(dragHandle, { touches: [touch], changedTouches: [touch] });
+
+    // Then the parent scroll view is disabled for the duration of the drag
+    expect(getComputedStyle(scrollView).touchAction).toBe('none');
+
+    fireEvent.touchEnd(dragHandle, { touches: [], changedTouches: [touch] });
+    expect(getComputedStyle(scrollView).touchAction).not.toBe('none');
+  });
+
   it('plays a selected upcoming track and collapses the shared panel', () => {
     // Given the Up Next content open in the lyrics panel
     let selectedTrackId = '';

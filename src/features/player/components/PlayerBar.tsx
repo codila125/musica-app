@@ -1,6 +1,6 @@
 import { GlassView } from 'expo-glass-effect';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DownloadButton } from '@/features/offline/components/DownloadButton';
 import type { TrackDownloadAction } from '@/features/offline/offline.types';
@@ -29,6 +29,7 @@ export type PlayerBarProps = {
   readonly queueTracks?: readonly Track[];
   readonly onSelectQueueTrack?: (track: Track) => void;
   readonly onRemoveQueueTrack?: (track: Track) => void;
+  readonly onReorderQueueTrack?: (track: Track, targetIndex: number) => void;
   readonly downloadAction?: TrackDownloadAction;
 };
 
@@ -46,11 +47,15 @@ export function PlayerBar({
   queueTracks,
   onSelectQueueTrack,
   onRemoveQueueTrack,
+  onReorderQueueTrack,
   downloadAction,
 }: PlayerBarProps) {
   const theme = useTheme();
   const [pendingSeek, setPendingSeek] = useState<number | null>(null);
   const [expandedPanel, setExpandedPanel] = useState<'lyrics' | 'queue' | null>(null);
+  const [isQueueDragging, setIsQueueDragging] = useState(false);
+  const [queueDragPositionY, setQueueDragPositionY] = useState<number | null>(null);
+  const [queueAutoScrollOffset, setQueueAutoScrollOffset] = useState(0);
   const [lyrics, setLyrics] = useState<string | null | undefined>(track.lyrics);
   const [isLoadingLyrics, setIsLoadingLyrics] = useState(false);
   const pendingSeekRef = useRef<number | null>(null);
@@ -64,6 +69,9 @@ export function PlayerBar({
     pendingSeekRef.current = null;
     setPendingSeek(null);
     setExpandedPanel(null);
+    setIsQueueDragging(false);
+    setQueueDragPositionY(null);
+    setQueueAutoScrollOffset(0);
     setLyrics(track.lyrics);
     setIsLoadingLyrics(false);
   }, [track.id, track.lyrics]);
@@ -96,6 +104,23 @@ export function PlayerBar({
     if (seconds !== null) onSeek(seconds);
   }
 
+  const handleQueueDragStateChange = useCallback((isDragging: boolean): void => {
+    setIsQueueDragging(isDragging);
+    if (!isDragging) {
+      setQueueDragPositionY(null);
+      setQueueAutoScrollOffset(0);
+    }
+  }, []);
+
+  const handleQueueDragPositionChange = useCallback((pageY: number | null): void => {
+    setQueueDragPositionY(pageY);
+    if (pageY === null) setQueueAutoScrollOffset(0);
+  }, []);
+
+  const handleQueueAutoScroll = useCallback((offsetDelta: number): void => {
+    setQueueAutoScrollOffset((offset) => offset + offsetDelta);
+  }, []);
+
   const displayedCurrentTime = pendingSeek ?? currentTime;
   const upcomingTracks = useMemo(() => {
     const currentTrackIndex = queueTracks?.findIndex((queuedTrack) => queuedTrack.id === track.id);
@@ -107,11 +132,19 @@ export function PlayerBar({
     expandedPanel === 'lyrics' ? (
       <LyricsPanel lyrics={lyrics} isLoading={isLoadingLyrics} />
     ) : expandedPanel === 'queue' && queueTracks && onSelectQueueTrack ? (
-      <LyricsPanel>
+      <LyricsPanel
+        scrollEnabled={!isQueueDragging}
+        dragPositionY={queueDragPositionY}
+        onAutoScroll={handleQueueAutoScroll}
+      >
         <UpNextPanel
           currentTrack={track}
           upcomingTracks={upcomingTracks}
           onRemoveTrack={onRemoveQueueTrack}
+          onReorderTrack={onReorderQueueTrack}
+          onDragStateChange={handleQueueDragStateChange}
+          onDragPositionChange={handleQueueDragPositionChange}
+          autoScrollOffset={queueAutoScrollOffset}
           onSelectTrack={(selectedTrack) => {
             onSelectQueueTrack(selectedTrack);
             setExpandedPanel(null);

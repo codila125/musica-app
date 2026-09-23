@@ -1,28 +1,102 @@
 import { SymbolView } from 'expo-symbols';
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
+import { moveTrackToIndex } from '../queue.service';
+
+const QUEUE_ROW_HEIGHT = 64;
 
 type UpNextPanelProps = {
   readonly currentTrack: Track;
   readonly upcomingTracks: readonly Track[];
   readonly onSelectTrack: (track: Track) => void;
   readonly onRemoveTrack?: (track: Track) => void;
+  readonly onReorderTrack?: (track: Track, targetIndex: number) => void;
+  readonly onDragStateChange?: (isDragging: boolean) => void;
+  readonly onDragPositionChange?: (pageY: number | null) => void;
+  readonly autoScrollOffset?: number;
 };
+
+type QueueDragHandlers = {
+  readonly onStart: (trackId: string, pageY: number) => void;
+  readonly onMove: (trackId: string, deltaY: number, pageY: number) => void;
+  readonly onEnd: (trackId: string) => void;
+  readonly onAccessibleMove: (trackId: string, direction: -1 | 1) => void;
+};
+
+function QueueDragHandle({
+  track,
+  handlers,
+}: {
+  readonly track: Track;
+  readonly handlers: QueueDragHandlers;
+}): ReactElement {
+  const { onStart, onMove, onEnd } = handlers;
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: (_event, gestureState) => onStart(track.id, gestureState.moveY),
+        onPanResponderMove: (_event, gestureState) =>
+          onMove(track.id, gestureState.dy, gestureState.moveY),
+        onPanResponderRelease: () => onEnd(track.id),
+        onPanResponderTerminate: () => onEnd(track.id),
+      }),
+    [onEnd, onMove, onStart, track.id],
+  );
+  const theme = useTheme();
+
+  return (
+    <View
+      {...panResponder.panHandlers}
+      testID={`queue-drag-handle-${track.id}`}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={`Reorder ${track.title}`}
+      accessibilityHint="Drag to reorder, or use the move up and move down actions"
+      accessibilityActions={[
+        { name: 'decrement', label: 'Move up' },
+        { name: 'increment', label: 'Move down' },
+      ]}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'decrement') {
+          handlers.onAccessibleMove(track.id, -1);
+        } else if (event.nativeEvent.actionName === 'increment') {
+          handlers.onAccessibleMove(track.id, 1);
+        }
+      }}
+      style={styles.dragHandle}
+    >
+      <SymbolView
+        name={{ ios: 'line.3.horizontal', android: 'drag_indicator', web: 'drag_indicator' }}
+        size={20}
+        tintColor={theme.textSecondary}
+      />
+    </View>
+  );
+}
 
 function QueueTrackRow({
   track,
   onPress,
   onRemove,
+  dragHandlers,
+  isDragging = false,
+  dragOffsetY = 0,
 }: {
   readonly track: Track;
   readonly onPress?: () => void;
   readonly onRemove?: () => void;
+  readonly dragHandlers?: QueueDragHandlers;
+  readonly isDragging?: boolean;
+  readonly dragOffsetY?: number;
 }): ReactElement {
   const theme = useTheme();
   const content = (
@@ -42,7 +116,15 @@ function QueueTrackRow({
   );
 
   return (
-    <View style={styles.trackRow}>
+    <View
+      testID={`queue-track-row-${track.id}`}
+      style={[
+        styles.trackRow,
+        isDragging && styles.draggingRow,
+        isDragging && { transform: [{ translateY: dragOffsetY }] },
+      ]}
+    >
+      {dragHandlers ? <QueueDragHandle track={track} handlers={dragHandlers} /> : null}
       {onPress ? (
         <Pressable
           accessibilityRole="button"
@@ -79,7 +161,154 @@ export function UpNextPanel({
   upcomingTracks,
   onSelectTrack,
   onRemoveTrack,
+  onReorderTrack,
+  onDragStateChange,
+  onDragPositionChange,
+  autoScrollOffset = 0,
 }: UpNextPanelProps): ReactElement {
+  const [displayTracks, setDisplayTracks] = useState(upcomingTracks);
+  const [draggedTrackId, setDraggedTrackId] = useState<string | null>(null);
+  const [dragOffsetY, setDragOffsetY] = useState(0);
+  const displayTracksRef = useRef(upcomingTracks);
+  const draggedTrackIdRef = useRef<string | null>(null);
+  const dragOriginIndexRef = useRef<number | null>(null);
+  const dragOriginAutoScrollOffsetRef = useRef(autoScrollOffset);
+  const dragDistanceRef = useRef(0);
+  const autoScrollOffsetRef = useRef(autoScrollOffset);
+  autoScrollOffsetRef.current = autoScrollOffset;
+
+  useEffect(() => {
+    displayTracksRef.current = upcomingTracks;
+    draggedTrackIdRef.current = null;
+    dragOriginIndexRef.current = null;
+    dragOriginAutoScrollOffsetRef.current = autoScrollOffsetRef.current;
+    dragDistanceRef.current = 0;
+    setDisplayTracks(upcomingTracks);
+    setDraggedTrackId(null);
+    setDragOffsetY(0);
+    onDragStateChange?.(false);
+    onDragPositionChange?.(null);
+  }, [onDragPositionChange, onDragStateChange, upcomingTracks]);
+
+  const handleDragStart = useCallback(
+    (trackId: string, pageY: number): void => {
+      const startIndex = displayTracksRef.current.findIndex((track) => track.id === trackId);
+      if (startIndex === -1) return;
+
+      draggedTrackIdRef.current = trackId;
+      dragOriginIndexRef.current = startIndex;
+      dragOriginAutoScrollOffsetRef.current = autoScrollOffsetRef.current;
+      dragDistanceRef.current = 0;
+      setDraggedTrackId(trackId);
+      setDragOffsetY(0);
+      onDragStateChange?.(true);
+      onDragPositionChange?.(pageY);
+    },
+    [onDragPositionChange, onDragStateChange],
+  );
+
+  const moveDisplayedTrack = useCallback((trackId: string, targetIndex: number): boolean => {
+    const tracks = displayTracksRef.current;
+    const nextTracks = moveTrackToIndex(tracks, trackId, targetIndex);
+    if (nextTracks === tracks) return false;
+
+    displayTracksRef.current = nextTracks;
+    setDisplayTracks(nextTracks);
+    return true;
+  }, []);
+
+  const updateDraggedTrackPosition = useCallback(
+    (trackId: string, effectiveDeltaY: number): void => {
+      const startIndex = dragOriginIndexRef.current;
+      if (draggedTrackIdRef.current !== trackId || startIndex === null) return;
+
+      const targetIndex = Math.max(
+        0,
+        Math.min(
+          displayTracksRef.current.length - 1,
+          startIndex + Math.round(effectiveDeltaY / QUEUE_ROW_HEIGHT),
+        ),
+      );
+      moveDisplayedTrack(trackId, targetIndex);
+      setDragOffsetY(effectiveDeltaY - (targetIndex - startIndex) * QUEUE_ROW_HEIGHT);
+    },
+    [moveDisplayedTrack],
+  );
+
+  const handleDragMove = useCallback(
+    (trackId: string, deltaY: number, pageY: number): void => {
+      if (draggedTrackIdRef.current !== trackId) return;
+
+      dragDistanceRef.current = deltaY;
+      const scrollDelta = autoScrollOffsetRef.current - dragOriginAutoScrollOffsetRef.current;
+      updateDraggedTrackPosition(trackId, deltaY + scrollDelta);
+      onDragPositionChange?.(pageY);
+    },
+    [onDragPositionChange, updateDraggedTrackPosition],
+  );
+
+  useEffect(() => {
+    const draggedTrackId = draggedTrackIdRef.current;
+    if (!draggedTrackId) return;
+
+    const scrollDelta = autoScrollOffset - dragOriginAutoScrollOffsetRef.current;
+    updateDraggedTrackPosition(draggedTrackId, dragDistanceRef.current + scrollDelta);
+  }, [autoScrollOffset, updateDraggedTrackPosition]);
+
+  const handleDragEnd = useCallback(
+    (trackId: string): void => {
+      const draggedId = draggedTrackIdRef.current;
+      const startIndex = dragOriginIndexRef.current;
+      if (draggedId === trackId && startIndex !== null) {
+        const scrollDelta = autoScrollOffsetRef.current - dragOriginAutoScrollOffsetRef.current;
+        updateDraggedTrackPosition(trackId, dragDistanceRef.current + scrollDelta);
+      }
+      const targetIndex = displayTracksRef.current.findIndex((track) => track.id === trackId);
+      const draggedTrack = displayTracksRef.current[targetIndex];
+
+      draggedTrackIdRef.current = null;
+      dragOriginIndexRef.current = null;
+      dragDistanceRef.current = 0;
+      setDraggedTrackId(null);
+      setDragOffsetY(0);
+      onDragStateChange?.(false);
+      onDragPositionChange?.(null);
+
+      if (
+        draggedId !== trackId ||
+        startIndex === null ||
+        targetIndex === -1 ||
+        targetIndex === startIndex ||
+        !draggedTrack
+      ) {
+        return;
+      }
+      onReorderTrack?.(draggedTrack, targetIndex);
+    },
+    [onDragPositionChange, onDragStateChange, onReorderTrack, updateDraggedTrackPosition],
+  );
+
+  const handleAccessibleMove = useCallback(
+    (trackId: string, direction: -1 | 1): void => {
+      const currentIndex = displayTracksRef.current.findIndex((track) => track.id === trackId);
+      const targetIndex = currentIndex + direction;
+      if (currentIndex === -1 || !moveDisplayedTrack(trackId, targetIndex)) return;
+
+      const movedTrack = displayTracksRef.current[targetIndex];
+      if (movedTrack) onReorderTrack?.(movedTrack, targetIndex);
+    },
+    [moveDisplayedTrack, onReorderTrack],
+  );
+
+  const dragHandlers = onReorderTrack
+    ? {
+        onStart: handleDragStart,
+        onMove: handleDragMove,
+        onEnd: handleDragEnd,
+        onAccessibleMove: handleAccessibleMove,
+      }
+    : undefined;
+
   return (
     <View testID="up-next-content">
       <ThemedText type="smallBold" themeColor="textSecondary">
@@ -89,13 +318,16 @@ export function UpNextPanel({
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.nextHeading}>
         Next in queue
       </ThemedText>
-      {upcomingTracks.length > 0 ? (
-        upcomingTracks.map((track) => (
+      {displayTracks.length > 0 ? (
+        displayTracks.map((track) => (
           <QueueTrackRow
             key={track.id}
             track={track}
             onPress={() => onSelectTrack(track)}
             onRemove={onRemoveTrack ? () => onRemoveTrack(track) : undefined}
+            dragHandlers={dragHandlers}
+            isDragging={draggedTrackId === track.id}
+            dragOffsetY={dragOffsetY}
           />
         ))
       ) : (
@@ -109,15 +341,24 @@ export function UpNextPanel({
 
 const styles = StyleSheet.create({
   trackRow: {
-    minHeight: 64,
+    minHeight: QUEUE_ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,
   },
+  draggingRow: {
+    opacity: 0.65,
+  },
+  dragHandle: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   trackContent: {
     flex: 1,
     minWidth: 0,
-    minHeight: 64,
+    minHeight: QUEUE_ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,

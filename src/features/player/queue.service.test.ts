@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
-import { moveTrackNext, removeUpcomingTrack, stepQueue } from './queue.service';
+import {
+  moveTrackNext,
+  moveTrackToIndex,
+  moveUpcomingTrack,
+  removeUpcomingTrack,
+  stepQueue,
+} from './queue.service';
 import { makeQueue } from './test-helpers';
 
 describe('stepQueue', () => {
@@ -138,5 +144,53 @@ describe('removeUpcomingTrack', () => {
 
     // Then the queue remains unchanged
     expect(nextQueue).toBe(queue);
+  });
+});
+
+describe('moveUpcomingTrack', () => {
+  it('moves a track to its requested position after the current track', () => {
+    // Given a queue with one current track and three upcoming tracks
+    const queue = makeQueue(['a', 'b', 'c', 'd']);
+
+    // When track d is moved to the start of Up Next
+    const nextQueue = moveUpcomingTrack(queue, 'a', 'd', 0);
+
+    // Then it is first while the remaining tracks keep their order
+    expect(nextQueue.map((track) => track.id)).toEqual(['a', 'd', 'b', 'c']);
+  });
+
+  it('keeps the queue unchanged when the selected track is not upcoming', () => {
+    // Given a queue with a previous track, a current track and two upcoming tracks
+    const queue = makeQueue(['a', 'b', 'c', 'd']);
+
+    // When the previous track is moved to Up Next
+    const nextQueue = moveUpcomingTrack(queue, 'c', 'a', 0);
+
+    // Then the queue remains unchanged
+    expect(nextQueue).toBe(queue);
+  });
+});
+
+describe('moveTrackToIndex', () => {
+  it('moves a selected track while keeping the other tracks in order', () => {
+    // Given an ordered list of three tracks
+    const tracks = makeQueue(['a', 'b', 'c']);
+
+    // When track c is moved to the start
+    const nextTracks = moveTrackToIndex(tracks, 'c', 0);
+
+    // Then the other tracks retain their order
+    expect(nextTracks.map((track) => track.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('keeps the original list when the target index is out of range', () => {
+    // Given an ordered list of two tracks
+    const tracks = makeQueue(['a', 'b']);
+
+    // When track a is moved beyond the list
+    const nextTracks = moveTrackToIndex(tracks, 'a', 2);
+
+    // Then the original list is reused
+    expect(nextTracks).toBe(tracks);
   });
 });
