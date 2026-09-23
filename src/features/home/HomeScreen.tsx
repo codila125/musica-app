@@ -114,7 +114,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           onLoadMore={loadMore}
           onTrackPress={toggleTrack}
           onPlayNext={playTrackNext}
-          downloadActions={downloadActions}
+          downloadActions={activeSource === 'local' ? undefined : downloadActions}
         />
       )}
 
@@ -137,11 +137,15 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           onSelectQueueTrack={toggleTrack}
           onRemoveQueueTrack={removeQueueTrack}
           onReorderQueueTrack={reorderQueueTrack}
-          downloadAction={{
-            isDownloaded: downloads.isDownloaded(currentTrack),
-            isDownloading: downloads.isDownloading(currentTrack),
-            onDownload: () => downloads.download(currentTrack),
-          }}
+          downloadAction={
+            activeSource === 'local'
+              ? undefined
+              : {
+                  isDownloaded: downloads.isDownloaded(currentTrack),
+                  isDownloading: downloads.isDownloading(currentTrack),
+                  onDownload: () => downloads.download(currentTrack),
+                }
+          }
         />
       ) : null}
 

@@ -180,6 +180,39 @@ describe('HomeScreen', () => {
     expect(toggleCount).toBe(1);
   });
 
+  it('hides download actions for local music', () => {
+    // Given local tracks with a current track playing
+    musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
+    playerState = { ...playerState, currentTrack: { ...TRACK, id: 'current-track' } };
+
+    // When the home screen renders
+    render(<HomeScreen />);
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+
+    // Then neither the track menu nor the player bar offers a download
+    expect(screen.queryByText('Download')).toBeNull();
+    expect(screen.queryByLabelText('Download track')).toBeNull();
+  });
+
+  it('keeps download actions for remote music', () => {
+    // Given remote tracks with a current track playing
+    musicSourceState = {
+      ...musicSourceState,
+      available: ['jellyfin'],
+      activeSource: 'jellyfin',
+      tracks: [TRACK],
+    };
+    playerState = { ...playerState, currentTrack: { ...TRACK, id: 'current-track' } };
+
+    // When the home screen renders
+    render(<HomeScreen />);
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+
+    // Then both download actions remain available
+    expect(screen.getByText('Download')).toBeTruthy();
+    expect(screen.getByLabelText('Download track')).toBeTruthy();
+  });
+
   it('shows the centered native search control for a loaded source', () => {
     // Given a loaded music source
     musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
