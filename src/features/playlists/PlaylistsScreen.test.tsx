@@ -1,5 +1,6 @@
-import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 
 import * as activeSourceHook from '@/features/library/hooks/use-active-music-source';
 import type { MusicSource } from '@/features/library/library.types';
@@ -23,6 +24,46 @@ let activeSource: MusicSource | null = 'jellyfin';
 let openedCollection: PlaylistCollectionRoute | null = null;
 let createdName = '';
 let collections: CollectionsState;
+
+type NativeButtonProps = {
+  readonly disabled?: boolean;
+  readonly label?: string;
+  readonly onPress?: () => void;
+  readonly style?: { readonly paddingHorizontal?: number; readonly paddingVertical?: number };
+  readonly testID?: string;
+};
+
+function MockNativeButton({
+  disabled,
+  label,
+  onPress,
+  style,
+  testID,
+}: NativeButtonProps): ReactElement {
+  return (
+    <button
+      data-native-button="true"
+      data-testid={testID}
+      disabled={disabled}
+      onClick={onPress}
+      style={{
+        paddingBottom: style?.paddingVertical,
+        paddingLeft: style?.paddingHorizontal,
+        paddingRight: style?.paddingHorizontal,
+        paddingTop: style?.paddingVertical,
+      }}
+      type="button"
+    >
+      {label}
+    </button>
+  );
+}
+
+function MockNativeHost({ children }: { readonly children?: ReactNode }): ReactElement {
+  return <>{children}</>;
+}
+
+mock.module('@expo/ui', () => ({ Button: MockNativeButton, Host: MockNativeHost }));
 
 const activeSourceSpy = spyOn(activeSourceHook, 'useActiveMusicSource');
 const collectionsSpy = spyOn(collectionsHook, 'usePlaylistCollections');
@@ -70,6 +111,43 @@ describe('PlaylistsScreen', () => {
     const rows = screen.getAllByTestId(/^playlist-collection-/);
     expect(rows.map((row) => row.textContent)).toEqual(['Favorites1 song›', 'Road trip3 songs›']);
     expect(screen.queryByTestId('playlist-collection-offline')).toBeNull();
+  });
+
+  it('shows the Favorites and playlist names at the same larger text size', () => {
+    // Given the Favorites collection and a server playlist
+    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+
+    // When both collection names are displayed
+    const favoriteName = screen.getByText('Favorites');
+    const playlistName = screen.getByText('Road trip');
+
+    // Then each name uses the same 16-point text size
+    expect(getComputedStyle(favoriteName).fontSize).toBe('16px');
+    expect(getComputedStyle(playlistName).fontSize).toBe('16px');
+  });
+
+  it('shows the playlists section title at the larger text size', () => {
+    // Given the playlist screen is open
+    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+
+    // When the section heading is displayed
+    const title = screen.getByText('Your playlists');
+
+    // Then it uses the regular 16-point text size
+    expect(getComputedStyle(title).fontSize).toBe('16px');
+  });
+
+  it('renders the new playlist action with a native button and larger padding', () => {
+    // Given a source that supports creating playlists
+    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+
+    // When the playlist actions are displayed
+    const button = screen.getByTestId('create-playlist-button');
+
+    // Then the create action uses the native button with a larger hit area
+    expect(button.getAttribute('data-native-button')).toBe('true');
+    expect(getComputedStyle(button).paddingTop).toBe('8px');
+    expect(getComputedStyle(button).paddingLeft).toBe('16px');
   });
 
   it('opens the selected server playlist for the active source', () => {

@@ -1,7 +1,7 @@
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
-import type { Track } from '@/shared/types/track';
 import type { PlaylistSummary } from '@/shared/types/playlist';
+import type { Track } from '@/shared/types/track';
 
 import type { SubsonicConnection } from './subsonic.types';
 
@@ -148,9 +148,7 @@ export function parseSongsResponse(
   return parseTrackRecords(result?.song, connection);
 }
 
-export function parsePlaylistsResponse(
-  payload: unknown,
-): ParseResult<readonly PlaylistSummary[]> {
+export function parsePlaylistsResponse(payload: unknown): ParseResult<readonly PlaylistSummary[]> {
   const body = readResponse(payload);
   if (body === null) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
   const playlists = body.playlists as Record<string, unknown> | undefined;

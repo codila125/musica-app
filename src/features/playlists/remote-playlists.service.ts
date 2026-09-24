@@ -1,26 +1,26 @@
+import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import {
   addTrackToPlaylist as addJellyfinTrack,
   createPlaylist as createJellyfinPlaylist,
   fetchFavoriteTracks as fetchJellyfinFavorites,
-  fetchPlaylistTracks as fetchJellyfinPlaylistTracks,
   fetchPlaylists as fetchJellyfinPlaylists,
+  fetchPlaylistTracks as fetchJellyfinPlaylistTracks,
   removeTrackFromPlaylist as removeJellyfinTrack,
   setTrackFavorite as setJellyfinFavorite,
 } from '@/features/jellyfin/jellyfin.client';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
-import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
+import type { MusicSource } from '@/features/library/library.types';
+import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import {
   addTrackToPlaylist as addSubsonicTrack,
   createPlaylist as createSubsonicPlaylist,
   fetchFavoriteTracks as fetchSubsonicFavorites,
-  fetchPlaylistTracks as fetchSubsonicPlaylistTracks,
   fetchPlaylists as fetchSubsonicPlaylists,
+  fetchPlaylistTracks as fetchSubsonicPlaylistTracks,
   removeTrackFromPlaylist as removeSubsonicTrack,
   setTrackFavorite as setSubsonicFavorite,
 } from '@/features/subsonic/subsonic.client';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
-import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
-import type { MusicSource } from '@/features/library/library.types';
 import { loadConnection } from '@/lib/secure-credentials';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { unwrapParseResult } from '@/shared/remote-source/parse-result';

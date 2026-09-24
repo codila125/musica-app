@@ -58,6 +58,32 @@ function MockIconButton({ children, modifiers, onClick }: MockIconButtonProps): 
   );
 }
 
+let searchButtonModifiers: readonly unknown[] = [];
+
+type MockFloatingActionButtonProps = {
+  readonly children?: ReactNode;
+  readonly modifiers?: readonly unknown[];
+  readonly onClick?: () => void;
+};
+
+function MockFloatingActionButton({
+  children,
+  modifiers,
+  onClick,
+}: MockFloatingActionButtonProps): ReactElement {
+  searchButtonModifiers = modifiers ?? [];
+  return (
+    <button type="button" onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+const ExtendedFloatingActionButton = Object.assign(MockFloatingActionButton, {
+  Icon: MockSlot,
+  Text: MockSlot,
+});
+
 const TextField = Object.assign(MockTextField, {
   LeadingIcon: MockSlot,
   Placeholder: MockSlot,
@@ -67,6 +93,7 @@ const TextField = Object.assign(MockTextField, {
 mock.module('@expo/material-symbols/close.xml', () => ({ default: 'close' }));
 mock.module('@expo/material-symbols/search.xml', () => ({ default: 'search' }));
 mock.module('@expo/ui/jetpack-compose', () => ({
+  ExtendedFloatingActionButton,
   Host: ({ children }: { readonly children?: ReactNode }) => <View>{children}</View>,
   Icon: () => null,
   IconButton: MockIconButton,
@@ -75,12 +102,15 @@ mock.module('@expo/ui/jetpack-compose', () => ({
   TextField,
 }));
 mock.module('@expo/ui/jetpack-compose/modifiers', () => ({
+  clip: (shape: unknown) => ({ kind: 'clip', shape }),
   height: () => ({}),
+  Shapes: { Material: { Pill: { type: 'material', name: 'pill' } } },
   testID: (value: string) => ({ testID: value }),
   width: () => ({}),
 }));
 
 const { TrackSearchInput } = await import('./TrackSearchInput.android');
+const { SearchButton } = await import('./SearchButton.android');
 
 describe('Android TrackSearchInput', () => {
   it('ignores the initial unfocused event before a real blur', () => {
@@ -159,5 +189,20 @@ describe('Android TrackSearchInput', () => {
     // Then the native field is cleared and its owner is notified
     expect((input as HTMLInputElement).value).toBe('');
     expect(cleared).toBe(true);
+  });
+});
+
+describe('Android SearchButton', () => {
+  it('clips the complete search button to a pill shape', () => {
+    // Given the Android search button
+    render(<SearchButton onPress={() => {}} />);
+
+    // When the button is rendered
+
+    // Then its container uses the capsule shape
+    expect(searchButtonModifiers).toContainEqual({
+      kind: 'clip',
+      shape: { type: 'material', name: 'pill' },
+    });
   });
 });

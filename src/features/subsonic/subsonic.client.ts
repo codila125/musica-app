@@ -13,8 +13,8 @@ import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
-import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
+import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { Track } from '@/shared/types/track';
 
 function toHex(bytes: Uint8Array): string {

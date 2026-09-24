@@ -9,8 +9,8 @@ import {
   fetchAudioCount,
   fetchFavoriteTracks,
   fetchItems,
-  fetchPlaylistTracks,
   fetchPlaylists,
+  fetchPlaylistTracks,
   removeTrackFromPlaylist,
   setTrackFavorite,
 } from './jellyfin.client';

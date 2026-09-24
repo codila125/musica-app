@@ -10,8 +10,8 @@ import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
 import type { RemoteCredentials, TrackPage } from '@/shared/remote-source/remote-source.contract';
-import type { Track } from '@/shared/types/track';
 import type { PlaylistSummary } from '@/shared/types/playlist';
+import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
@@ -48,7 +48,10 @@ async function fetchAllPages<T>(
       });
       const response = await fetch(`${connection.serverUrl}${path}?${params.toString()}`, {
         headers: {
-          Authorization: buildAuthHeader({ deviceId: connection.deviceId, token: connection.token }),
+          Authorization: buildAuthHeader({
+            deviceId: connection.deviceId,
+            token: connection.token,
+          }),
         },
       });
       if (!response.ok) return { ok: false, error: RemoteSourceMessage.invalidSession };
@@ -201,13 +204,11 @@ export function createPlaylist(
   connection: JellyfinConnection,
   name: string,
 ): Promise<ParseResult<true>> {
-  return mutateCollection(
-    connection,
-    '/Playlists',
-    'POST',
-    undefined,
-    { Name: name, UserId: connection.userId, MediaType: 'Audio' },
-  );
+  return mutateCollection(connection, '/Playlists', 'POST', undefined, {
+    Name: name,
+    UserId: connection.userId,
+    MediaType: 'Audio',
+  });
 }
 
 export function addTrackToPlaylist(

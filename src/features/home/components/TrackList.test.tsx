@@ -229,8 +229,8 @@ describe('TrackList', () => {
             },
           },
         ]}
-    />,
-  );
+      />,
+    );
     fireEvent.click(screen.getByLabelText('Actions for Track One'));
     fireEvent.click(screen.getByText('Add to playlist'));
 

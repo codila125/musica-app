@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { MusicSource } from '@/features/library/library.types';
 import type { PlaylistSummary } from '@/shared/types/playlist';
+import { getLocalFavoriteIds, setLocalFavoriteMembership } from '../device-collections.store';
 import {
   addTrackToPlaylist,
   createPlaylist,
@@ -10,7 +11,6 @@ import {
   removeTrackFromPlaylist,
   setTrackFavorite,
 } from '../remote-playlists.service';
-import { getLocalFavoriteIds, setLocalFavoriteMembership } from '../device-collections.store';
 
 type UsePlaylistCollections = {
   readonly playlists: readonly PlaylistSummary[];
@@ -149,9 +149,7 @@ export function usePlaylistCollections(
           return false;
         }
         setFavoriteIds((current) =>
-          isFavorite
-            ? [...new Set([...current, trackId])]
-            : current.filter((id) => id !== trackId),
+          isFavorite ? [...new Set([...current, trackId])] : current.filter((id) => id !== trackId),
         );
         setError(null);
         return true;

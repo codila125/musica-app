@@ -1,6 +1,6 @@
 import searchIcon from '@expo/material-symbols/search.xml';
 import { ExtendedFloatingActionButton, Host, Icon, Text } from '@expo/ui/jetpack-compose';
-import { testID } from '@expo/ui/jetpack-compose/modifiers';
+import { clip, Shapes, testID } from '@expo/ui/jetpack-compose/modifiers';
 import type { ReactElement } from 'react';
 
 import type { SearchButtonProps } from './search-button.types';
@@ -11,7 +11,7 @@ export function SearchButton({ onPress, style }: SearchButtonProps): ReactElemen
       <ExtendedFloatingActionButton
         expanded
         onClick={onPress}
-        modifiers={[testID('search-button')]}
+        modifiers={[clip(Shapes.Material.Pill), testID('search-button')]}
       >
         <ExtendedFloatingActionButton.Icon>
           <Icon source={searchIcon} size={20} contentDescription="Search tracks" />

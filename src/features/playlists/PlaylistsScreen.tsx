@@ -1,3 +1,4 @@
+import { Button, Host } from '@expo/ui';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -69,7 +70,7 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
         testID={`playlist-collection-${id}`}
       >
         <View style={styles.collectionCopy}>
-          <ThemedText type="smallBold" numberOfLines={1}>
+          <ThemedText type="default" numberOfLines={1} style={styles.collectionTitle}>
             {title}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
@@ -113,15 +114,19 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
           )}
 
           <View style={styles.sectionHeader}>
-            <ThemedText type="smallBold">Your playlists</ThemedText>
+            <ThemedText type="default" style={styles.sectionTitle}>
+              Your playlists
+            </ThemedText>
             {isRemoteSource ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setIsCreateVisible(true)}
-                testID="create-playlist-button"
-              >
-                <ThemedText type="smallBold">New playlist</ThemedText>
-              </Pressable>
+              <Host matchContents>
+                <Button
+                  label="New playlist"
+                  onPress={() => setIsCreateVisible(true)}
+                  style={{ paddingHorizontal: Spacing.three, paddingVertical: Spacing.two }}
+                  testID="create-playlist-button"
+                  variant="filled"
+                />
+              </Host>
             ) : null}
           </View>
           {collections.isLoading ? <ActivityIndicator color={theme.text} /> : null}
@@ -221,6 +226,9 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: Spacing.two,
   },
+  collectionTitle: {
+    fontWeight: '700',
+  },
   chevron: {
     marginLeft: Spacing.two,
   },
@@ -234,6 +242,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  sectionTitle: {
+    fontWeight: '700',
   },
   errorRow: {
     gap: Spacing.two,

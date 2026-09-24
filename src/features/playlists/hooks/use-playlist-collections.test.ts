@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
-
-import type { Track } from '@/shared/types/track';
 import type { PlaylistSummary } from '@/shared/types/playlist';
+import type { Track } from '@/shared/types/track';
 
-const playlistSummaries: PlaylistSummary[] = [{ id: 'playlist-1', name: 'Road trip', trackCount: 1 }];
+const playlistSummaries: PlaylistSummary[] = [
+  { id: 'playlist-1', name: 'Road trip', trackCount: 1 },
+];
 const favoriteTracks: Track[] = [
   { id: 'favorite-1', uri: 'https://example.com/one.mp3', title: 'One', durationMs: 1 },
 ];

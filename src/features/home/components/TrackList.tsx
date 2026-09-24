@@ -1,7 +1,10 @@
 import { memo, useCallback } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
-import { TrackActionMenu, type TrackMenuAction } from '@/features/offline/components/TrackActionMenu';
+import {
+  TrackActionMenu,
+  type TrackMenuAction,
+} from '@/features/offline/components/TrackActionMenu';
 import type { TrackDownloadActions } from '@/features/offline/offline.types';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';

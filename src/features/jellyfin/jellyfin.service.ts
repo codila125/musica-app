@@ -1,7 +1,7 @@
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
-import type { Track } from '@/shared/types/track';
 import type { PlaylistSummary } from '@/shared/types/playlist';
+import type { Track } from '@/shared/types/track';
 
 import type { JellyfinConnection } from './jellyfin.types';
 
