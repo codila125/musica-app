@@ -1,47 +1,38 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SortButton } from '@/features/home/components/SortButton';
 import { TrackList } from '@/features/home/components/TrackList';
+import { getOfflineSortOptions, sortTracks } from '@/features/home/sort.service';
 import { toTracks } from '@/features/library/library.service';
 import type { TrackMenuAction } from '@/features/offline/components/TrackActionMenu';
 import { useDownloads } from '@/features/offline/hooks/use-downloads';
 import type { TrackDownloadAction, TrackDownloadActions } from '@/features/offline/offline.types';
 import { PlayerBarController } from '@/features/player/components/PlayerBarController';
+import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
 import { getLocalFavoriteIds } from '@/features/playlists/device-collections.store';
 import { fetchAudioAssets } from '@/lib/media-library';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
-import { Spacing, TabBarHeight } from '@/shared/theme';
+import { TrackSearch } from '@/shared/components/TrackSearch';
+import { ControlButtonSize, Spacing, TabBarHeight } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
+import { filterTracksByQuery } from '@/shared/utils/filter-tracks-by-query';
 
 import { usePlaylistCollections } from './hooks/use-playlist-collections';
 import type { PlaylistCollectionRoute } from './playlist.types';
 import { orderTracksByIds } from './playlists.service';
 import { fetchFavoriteTracks, fetchPlaylistTracks } from './remote-playlists.service';
 
-const PAGE_TITLE_LINE_HEIGHT = 52;
+const COLLECTION_HEADER_HEIGHT = ControlButtonSize;
+const COLLECTION_SORT_OPTIONS = getOfflineSortOptions();
 
 type PlaylistCollectionScreenProps = {
   readonly collection: PlaylistCollectionRoute | null;
   readonly isFocused?: boolean;
   readonly onBack: () => void;
 };
-
-function collectionTitle(
-  collection: PlaylistCollectionRoute | null,
-  playlists: ReturnType<typeof usePlaylistCollections>['playlists'],
-): string {
-  if (collection?.kind === 'favorites') return 'Favorites';
-  if (collection?.kind === 'playlist') {
-    return (
-      playlists.find((playlist) => playlist.id === collection.playlistId)?.name ??
-      collection.playlistName ??
-      'Playlist'
-    );
-  }
-  return 'Playlist';
-}
 
 function loadErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Could not load this collection.';
@@ -55,19 +46,24 @@ export function PlaylistCollectionScreen({
   const insets = useSafeAreaInsets();
   const downloads = useDownloads();
   const [tracks, setTracks] = useState<readonly Track[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { sortSelection, setSortSelection } = usePersistentSortSelection('online');
   const loadTokenRef = useRef(0);
   const source = collection?.source ?? null;
   const kind = collection?.kind ?? null;
   const playlistId = collection?.kind === 'playlist' ? collection.playlistId : null;
   const collections = usePlaylistCollections(source, isFocused);
-  const title = collectionTitle(collection, collections.playlists);
-  const contentPaddingTop = insets.top + Spacing.four + PAGE_TITLE_LINE_HEIGHT + Spacing.four;
   const sourceKey =
     collection?.kind === 'playlist'
       ? `playlist:${collection.source}:${collection.playlistId}`
       : `favorites:${source ?? 'none'}`;
+  const visibleTracks = useMemo(
+    () => sortTracks(filterTracksByQuery(tracks, searchQuery), sortSelection),
+    [searchQuery, sortSelection, tracks],
+  );
+  const contentPaddingTop = insets.top + Spacing.four + COLLECTION_HEADER_HEIGHT + Spacing.four;
   const {
     currentTrack,
     isPlaying,
@@ -84,7 +80,7 @@ export function PlaylistCollectionScreen({
     playNext,
     playPrevious,
     toggleShuffle,
-  } = usePlayerControls(tracks, sourceKey, isFocused);
+  } = usePlayerControls(visibleTracks, sourceKey, isFocused);
 
   const loadTracks = useCallback((): void => {
     if (!isFocused) return;
@@ -218,7 +214,7 @@ export function PlaylistCollectionScreen({
         </View>
       ) : (
         <TrackList
-          tracks={tracks}
+          tracks={visibleTracks}
           currentTrackId={currentTrack?.id ?? null}
           isLoadingMore={false}
           hasMore={false}
@@ -241,9 +237,13 @@ export function PlaylistCollectionScreen({
             ‹
           </ThemedText>
         </Pressable>
-        <ThemedText type="title" numberOfLines={1} style={styles.headerTitle}>
-          {title}
-        </ThemedText>
+        <TrackSearch onSubmit={setSearchQuery} />
+        <SortButton
+          options={COLLECTION_SORT_OPTIONS}
+          selection={sortSelection}
+          dateLabel="Downloaded"
+          onSelect={setSortSelection}
+        />
       </View>
 
       {currentTrack ? (
@@ -277,9 +277,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: Spacing.three,
     right: Spacing.three,
-    minHeight: PAGE_TITLE_LINE_HEIGHT,
+    minHeight: COLLECTION_HEADER_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: Spacing.two,
   },
   backButton: {
@@ -290,9 +291,6 @@ const styles = StyleSheet.create({
   backArrow: {
     fontSize: 38,
     lineHeight: 44,
-  },
-  headerTitle: {
-    flex: 1,
   },
   errorState: {
     flex: 1,

@@ -12,6 +12,12 @@ const FIRST_TRACK: Track = {
   title: 'First Track',
   durationMs: 60_000,
 };
+const SECOND_TRACK: Track = {
+  id: 'track-2',
+  uri: 'https://example.com/track-2.mp3',
+  title: 'Second Track',
+  durationMs: 90_000,
+};
 const DOWNLOADED_TRACKS: readonly Track[] = [FIRST_TRACK];
 type CollectionsState = ReturnType<typeof playlistCollectionsHook.usePlaylistCollections>;
 
@@ -33,6 +39,7 @@ function makeCollectionsState(overrides: Partial<CollectionsState> = {}): Collec
 const downloadsSpy = spyOn(downloadsHook, 'useDownloads');
 const collectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollections');
 const fetchPlaylistTracksSpy = spyOn(remotePlaylistsService, 'fetchPlaylistTracks');
+const fetchFavoriteTracksSpy = spyOn(remotePlaylistsService, 'fetchFavoriteTracks');
 const { PlaylistCollectionScreen } = await import('./PlaylistCollectionScreen');
 
 beforeEach(() => {
@@ -45,18 +52,42 @@ beforeEach(() => {
   }));
   collectionsSpy.mockImplementation(() => makeCollectionsState());
   fetchPlaylistTracksSpy.mockImplementation(async () => []);
+  fetchFavoriteTracksSpy.mockImplementation(async () => []);
 });
 
 afterAll(() => {
   collectionsSpy.mockRestore();
   fetchPlaylistTracksSpy.mockRestore();
+  fetchFavoriteTracksSpy.mockRestore();
 });
 
 describe('PlaylistCollectionScreen', () => {
-  it('shows the selected playlist name as the page title', async () => {
-    // Given the selected server playlist name in its navigation route
+  it('hides the Favorites heading while keeping the back button', () => {
+    // Given the Favorites collection
 
-    // When that playlist is opened
+    // When the collection opens
+    render(
+      <PlayerProvider>
+        <PlaylistCollectionScreen
+          collection={{
+            kind: 'favorites',
+            source: 'jellyfin',
+          }}
+          onBack={() => {}}
+        />
+      </PlayerProvider>,
+    );
+
+    // Then the title is removed and navigation remains available
+    expect(screen.queryByText('Favorites')).toBeNull();
+    expect(screen.getByLabelText('Back to Playlists')).toBeTruthy();
+    expect(screen.getByTestId('sort-button')).toBeTruthy();
+  });
+
+  it('hides the selected playlist name from the page header', () => {
+    // Given a selected playlist with a route title
+
+    // When that playlist opens
     render(
       <PlayerProvider>
         <PlaylistCollectionScreen
@@ -71,8 +102,90 @@ describe('PlaylistCollectionScreen', () => {
       </PlayerProvider>,
     );
 
-    // Then its name replaces the generic Playlist title
-    await waitFor(() => expect(screen.getByText('Evening mix')).toBeTruthy());
+    // Then its title is absent while the track list remains available
+    expect(screen.queryByText('Evening mix')).toBeNull();
+    expect(screen.getByLabelText('Back to Playlists')).toBeTruthy();
+    expect(screen.getByTestId('sort-button')).toBeTruthy();
+  });
+
+  it('filters playlist tracks from the search control', async () => {
+    // Given a playlist with two tracks
+    fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);
+
+    // When the user searches for the second track
+    render(
+      <PlayerProvider>
+        <PlaylistCollectionScreen
+          collection={{ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' }}
+          onBack={() => {}}
+        />
+      </PlayerProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('search-button'));
+    const searchInput = screen.getByPlaceholderText('Search tracks');
+    fireEvent.change(searchInput, { target: { value: 'second' } });
+    fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
+
+    // Then only the matching track remains visible
+    await waitFor(() => expect(screen.queryByText('First Track')).toBeNull());
+    expect(screen.getByText('Second Track')).toBeTruthy();
+  });
+
+  it('removes a favorite from its track action menu', async () => {
+    // Given a favorite track
+    let isFavoriteAfterAction: boolean | undefined;
+    fetchFavoriteTracksSpy.mockResolvedValue([FIRST_TRACK]);
+    collectionsSpy.mockImplementation(() =>
+      makeCollectionsState({
+        setFavorite: async (_trackId, isFavorite) => {
+          isFavoriteAfterAction = isFavorite;
+          return true;
+        },
+      }),
+    );
+
+    // When the user removes it from Favorites
+    render(
+      <PlayerProvider>
+        <PlaylistCollectionScreen
+          collection={{ kind: 'favorites', source: 'jellyfin' }}
+          onBack={() => {}}
+        />
+      </PlayerProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
+    fireEvent.click(screen.getByLabelText('Actions for First Track'));
+    fireEvent.click(screen.getByText('Remove from Favorites'));
+
+    // Then the collection and favorite state both update
+    await waitFor(() => expect(screen.queryByText('First Track')).toBeNull());
+    expect(isFavoriteAfterAction).toBe(false);
+  });
+
+  it('sorts playlist tracks from the top-right sort menu', async () => {
+    // Given a playlist with tracks in alphabetical order
+    fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);
+
+    // When the user selects reverse title order
+    render(
+      <PlayerProvider>
+        <PlaylistCollectionScreen
+          collection={{ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' }}
+          onBack={() => {}}
+        />
+      </PlayerProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
+    fireEvent.click(screen.getByText('Title · Z–A'));
+
+    // Then the playlist follows the selected sort direction
+    await waitFor(() => {
+      expect(screen.getAllByText(/Track$/).map((item) => item.textContent)).toEqual([
+        'Second Track',
+        'First Track',
+      ]);
+    });
   });
 
   it('keeps duplicate playlist entries when one occurrence is removed', async () => {
