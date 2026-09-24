@@ -24,11 +24,13 @@ export type PlayerBarProps = {
   readonly duration: number;
   readonly hasNext: boolean;
   readonly hasPrevious: boolean;
+  readonly isLiked?: boolean;
   readonly isShuffled?: boolean;
   readonly onSeek: (seconds: number) => void;
   readonly onPressPlayPause: () => void;
   readonly onPressNext: () => void;
   readonly onPressPrevious: () => void;
+  readonly onPressLike?: () => void;
   readonly onPressShuffle?: () => void;
   readonly queueTracks?: readonly Track[];
   readonly onSelectQueueTrack?: (track: Track) => void;
@@ -44,11 +46,13 @@ export function PlayerBar({
   duration,
   hasNext,
   hasPrevious,
+  isLiked,
   isShuffled,
   onSeek,
   onPressPlayPause,
   onPressNext,
   onPressPrevious,
+  onPressLike,
   onPressShuffle,
   queueTracks,
   onSelectQueueTrack,
@@ -166,7 +170,31 @@ export function PlayerBar({
       glassEffectStyle="regular"
     >
       <View testID="player-top-controls" style={styles.topControls}>
-        <View style={styles.topControlSpacer} />
+        {isLiked !== undefined && onPressLike ? (
+          <Pressable
+            testID="like-button"
+            onPress={onPressLike}
+            hitSlop={Spacing.two}
+            accessibilityRole="button"
+            accessibilityLabel={isLiked ? 'Unlike track' : 'Like track'}
+            accessibilityState={{ checked: isLiked }}
+            style={styles.topControlAction}
+          >
+            <SymbolView
+              testID="like-icon"
+              name={{
+                ios: isLiked ? 'heart.fill' : 'heart',
+                android: isLiked ? 'favorite' : 'favorite_border',
+                web: isLiked ? 'favorite' : 'favorite_border',
+              }}
+              size={SHUFFLE_BUTTON_SIZE}
+              style={styles.likeIcon}
+              tintColor={isLiked ? '#FF3B30' : theme.textSecondary}
+            />
+          </Pressable>
+        ) : (
+          <View style={styles.topControlSpacer} />
+        )}
         <Pressable
           testID="lyrics-toggle"
           onPress={() => setExpandedPanel((panel) => (panel === null ? 'lyrics' : null))}
@@ -338,6 +366,16 @@ const styles = StyleSheet.create({
   topControlSpacer: {
     width: SHUFFLE_BUTTON_SIZE,
     height: ControlButtonSize,
+  },
+  topControlAction: {
+    width: SHUFFLE_BUTTON_SIZE,
+    height: SHUFFLE_BUTTON_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  likeIcon: {
+    width: SHUFFLE_BUTTON_SIZE,
+    height: SHUFFLE_BUTTON_SIZE,
   },
   lyricsArrow: {
     transform: [{ scaleX: 2.5 }],

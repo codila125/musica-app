@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SortButton } from '@/features/home/components/SortButton';
 import { TrackList } from '@/features/home/components/TrackList';
 import { getOfflineSortOptions, sortTracks } from '@/features/home/sort.service';
+import { useActiveMusicSource } from '@/features/library/hooks/use-active-music-source';
 import { PlayerBarController } from '@/features/player/components/PlayerBarController';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
+import { usePlaylistCollections } from '@/features/playlists/hooks/use-playlist-collections';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { TrackSearch } from '@/shared/components/TrackSearch';
 import { Spacing, TabBarHeight } from '@/shared/theme';
@@ -21,6 +23,8 @@ type OfflineScreenProps = {
 export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
   const insets = useSafeAreaInsets();
   const downloads = useDownloads();
+  const { activeSource } = useActiveMusicSource(isFocused);
+  const collections = usePlaylistCollections(activeSource, isFocused);
   const [searchQuery, setSearchQuery] = useState('');
   const { sortSelection, setSortSelection } = usePersistentSortSelection('offline');
   const tracks = useMemo(
@@ -73,11 +77,24 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
           isPlaying={isPlaying}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
+          isLiked={
+            activeSource === null ? undefined : collections.favoriteIds.includes(currentTrack.id)
+          }
           isShuffled={isShuffled}
           onSeek={seekTo}
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
+          onPressLike={
+            activeSource === null
+              ? undefined
+              : () => {
+                  const isLiked = collections.favoriteIds.includes(currentTrack.id);
+                  void collections.setFavorite(currentTrack.id, !isLiked).then((updated) => {
+                    if (!updated) Alert.alert('Favorites', 'Could not update this favorite.');
+                  });
+                }
+          }
           onPressShuffle={toggleShuffle}
           queueTracks={queueTracks}
           onSelectQueueTrack={toggleTrack}

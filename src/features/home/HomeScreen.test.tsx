@@ -146,6 +146,27 @@ afterAll(() => {
 });
 
 describe('HomeScreen', () => {
+  it('adds the current track to favorites from the player heart', () => {
+    // Given a playing track that is not in Favorites
+    let favoritedTrackId = '';
+    musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
+    playerState = { ...playerState, currentTrack: TRACK };
+    playlistCollectionsState = {
+      ...playlistCollectionsState,
+      setFavorite: async (trackId, isFavorite) => {
+        if (isFavorite) favoritedTrackId = trackId;
+        return true;
+      },
+    };
+    render(<HomeScreen />);
+
+    // When the player heart is pressed
+    fireEvent.click(screen.getByLabelText('Like track'));
+
+    // Then the current track is added to Favorites
+    expect(favoritedTrackId).toBe(TRACK.id);
+  });
+
   it('does not rerender the track list for playback progress updates', () => {
     // Given a loaded source with one visible track
     musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };

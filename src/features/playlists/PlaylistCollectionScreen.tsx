@@ -252,11 +252,22 @@ export function PlaylistCollectionScreen({
           isPlaying={isPlaying}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
+          isLiked={source === null ? undefined : collections.favoriteIds.includes(currentTrack.id)}
           isShuffled={isShuffled}
           onSeek={seekTo}
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
+          onPressLike={
+            source === null
+              ? undefined
+              : () => {
+                  const isLiked = collections.favoriteIds.includes(currentTrack.id);
+                  void collections.setFavorite(currentTrack.id, !isLiked).then((updated) => {
+                    if (!updated) Alert.alert('Favorites', 'Could not update this favorite.');
+                  });
+                }
+          }
           onPressShuffle={toggleShuffle}
           queueTracks={queueTracks}
           onSelectQueueTrack={toggleTrack}

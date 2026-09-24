@@ -163,6 +163,36 @@ describe('PlaylistCollectionScreen', () => {
     expect(isFavoriteAfterAction).toBe(false);
   });
 
+  it('adds the playing track to favorites from the player heart', async () => {
+    // Given a favorite track that is not marked in the player collections state
+    let isFavoriteAfterAction: boolean | undefined;
+    fetchFavoriteTracksSpy.mockResolvedValue([FIRST_TRACK]);
+    collectionsSpy.mockImplementation(() =>
+      makeCollectionsState({
+        setFavorite: async (_trackId, isFavorite) => {
+          isFavoriteAfterAction = isFavorite;
+          return true;
+        },
+      }),
+    );
+    render(
+      <PlayerProvider>
+        <PlaylistCollectionScreen
+          collection={{ kind: 'favorites', source: 'jellyfin' }}
+          onBack={() => {}}
+        />
+      </PlayerProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
+
+    // When the track is played and liked in the player
+    fireEvent.click(screen.getByText('First Track'));
+    fireEvent.click(await screen.findByLabelText('Like track'));
+
+    // Then the collection hook adds that track to Favorites
+    expect(isFavoriteAfterAction).toBe(true);
+  });
+
   it('sorts playlist tracks from the top-right sort menu', async () => {
     // Given a playlist with tracks in alphabetical order
     fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);
