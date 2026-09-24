@@ -63,7 +63,8 @@ export function PlaylistCollectionScreen({
     () => sortTracks(filterTracksByQuery(tracks, searchQuery), sortSelection),
     [searchQuery, sortSelection, tracks],
   );
-  const contentPaddingTop = insets.top + Spacing.four + COLLECTION_HEADER_HEIGHT + Spacing.four;
+  const overlayTop = insets.top + Spacing.two;
+  const contentPaddingTop = overlayTop + COLLECTION_HEADER_HEIGHT + Spacing.four;
   const {
     currentTrack,
     isPlaying,
@@ -226,7 +227,7 @@ export function PlaylistCollectionScreen({
         />
       )}
 
-      <View style={[styles.header, { top: insets.top + Spacing.four }]}>
+      <View style={[styles.header, { top: overlayTop }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back to Playlists"

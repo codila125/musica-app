@@ -13,7 +13,7 @@ import { ThemedText } from '@/shared/components/ThemedText';
 import { Spacing } from '@/shared/theme';
 
 const MIN_LYRICS_PANEL_HEIGHT = 72;
-const MAX_LYRICS_PANEL_HEIGHT = 280;
+const MAX_LYRICS_PANEL_HEIGHT = 400;
 const AUTO_SCROLL_EDGE_SIZE = 56;
 const MAX_AUTO_SCROLL_SPEED = 420;
 const MAX_AUTO_SCROLL_FRAME_MS = 32;

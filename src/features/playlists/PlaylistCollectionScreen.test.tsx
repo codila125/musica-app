@@ -84,6 +84,25 @@ describe('PlaylistCollectionScreen', () => {
     expect(screen.getByTestId('sort-button')).toBeTruthy();
   });
 
+  it('aligns the collection controls with the Home and Offline controls', () => {
+    // Given an open collection
+    render(
+      <PlayerProvider>
+        <PlaylistCollectionScreen
+          collection={{ kind: 'favorites', source: 'jellyfin' }}
+          onBack={() => {}}
+        />
+      </PlayerProvider>,
+    );
+
+    // When the collection header is laid out
+    const header = screen.getByLabelText('Back to Playlists').parentElement;
+
+    // Then it starts at the same safe-area offset as the Home and Offline controls
+    expect(header).toBeTruthy();
+    expect(getComputedStyle(header ?? document.body).top).toBe('8px');
+  });
+
   it('hides the selected playlist name from the page header', () => {
     // Given a selected playlist with a route title
 

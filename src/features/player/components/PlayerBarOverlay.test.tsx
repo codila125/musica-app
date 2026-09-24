@@ -35,6 +35,7 @@ describe('PlayerBarOverlay', () => {
     // Then the native safe area handles both the tab bar and system navigation area
     expect(screen.getByLabelText('bottom-safe-area')).toBeTruthy();
     expect(screen.getByTestId('player-bar-overlay').style.bottom).toBe('');
+    expect(getComputedStyle(screen.getByTestId('player-bar-overlay')).paddingBottom).toBe('8px');
     expect(screen.getByText('Track One')).toBeTruthy();
   });
 

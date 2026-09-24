@@ -338,10 +338,9 @@ export function PlayerBar({
 }
 
 const styles = StyleSheet.create({
-  // Mirrors the track row sizing while leaving only bottom inset around the player.
   bar: {
     gap: Spacing.one,
-    paddingBottom: Spacing.two,
+    paddingBottom: (ControlButtonSize - SHUFFLE_BUTTON_SIZE) / 2,
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.four,
     overflow: 'hidden',

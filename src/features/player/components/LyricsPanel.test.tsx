@@ -42,7 +42,7 @@ describe('lyricsPanelHeight', () => {
     const height = lyricsPanelHeight(measuredHeight);
 
     // Then the lyrics remain inside the player and can scroll
-    expect(height).toBe(280);
+    expect(height).toBe(400);
   });
 
   it('uses the minimum height for empty and invalid measurements', () => {

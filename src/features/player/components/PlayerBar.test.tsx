@@ -59,6 +59,7 @@ describe('PlayerBar', () => {
     expect(getComputedStyle(topControls).alignItems).toBe('center');
     const playerBar = screen.getByTestId('player-bar');
     expect(getComputedStyle(playerBar).paddingTop).toBe('0px');
+    expect(getComputedStyle(playerBar).paddingBottom).toBe('14px');
     expect(topControls.contains(lyricsToggle)).toBe(true);
     expect(topControls.contains(shuffleButton)).toBe(true);
     expect(Array.from(topControls.children).indexOf(lyricsToggle)).toBe(1);

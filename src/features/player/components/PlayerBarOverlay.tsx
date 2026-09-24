@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-screens/experimental';
+import { Spacing } from '@/shared/theme';
 
 import { PlayerBar, type PlayerBarProps } from './PlayerBar';
 
@@ -24,5 +25,6 @@ const styles = StyleSheet.create({
     left: 0,
     bottom: 0,
     flex: 0,
+    paddingBottom: Spacing.two,
   },
 });
