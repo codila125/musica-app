@@ -16,4 +16,6 @@ export type Track = {
   readonly format?: string;
   /** Unix timestamp for when this track was saved for offline playback. */
   readonly downloadedAt?: number;
+  /** Server playlist occurrence id, distinct from the library track id. */
+  readonly playlistEntryId?: string;
 };

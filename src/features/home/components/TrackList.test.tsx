@@ -206,4 +206,35 @@ describe('TrackList', () => {
     // Then the track is removed from offline downloads
     expect(removeCount).toBe(1);
   });
+
+  it('forwards source collection actions to each track menu', () => {
+    // Given one track and a collection action factory
+    let selectedTrackId = '';
+
+    // When the track menu action is selected
+    render(
+      <TrackList
+        tracks={[TRACK]}
+        currentTrackId={null}
+        isLoadingMore={false}
+        hasMore={false}
+        contentPaddingTop={0}
+        onTrackPress={() => {}}
+        getTrackActions={(_track) => [
+          {
+            id: 'playlist-add',
+            title: 'Add to playlist',
+            onPress: (selectedTrack) => {
+              selectedTrackId = selectedTrack.id;
+            },
+          },
+        ]}
+    />,
+  );
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    fireEvent.click(screen.getByText('Add to playlist'));
+
+    // Then the selected row is sent to the action
+    expect(selectedTrackId).toBe(TRACK.id);
+  });
 });

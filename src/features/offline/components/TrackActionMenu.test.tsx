@@ -178,4 +178,30 @@ describe('TrackActionMenu', () => {
     // Then the selected track is sent to the player queue
     expect(selectedTrackId).toBe(TRACK.id);
   });
+
+  it('runs a source collection action for its track', () => {
+    // Given a collection action for a track
+    let selectedTrackId = '';
+    render(
+      <TrackActionMenu
+        track={TRACK}
+        additionalActions={[
+          {
+            id: 'favorite',
+            title: 'Add to Favorites',
+            onPress: (track) => {
+              selectedTrackId = track.id;
+            },
+          },
+        ]}
+      />,
+    );
+
+    // When the collection action is selected
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    fireEvent.click(screen.getByText('Add to Favorites'));
+
+    // Then the action receives the track from its row
+    expect(selectedTrackId).toBe(TRACK.id);
+  });
 });

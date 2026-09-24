@@ -1,7 +1,7 @@
 import { memo, useCallback } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
-import { TrackActionMenu } from '@/features/offline/components/TrackActionMenu';
+import { TrackActionMenu, type TrackMenuAction } from '@/features/offline/components/TrackActionMenu';
 import type { TrackDownloadActions } from '@/features/offline/offline.types';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
@@ -19,6 +19,7 @@ type TrackListProps = {
   readonly onTrackPress: (track: Track) => void;
   readonly onPlayNext?: (track: Track) => void;
   readonly downloadActions?: TrackDownloadActions;
+  readonly getTrackActions?: (track: Track) => readonly TrackMenuAction[];
 };
 
 const TrackRow = memo(function TrackRow({
@@ -27,12 +28,14 @@ const TrackRow = memo(function TrackRow({
   onTrackPress,
   onPlayNext,
   downloadActions,
+  additionalActions,
 }: {
   readonly track: Track;
   readonly isCurrent: boolean;
   readonly onTrackPress: (track: Track) => void;
   readonly onPlayNext?: (track: Track) => void;
   readonly downloadActions?: TrackDownloadActions;
+  readonly additionalActions?: readonly TrackMenuAction[];
 }) {
   return (
     <View style={[styles.row, isCurrent && styles.rowCurrent]}>
@@ -54,8 +57,13 @@ const TrackRow = memo(function TrackRow({
           {formatDuration(track.durationMs)}
         </ThemedText>
       </Pressable>
-      {downloadActions || onPlayNext ? (
-        <TrackActionMenu track={track} downloadActions={downloadActions} onPlayNext={onPlayNext} />
+      {downloadActions || onPlayNext || (additionalActions?.length ?? 0) > 0 ? (
+        <TrackActionMenu
+          track={track}
+          downloadActions={downloadActions}
+          onPlayNext={onPlayNext}
+          additionalActions={additionalActions}
+        />
       ) : null}
     </View>
   );
@@ -75,6 +83,7 @@ export const TrackList = memo(function TrackList({
   onTrackPress,
   onPlayNext,
   downloadActions,
+  getTrackActions,
 }: TrackListProps) {
   const renderItem = useCallback(
     ({ item }: { readonly item: Track }) => {
@@ -88,10 +97,11 @@ export const TrackList = memo(function TrackList({
           onTrackPress={onTrackPress}
           onPlayNext={canPlayNext ? onPlayNext : undefined}
           downloadActions={downloadActions}
+          additionalActions={getTrackActions?.(item)}
         />
       );
     },
-    [currentTrackId, downloadActions, onPlayNext, onTrackPress],
+    [currentTrackId, downloadActions, getTrackActions, onPlayNext, onTrackPress],
   );
 
   return (
@@ -103,7 +113,7 @@ export const TrackList = memo(function TrackList({
         paddingHorizontal: Spacing.three,
       }}
       data={tracks}
-      keyExtractor={(track) => track.id}
+      keyExtractor={(track) => track.playlistEntryId ?? track.id}
       renderItem={renderItem}
       ItemSeparatorComponent={Separator}
       onEndReached={hasMore && onLoadMore ? onLoadMore : undefined}

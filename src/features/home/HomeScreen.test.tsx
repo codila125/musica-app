@@ -5,6 +5,8 @@ import * as musicSourceHook from '@/features/library/hooks/use-music-source';
 import * as sortHook from '@/features/player/hooks/use-persistent-sort-selection';
 import * as playerHook from '@/features/player/hooks/use-player';
 import * as trackArtwork from '@/shared/components/TrackArtwork';
+import * as playlistCollectionsHook from '@/features/playlists/hooks/use-playlist-collections';
+import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from './sort.service';
 
@@ -24,6 +26,18 @@ type MusicSourceState = {
 type SortState = {
   readonly sortSelection: SortSelection;
   readonly setSortSelection: (selection: SortSelection) => void;
+};
+
+type PlaylistCollectionsState = {
+  readonly playlists: readonly PlaylistSummary[];
+  readonly favoriteIds: readonly string[];
+  readonly isLoading: boolean;
+  readonly error: string | null;
+  readonly refresh: () => void;
+  readonly create: (name: string) => Promise<boolean>;
+  readonly addTrack: (playlistId: string, trackId: string) => Promise<boolean>;
+  readonly removeTrack: (playlistId: string, entryId: string) => Promise<boolean>;
+  readonly setFavorite: (trackId: string, isFavorite: boolean) => Promise<boolean>;
 };
 
 type PlayerState = {
@@ -49,11 +63,13 @@ type PlayerState = {
 let musicSourceState: MusicSourceState;
 let playerState: PlayerState;
 let sortState: SortState;
+let playlistCollectionsState: PlaylistCollectionsState;
 
 const musicSourceSpy = spyOn(musicSourceHook, 'useMusicSource');
 const playerControlsSpy = spyOn(playerHook, 'usePlayerControls');
 const playerProgressSpy = spyOn(playerHook, 'usePlayerProgress');
 const sortSpy = spyOn(sortHook, 'usePersistentSortSelection');
+const playlistCollectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollections');
 
 const { HomeScreen } = await import('./HomeScreen');
 
@@ -100,6 +116,17 @@ beforeEach(() => {
     sortSelection: { sort: 'alphabetical', direction: 'ascending' },
     setSortSelection: () => {},
   };
+  playlistCollectionsState = {
+    playlists: [],
+    favoriteIds: [],
+    isLoading: false,
+    error: null,
+    refresh: () => {},
+    create: async () => true,
+    addTrack: async () => true,
+    removeTrack: async () => true,
+    setFavorite: async () => true,
+  };
   musicSourceSpy.mockImplementation(() => musicSourceState);
   playerControlsSpy.mockImplementation(() => playerState);
   playerProgressSpy.mockImplementation(() => ({
@@ -107,6 +134,7 @@ beforeEach(() => {
     duration: playerState.duration,
   }));
   sortSpy.mockImplementation(() => sortState);
+  playlistCollectionsSpy.mockImplementation(() => playlistCollectionsState);
 });
 
 afterAll(() => {
@@ -114,6 +142,7 @@ afterAll(() => {
   playerControlsSpy.mockRestore();
   playerProgressSpy.mockRestore();
   sortSpy.mockRestore();
+  playlistCollectionsSpy.mockRestore();
 });
 
 describe('HomeScreen', () => {
@@ -134,6 +163,37 @@ describe('HomeScreen', () => {
     } finally {
       artworkSpy.mockRestore();
     }
+  });
+
+  it('adds a track to a playlist from the selected source', () => {
+    // Given a Jellyfin library with a server playlist
+    let addedPlaylistId = '';
+    let addedTrackId = '';
+    musicSourceState = {
+      ...musicSourceState,
+      activeSource: 'jellyfin',
+      tracks: [TRACK],
+    };
+    playlistCollectionsState = {
+      ...playlistCollectionsState,
+      playlists: [{ id: 'playlist-1', name: 'Road trip', trackCount: 0 }],
+      addTrack: async (playlistId, trackId) => {
+        addedPlaylistId = playlistId;
+        addedTrackId = trackId;
+        return true;
+      },
+    };
+
+    // When its track is added from the track action menu
+    render(<HomeScreen />);
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    fireEvent.click(screen.getByText('Add to Road trip'));
+
+    // Then the selected server playlist receives that track
+    expect({ playlistId: addedPlaylistId, trackId: addedTrackId }).toEqual({
+      playlistId: 'playlist-1',
+      trackId: TRACK.id,
+    });
   });
 
   it('points to Settings when no source is available', async () => {

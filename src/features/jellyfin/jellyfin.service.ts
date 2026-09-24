@@ -1,6 +1,7 @@
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import type { Track } from '@/shared/types/track';
+import type { PlaylistSummary } from '@/shared/types/playlist';
 
 import type { JellyfinConnection } from './jellyfin.types';
 
@@ -63,6 +64,7 @@ function toTrack(item: Record<string, unknown>, connection: JellyfinConnection):
     ...(typeof container === 'string' && container.length > 0
       ? { format: container.split(',')[0].toUpperCase() }
       : {}),
+    ...(typeof item.PlaylistItemId === 'string' ? { playlistEntryId: item.PlaylistItemId } : {}),
   };
 }
 
@@ -127,4 +129,29 @@ export function parseCountResponse(payload: unknown): ParseResult<number> {
     return { ok: false, error: RemoteSourceMessage.trackCountUnavailable };
   }
   return { ok: true, value: count };
+}
+
+export function parsePlaylistsResponse(payload: unknown): ParseResult<readonly PlaylistSummary[]> {
+  if (typeof payload !== 'object' || payload === null) {
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  }
+  const items = (payload as Record<string, unknown>).Items;
+  if (!Array.isArray(items)) {
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  }
+  return {
+    ok: true,
+    value: items.flatMap((item): PlaylistSummary[] => {
+      if (typeof item !== 'object' || item === null) return [];
+      const record = item as Record<string, unknown>;
+      if (typeof record.Id !== 'string' || typeof record.Name !== 'string') return [];
+      return [
+        {
+          id: record.Id,
+          name: record.Name,
+          trackCount: typeof record.ChildCount === 'number' ? record.ChildCount : 0,
+        },
+      ];
+    }),
+  };
 }

@@ -3,13 +3,17 @@ import * as Crypto from 'expo-crypto';
 import {
   buildAuthParams,
   parsePingResponse,
+  parsePlaylistResponse,
+  parsePlaylistsResponse,
   parseScanCount,
   parseSongsResponse,
+  parseStarredTracksResponse,
 } from '@/features/subsonic/subsonic.service';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
+import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
 
@@ -22,6 +26,32 @@ export async function createAuth(password: string): Promise<{ salt: string; toke
   const salt = toHex(Crypto.getRandomBytes(8));
   const token = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.MD5, password + salt);
   return { salt, token };
+}
+
+async function requestSubsonic<T>(
+  serverUrl: string,
+  method: string,
+  auth: { readonly username: string; readonly token: string; readonly salt: string },
+  query: Readonly<Record<string, string>>,
+  parse: (payload: unknown) => ParseResult<T>,
+): Promise<ParseResult<T>> {
+  const params = new URLSearchParams(buildAuthParams(auth));
+  for (const [key, value] of Object.entries(query)) params.set(key, value);
+  try {
+    const response = await fetch(`${serverUrl}/rest/${method}.view?${params.toString()}`);
+    if (!response.ok) return { ok: false, error: RemoteSourceMessage.invalidSession };
+    return parse(await readJson(response));
+  } catch {
+    return { ok: false, error: RemoteSourceMessage.unreachable };
+  }
+}
+
+function connectionAuth(connection: SubsonicConnection) {
+  return {
+    username: connection.username,
+    token: connection.token,
+    salt: connection.salt,
+  };
 }
 
 export async function ping(
@@ -40,40 +70,122 @@ export async function ping(
 }
 
 export async function fetchScanCount(connection: SubsonicConnection): Promise<ParseResult<number>> {
-  const params = buildAuthParams({
-    username: connection.username,
-    token: connection.token,
-    salt: connection.salt,
-  });
-  try {
-    const response = await fetch(`${connection.serverUrl}/rest/getScanStatus.view?${params}`);
-    if (!response.ok) {
-      return { ok: false, error: RemoteSourceMessage.invalidSession };
-    }
-    return parseScanCount(await readJson(response));
-  } catch {
-    return { ok: false, error: RemoteSourceMessage.unreachable };
-  }
+  return requestSubsonic(
+    connection.serverUrl,
+    'getScanStatus',
+    connectionAuth(connection),
+    {},
+    parseScanCount,
+  );
 }
 
 export async function fetchSongs(
   connection: SubsonicConnection,
   page: TrackPage,
 ): Promise<ParseResult<readonly Track[]>> {
-  const auth = buildAuthParams({
-    username: connection.username,
-    token: connection.token,
-    salt: connection.salt,
-  });
-  const searchQuery = encodeURIComponent(page.query?.trim() ?? '');
-  const query = `query=${searchQuery}&songCount=${page.limit}&songOffset=${page.offset}&artistCount=0&albumCount=0&${auth}`;
-  try {
-    const response = await fetch(`${connection.serverUrl}/rest/search3.view?${query}`);
-    if (!response.ok) {
-      return { ok: false, error: RemoteSourceMessage.invalidSession };
-    }
-    return parseSongsResponse(await readJson(response), connection);
-  } catch {
-    return { ok: false, error: RemoteSourceMessage.unreachable };
-  }
+  return requestSubsonic(
+    connection.serverUrl,
+    'search3',
+    connectionAuth(connection),
+    {
+      query: page.query?.trim() ?? '',
+      songCount: String(page.limit),
+      songOffset: String(page.offset),
+      artistCount: '0',
+      albumCount: '0',
+    },
+    (payload) => parseSongsResponse(payload, connection),
+  );
+}
+
+export function fetchPlaylists(
+  connection: SubsonicConnection,
+): Promise<ParseResult<readonly PlaylistSummary[]>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    'getPlaylists',
+    connectionAuth(connection),
+    {},
+    parsePlaylistsResponse,
+  );
+}
+
+export function fetchPlaylistTracks(
+  connection: SubsonicConnection,
+  playlistId: string,
+): Promise<ParseResult<readonly Track[]>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    'getPlaylist',
+    connectionAuth(connection),
+    { id: playlistId },
+    (payload) => parsePlaylistResponse(payload, connection),
+  );
+}
+
+export function fetchFavoriteTracks(
+  connection: SubsonicConnection,
+): Promise<ParseResult<readonly Track[]>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    'getStarred2',
+    connectionAuth(connection),
+    {},
+    (payload) => parseStarredTracksResponse(payload, connection),
+  );
+}
+
+export function createPlaylist(
+  connection: SubsonicConnection,
+  name: string,
+): Promise<ParseResult<true>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    'createPlaylist',
+    connectionAuth(connection),
+    { name },
+    parsePingResponse,
+  );
+}
+
+export function addTrackToPlaylist(
+  connection: SubsonicConnection,
+  playlistId: string,
+  trackId: string,
+): Promise<ParseResult<true>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    'updatePlaylist',
+    connectionAuth(connection),
+    { playlistId, songIdToAdd: trackId },
+    parsePingResponse,
+  );
+}
+
+export function removeTrackFromPlaylist(
+  connection: SubsonicConnection,
+  playlistId: string,
+  entryIndex: string,
+): Promise<ParseResult<true>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    'updatePlaylist',
+    connectionAuth(connection),
+    { playlistId, songIndexToRemove: entryIndex },
+    parsePingResponse,
+  );
+}
+
+export function setTrackFavorite(
+  connection: SubsonicConnection,
+  trackId: string,
+  isFavorite: boolean,
+): Promise<ParseResult<true>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    isFavorite ? 'star' : 'unstar',
+    connectionAuth(connection),
+    { id: trackId },
+    parsePingResponse,
+  );
 }

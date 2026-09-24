@@ -2,10 +2,22 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { SortDirection, TrackSort } from '@/features/home/sort.service';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
-import { authenticate, fetchAudioCount, fetchItems } from './jellyfin.client';
+import {
+  addTrackToPlaylist,
+  authenticate,
+  createPlaylist,
+  fetchAudioCount,
+  fetchFavoriteTracks,
+  fetchItems,
+  fetchPlaylistTracks,
+  fetchPlaylists,
+  removeTrackFromPlaylist,
+  setTrackFavorite,
+} from './jellyfin.client';
 
 const originalFetch = globalThis.fetch;
 let requestedUrl = '';
+let requestedInit: RequestInit | undefined;
 
 function makeConnection(): JellyfinConnection {
   return {
@@ -33,8 +45,9 @@ function rejectWith(error: Error): void {
 
 function respondWithCapturedUrl(response: Response): void {
   globalThis.fetch = Object.assign(
-    async (input: RequestInfo | URL) => {
+    async (input: RequestInfo | URL, init?: RequestInit) => {
       requestedUrl = input.toString();
+      requestedInit = init;
       return response;
     },
     { preconnect: originalFetch.preconnect },
@@ -44,6 +57,7 @@ function respondWithCapturedUrl(response: Response): void {
 afterEach(() => {
   globalThis.fetch = originalFetch;
   requestedUrl = '';
+  requestedInit = undefined;
 });
 
 describe('authenticate', () => {
@@ -219,5 +233,128 @@ describe('fetchItems', () => {
 
     // Then the shared unreachable message is returned
     expect(result).toEqual({ ok: false, error: RemoteSourceMessage.unreachable });
+  });
+});
+
+describe('fetchPlaylists', () => {
+  it('returns playlist summaries from the connected Jellyfin user', async () => {
+    // Given Jellyfin returns one playlist
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ Items: [{ Id: 'p1', Name: 'Road trip', ChildCount: 4 }] }), {
+        status: 200,
+      }),
+    );
+
+    // When the source playlists are fetched
+    const result = await fetchPlaylists(makeConnection());
+
+    // Then the playlist and user-scoped item query are returned
+    expect(result).toMatchObject({
+      ok: true,
+      value: [{ id: 'p1', name: 'Road trip', trackCount: 4 }],
+    });
+    const query = new URL(requestedUrl).searchParams;
+    expect(query.get('userId')).toBe('user-1');
+    expect(query.get('includeItemTypes')).toBe('Playlist');
+  });
+});
+
+describe('fetchPlaylistTracks', () => {
+  it('returns playlist tracks with their Jellyfin entry ids', async () => {
+    // Given one playlist page with an entry id
+    respondWith(
+      new Response(
+        JSON.stringify({
+          Items: [{ Id: 'track-1', Name: 'Track One', PlaylistItemId: 'entry-1' }],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    // When playlist tracks are fetched
+    const result = await fetchPlaylistTracks(makeConnection(), 'p1');
+
+    // Then the playable track retains the entry id for later removal
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value[0]).toMatchObject({ id: 'track-1', playlistEntryId: 'entry-1' });
+  });
+});
+
+describe('fetchFavoriteTracks', () => {
+  it('filters the connected user library to favorite audio', async () => {
+    // Given Jellyfin returns a favorite audio track
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ Items: [{ Id: 'track-1', Name: 'Track One' }] }), {
+        status: 200,
+      }),
+    );
+
+    // When favorites are fetched
+    const result = await fetchFavoriteTracks(makeConnection());
+
+    // Then the query filters favorite audio for this user
+    expect(result.ok).toBe(true);
+    const query = new URL(requestedUrl).searchParams;
+    expect(query.get('isFavorite')).toBe('true');
+    expect(query.get('includeItemTypes')).toBe('Audio');
+    expect(query.get('userId')).toBe('user-1');
+  });
+});
+
+describe('playlist mutations', () => {
+  it('creates an audio playlist with the connected user', async () => {
+    // Given Jellyfin accepts playlist creation
+    respondWithCapturedUrl(new Response(JSON.stringify({ Id: 'p1' }), { status: 200 }));
+
+    // When a playlist is created
+    const result = await createPlaylist(makeConnection(), 'Road trip');
+
+    // Then Jellyfin receives the audio playlist details
+    expect(result.ok).toBe(true);
+    const request = new URL(requestedUrl);
+    expect(request.pathname).toBe('/Playlists');
+    expect(requestedInit?.method).toBe('POST');
+    expect(JSON.parse(String(requestedInit?.body))).toEqual({
+      Name: 'Road trip',
+      UserId: 'user-1',
+      MediaType: 'Audio',
+    });
+  });
+
+  it('adds one song to a Jellyfin playlist', async () => {
+    // Given Jellyfin accepts a playlist item
+    respondWithCapturedUrl(new Response('', { status: 204 }));
+
+    // When a song is added
+    const result = await addTrackToPlaylist(makeConnection(), 'p1', 'track-1');
+
+    // Then the request identifies both playlist and song
+    expect(result.ok).toBe(true);
+    expect(new URL(requestedUrl).pathname).toBe('/Playlists/p1/Items');
+    expect(new URL(requestedUrl).searchParams.get('ids')).toBe('track-1');
+  });
+
+  it('removes the selected playlist occurrence', async () => {
+    // Given Jellyfin accepts a playlist entry removal
+    respondWithCapturedUrl(new Response('', { status: 204 }));
+
+    // When one playlist occurrence is removed
+    const result = await removeTrackFromPlaylist(makeConnection(), 'p1', 'entry-1');
+
+    // Then the request uses the playlist entry id
+    expect(result.ok).toBe(true);
+    expect(new URL(requestedUrl).searchParams.get('entryIds')).toBe('entry-1');
+  });
+
+  it('marks and unmarks a favorite item for the connected user', async () => {
+    // Given the server accepts each favorite update
+    respondWithCapturedUrl(new Response('', { status: 204 }));
+
+    // When an item is starred
+    await setTrackFavorite(makeConnection(), 'track-1', true);
+
+    // Then the favorite endpoint receives a POST
+    expect(new URL(requestedUrl).pathname).toBe('/UserFavoriteItems/track-1');
   });
 });

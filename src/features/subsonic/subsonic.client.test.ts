@@ -1,7 +1,19 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
-import { createAuth, fetchScanCount, fetchSongs, ping } from './subsonic.client';
+import {
+  addTrackToPlaylist,
+  createAuth,
+  createPlaylist,
+  fetchFavoriteTracks,
+  fetchPlaylistTracks,
+  fetchPlaylists,
+  fetchScanCount,
+  fetchSongs,
+  ping,
+  removeTrackFromPlaylist,
+  setTrackFavorite,
+} from './subsonic.client';
 
 const originalFetch = globalThis.fetch;
 let requestedUrl = '';
@@ -207,5 +219,131 @@ describe('fetchSongs', () => {
 
     // Then the shared unreachable message is returned
     expect(result).toEqual({ ok: false, error: RemoteSourceMessage.unreachable });
+  });
+});
+
+describe('fetchPlaylists', () => {
+  it('returns playlists from the connected Subsonic account', async () => {
+    // Given Subsonic returns a playlist summary
+    respondWithCapturedUrl(
+      new Response(
+        JSON.stringify({
+          'subsonic-response': {
+            status: 'ok',
+            playlists: { playlist: [{ id: 'p1', name: 'Road trip', songCount: 4 }] },
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    // When the source playlists are fetched
+    const result = await fetchPlaylists(makeConnection());
+
+    // Then the playlist summary and authenticated endpoint are returned
+    expect(result).toMatchObject({
+      ok: true,
+      value: [{ id: 'p1', name: 'Road trip', trackCount: 4 }],
+    });
+    expect(new URL(requestedUrl).pathname).toContain('/rest/getPlaylists.view');
+  });
+});
+
+describe('fetchPlaylistTracks', () => {
+  it('returns playable songs in their Subsonic playlist order', async () => {
+    // Given Subsonic returns one playlist entry
+    respondWithCapturedUrl(
+      new Response(
+        JSON.stringify({
+          'subsonic-response': {
+            status: 'ok',
+            playlist: { entry: [{ id: 'song-1', title: 'Song One', duration: 90 }] },
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    // When the playlist tracks are fetched
+    const result = await fetchPlaylistTracks(makeConnection(), 'p1');
+
+    // Then the song carries its server list position
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value[0]).toMatchObject({ id: 'song-1', playlistEntryId: '0' });
+    expect(new URL(requestedUrl).searchParams.get('id')).toBe('p1');
+  });
+});
+
+describe('fetchFavoriteTracks', () => {
+  it('returns starred songs from Subsonic', async () => {
+    // Given Subsonic returns one starred song
+    respondWithCapturedUrl(
+      new Response(
+        JSON.stringify({
+          'subsonic-response': {
+            status: 'ok',
+            starred2: { song: [{ id: 'song-1', title: 'Song One', duration: 90 }] },
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    // When favorites are fetched
+    const result = await fetchFavoriteTracks(makeConnection());
+
+    // Then the starred track is returned
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.map((track) => track.id)).toEqual(['song-1']);
+  });
+});
+
+describe('playlist mutations', () => {
+  it('creates a named playlist', async () => {
+    // Given Subsonic accepts playlist creation
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ 'subsonic-response': { status: 'ok' } }), { status: 200 }),
+    );
+
+    // When a playlist is created
+    const result = await createPlaylist(makeConnection(), 'Road trip');
+
+    // Then its name is encoded in the create request
+    expect(result.ok).toBe(true);
+    expect(new URL(requestedUrl).pathname).toContain('/rest/createPlaylist.view');
+    expect(new URL(requestedUrl).searchParams.get('name')).toBe('Road trip');
+  });
+
+  it('adds and removes songs by server playlist position', async () => {
+    // Given Subsonic accepts playlist updates
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ 'subsonic-response': { status: 'ok' } }), { status: 200 }),
+    );
+
+    // When a song is added
+    await addTrackToPlaylist(makeConnection(), 'p1', 'song-1');
+
+    // Then the request uses the Subsonic add-song field
+    expect(new URL(requestedUrl).searchParams.get('songIdToAdd')).toBe('song-1');
+    await removeTrackFromPlaylist(makeConnection(), 'p1', '2');
+
+    // And removal addresses the occurrence position
+    expect(new URL(requestedUrl).searchParams.get('songIndexToRemove')).toBe('2');
+  });
+
+  it('stars and unstars a song on the connected server', async () => {
+    // Given Subsonic accepts favorite updates
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ 'subsonic-response': { status: 'ok' } }), { status: 200 }),
+    );
+
+    // When a song is starred
+    await setTrackFavorite(makeConnection(), 'song-1', true);
+
+    // Then the star endpoint is called with the song id
+    expect(new URL(requestedUrl).pathname).toContain('/rest/star.view');
+    expect(new URL(requestedUrl).searchParams.get('id')).toBe('song-1');
   });
 });

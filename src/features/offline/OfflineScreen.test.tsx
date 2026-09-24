@@ -83,6 +83,21 @@ describe('OfflineScreen', () => {
     expect(removeCount).toBe(1);
   });
 
+  it('does not offer playlist membership from downloaded tracks', () => {
+    // Given a downloaded track in the Offline section
+
+    // When the track action menu opens
+    render(
+      <PlayerProvider>
+        <OfflineScreen />
+      </PlayerProvider>,
+    );
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+
+    // Then no curated Offline Songs action is offered
+    expect(screen.queryByText('Add to Offline Songs')).toBeNull();
+  });
+
   it('shows playback controls after a downloaded track is selected', () => {
     // Given one downloaded track in the offline library
     render(

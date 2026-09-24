@@ -56,7 +56,6 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
     }),
     [downloads.download, downloads.isDownloaded, downloads.isDownloading, downloads.remove],
   );
-
   return (
     <ThemedView style={styles.container}>
       <TrackList

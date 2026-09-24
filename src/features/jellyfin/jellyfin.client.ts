@@ -3,6 +3,7 @@ import {
   parseAuthResponse,
   parseCountResponse,
   parseItemsResponse,
+  parsePlaylistsResponse,
 } from '@/features/jellyfin/jellyfin.service';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
@@ -10,6 +11,7 @@ import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
 import type { RemoteCredentials, TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
+import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { SortSelection } from '@/shared/types/track-sort';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
@@ -28,6 +30,62 @@ const DEFAULT_SORT: SortSelection = {
   sort: TrackSort.Alphabetical,
   direction: SortDirection.Ascending,
 };
+const COLLECTION_PAGE_SIZE = 50;
+
+async function fetchAllPages<T>(
+  connection: JellyfinConnection,
+  path: string,
+  query: Readonly<Record<string, string>>,
+  parse: (payload: unknown) => ParseResult<readonly T[]>,
+): Promise<ParseResult<readonly T[]>> {
+  const items: T[] = [];
+  try {
+    for (let startIndex = 0; ; startIndex += COLLECTION_PAGE_SIZE) {
+      const params = new URLSearchParams({
+        ...query,
+        startIndex: String(startIndex),
+        limit: String(COLLECTION_PAGE_SIZE),
+      });
+      const response = await fetch(`${connection.serverUrl}${path}?${params.toString()}`, {
+        headers: {
+          Authorization: buildAuthHeader({ deviceId: connection.deviceId, token: connection.token }),
+        },
+      });
+      if (!response.ok) return { ok: false, error: RemoteSourceMessage.invalidSession };
+      const page = parse(await readJson(response));
+      if (!page.ok) return page;
+      items.push(...page.value);
+      if (page.value.length < COLLECTION_PAGE_SIZE) return { ok: true, value: items };
+    }
+  } catch {
+    return { ok: false, error: RemoteSourceMessage.unreachable };
+  }
+}
+
+async function mutateCollection(
+  connection: JellyfinConnection,
+  path: string,
+  method: 'POST' | 'DELETE',
+  query?: Readonly<Record<string, string>>,
+  body?: Readonly<Record<string, string | readonly string[]>>,
+): Promise<ParseResult<true>> {
+  try {
+    const queryString = query ? `?${new URLSearchParams(query).toString()}` : '';
+    const response = await fetch(`${connection.serverUrl}${path}${queryString}`, {
+      method,
+      headers: {
+        Authorization: buildAuthHeader({ deviceId: connection.deviceId, token: connection.token }),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    return response.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: RemoteSourceMessage.invalidSession };
+  } catch {
+    return { ok: false, error: RemoteSourceMessage.unreachable };
+  }
+}
 
 export async function authenticate(
   credentials: RemoteCredentials,
@@ -98,4 +156,95 @@ export async function fetchItems(
   } catch {
     return { ok: false, error: RemoteSourceMessage.unreachable };
   }
+}
+
+export function fetchPlaylists(
+  connection: JellyfinConnection,
+): Promise<ParseResult<readonly PlaylistSummary[]>> {
+  return fetchAllPages(
+    connection,
+    '/Items',
+    { includeItemTypes: 'Playlist', recursive: 'true', userId: connection.userId },
+    parsePlaylistsResponse,
+  );
+}
+
+export function fetchFavoriteTracks(
+  connection: JellyfinConnection,
+): Promise<ParseResult<readonly Track[]>> {
+  return fetchAllPages(
+    connection,
+    '/Items',
+    {
+      includeItemTypes: 'Audio',
+      isFavorite: 'true',
+      recursive: 'true',
+      userId: connection.userId,
+    },
+    (payload) => parseItemsResponse(payload, connection),
+  );
+}
+
+export function fetchPlaylistTracks(
+  connection: JellyfinConnection,
+  playlistId: string,
+): Promise<ParseResult<readonly Track[]>> {
+  return fetchAllPages(
+    connection,
+    `/Playlists/${encodeURIComponent(playlistId)}/Items`,
+    { userId: connection.userId },
+    (payload) => parseItemsResponse(payload, connection),
+  );
+}
+
+export function createPlaylist(
+  connection: JellyfinConnection,
+  name: string,
+): Promise<ParseResult<true>> {
+  return mutateCollection(
+    connection,
+    '/Playlists',
+    'POST',
+    undefined,
+    { Name: name, UserId: connection.userId, MediaType: 'Audio' },
+  );
+}
+
+export function addTrackToPlaylist(
+  connection: JellyfinConnection,
+  playlistId: string,
+  trackId: string,
+): Promise<ParseResult<true>> {
+  return mutateCollection(
+    connection,
+    `/Playlists/${encodeURIComponent(playlistId)}/Items`,
+    'POST',
+    { ids: trackId, userId: connection.userId },
+  );
+}
+
+export function removeTrackFromPlaylist(
+  connection: JellyfinConnection,
+  playlistId: string,
+  entryId: string,
+): Promise<ParseResult<true>> {
+  return mutateCollection(
+    connection,
+    `/Playlists/${encodeURIComponent(playlistId)}/Items`,
+    'DELETE',
+    { entryIds: entryId },
+  );
+}
+
+export function setTrackFavorite(
+  connection: JellyfinConnection,
+  trackId: string,
+  isFavorite: boolean,
+): Promise<ParseResult<true>> {
+  return mutateCollection(
+    connection,
+    `/UserFavoriteItems/${encodeURIComponent(trackId)}`,
+    isFavorite ? 'POST' : 'DELETE',
+    { userId: connection.userId },
+  );
 }

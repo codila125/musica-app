@@ -13,6 +13,14 @@ type TrackActionMenuProps = {
   readonly track: Track;
   readonly downloadActions?: TrackDownloadActions;
   readonly onPlayNext?: (track: Track) => void;
+  readonly additionalActions?: readonly TrackMenuAction[];
+};
+
+export type TrackMenuAction = {
+  readonly id: string;
+  readonly title: string;
+  readonly onPress: (track: Track) => void;
+  readonly isDestructive?: boolean;
 };
 
 function getMenuAction(track: Track, actions: TrackDownloadActions): MenuAction {
@@ -45,17 +53,24 @@ export function TrackActionMenu({
   track,
   downloadActions,
   onPlayNext,
+  additionalActions,
 }: TrackActionMenuProps): ReactElement {
   const theme = useTheme();
   const menuActions: MenuAction[] = [
     ...(onPlayNext ? [{ id: 'play-next', title: 'Play next' }] : []),
     ...(downloadActions ? [getMenuAction(track, downloadActions)] : []),
+    ...(additionalActions?.map(({ id, title, isDestructive }) => ({
+      id,
+      title,
+      ...(isDestructive ? { attributes: { destructive: true } } : {}),
+    })) ?? []),
   ];
 
   function handlePressAction(event: { readonly nativeEvent: { readonly event: string } }): void {
     if (event.nativeEvent.event === 'play-next') onPlayNext?.(track);
     if (event.nativeEvent.event === 'download') downloadActions?.onDownload(track);
     if (event.nativeEvent.event === 'remove-download') downloadActions?.onRemoveDownload(track);
+    additionalActions?.find((action) => action.id === event.nativeEvent.event)?.onPress(track);
   }
 
   return (

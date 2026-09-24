@@ -5,6 +5,7 @@ import {
   parseAuthResponse,
   parseCountResponse,
   parseItemsResponse,
+  parsePlaylistsResponse,
 } from './jellyfin.service';
 import type { JellyfinConnection } from './jellyfin.types';
 
@@ -159,5 +160,39 @@ describe('parseItemsResponse', () => {
 
     // Then it reports a failure
     expect(result.ok).toBe(false);
+  });
+
+  it('keeps playlist entry ids for removing individual playlist songs', () => {
+    // Given a playlist item with its Jellyfin entry id
+    const payload = {
+      Items: [{ Id: 'a1', PlaylistItemId: 'entry-1', Name: 'Song One' }],
+    };
+
+    // When parsed
+    const result = parseItemsResponse(payload, makeConnection());
+
+    // Then the track retains the entry id separately from its library id
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value[0]).toMatchObject({ id: 'a1', playlistEntryId: 'entry-1' });
+  });
+});
+
+describe('parsePlaylistsResponse', () => {
+  it('maps Jellyfin playlist summaries', () => {
+    // Given a playlist response with one server playlist
+    const payload = {
+      Items: [{ Id: 'p1', Name: 'Road trip', ChildCount: 12 }],
+      TotalRecordCount: 1,
+    };
+
+    // When parsed
+    const result = parsePlaylistsResponse(payload);
+
+    // Then the summary exposes the server id, name and track count
+    expect(result).toEqual({
+      ok: true,
+      value: [{ id: 'p1', name: 'Road trip', trackCount: 12 }],
+    });
   });
 });

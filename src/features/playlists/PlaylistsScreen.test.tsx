@@ -1,0 +1,106 @@
+import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+import * as activeSourceHook from '@/features/library/hooks/use-active-music-source';
+import type { MusicSource } from '@/features/library/library.types';
+import type { PlaylistSummary } from '@/shared/types/playlist';
+import * as collectionsHook from './hooks/use-playlist-collections';
+import type { PlaylistCollectionRoute } from './playlist.types';
+
+type CollectionsState = {
+  readonly playlists: readonly PlaylistSummary[];
+  readonly favoriteIds: readonly string[];
+  readonly isLoading: boolean;
+  readonly error: string | null;
+  readonly refresh: () => void;
+  readonly create: (name: string) => Promise<boolean>;
+  readonly addTrack: (playlistId: string, trackId: string) => Promise<boolean>;
+  readonly removeTrack: (playlistId: string, entryId: string) => Promise<boolean>;
+  readonly setFavorite: (trackId: string, isFavorite: boolean) => Promise<boolean>;
+};
+
+let activeSource: MusicSource | null = 'jellyfin';
+let openedCollection: PlaylistCollectionRoute | null = null;
+let createdName = '';
+let collections: CollectionsState;
+
+const activeSourceSpy = spyOn(activeSourceHook, 'useActiveMusicSource');
+const collectionsSpy = spyOn(collectionsHook, 'usePlaylistCollections');
+const { PlaylistsScreen } = await import('./PlaylistsScreen');
+
+beforeEach(() => {
+  activeSource = 'jellyfin';
+  openedCollection = null;
+  createdName = '';
+  collections = {
+    playlists: [{ id: 'road-trip', name: 'Road trip', trackCount: 3 }],
+    favoriteIds: ['track-1'],
+    isLoading: false,
+    error: null,
+    refresh: () => {},
+    create: async (name) => {
+      createdName = name;
+      return true;
+    },
+    addTrack: async () => true,
+    removeTrack: async () => true,
+    setFavorite: async () => true,
+  };
+  activeSourceSpy.mockImplementation(() => ({
+    available: ['local', 'jellyfin'],
+    activeSource,
+    selectSource: () => {},
+  }));
+  collectionsSpy.mockImplementation(() => collections);
+});
+
+afterAll(() => {
+  activeSourceSpy.mockRestore();
+  collectionsSpy.mockRestore();
+});
+
+describe('PlaylistsScreen', () => {
+  it('shows favorites before source playlists', () => {
+    // Given playlists from the active Jellyfin source
+
+    // When the Playlists page opens
+    render(<PlaylistsScreen onOpenCollection={(collection) => (openedCollection = collection)} />);
+
+    // Then the page preserves the requested collection order
+    const rows = screen.getAllByTestId(/^playlist-collection-/);
+    expect(rows.map((row) => row.textContent)).toEqual(['Favorites1 song›', 'Road trip3 songs›']);
+    expect(screen.queryByTestId('playlist-collection-offline')).toBeNull();
+  });
+
+  it('opens the selected server playlist for the active source', () => {
+    // Given a server playlist from Jellyfin
+    render(<PlaylistsScreen onOpenCollection={(collection) => (openedCollection = collection)} />);
+
+    // When the playlist row is selected
+    fireEvent.click(screen.getByTestId('playlist-collection-road-trip'));
+
+    // Then the playlist id and source are passed to navigation
+    expect(openedCollection).toEqual({
+      kind: 'playlist',
+      source: 'jellyfin',
+      playlistId: 'road-trip',
+      playlistName: 'Road trip',
+    });
+  });
+
+  it('creates a named server playlist', async () => {
+    // Given the active source supports server playlists
+    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+
+    // When a playlist name is submitted
+    fireEvent.click(screen.getByText('New playlist'));
+    fireEvent.change(screen.getByPlaceholderText('Playlist name'), {
+      target: { value: 'Late night' },
+    });
+    fireEvent.click(screen.getByText('Create'));
+
+    // Then the name is sent to the selected server and the dialog closes
+    await waitFor(() => expect(createdName).toBe('Late night'));
+    await waitFor(() => expect(screen.queryByPlaceholderText('Playlist name')).toBeNull());
+  });
+});

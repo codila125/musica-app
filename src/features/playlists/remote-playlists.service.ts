@@ -1,0 +1,113 @@
+import {
+  addTrackToPlaylist as addJellyfinTrack,
+  createPlaylist as createJellyfinPlaylist,
+  fetchFavoriteTracks as fetchJellyfinFavorites,
+  fetchPlaylistTracks as fetchJellyfinPlaylistTracks,
+  fetchPlaylists as fetchJellyfinPlaylists,
+  removeTrackFromPlaylist as removeJellyfinTrack,
+  setTrackFavorite as setJellyfinFavorite,
+} from '@/features/jellyfin/jellyfin.client';
+import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
+import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
+import {
+  addTrackToPlaylist as addSubsonicTrack,
+  createPlaylist as createSubsonicPlaylist,
+  fetchFavoriteTracks as fetchSubsonicFavorites,
+  fetchPlaylistTracks as fetchSubsonicPlaylistTracks,
+  fetchPlaylists as fetchSubsonicPlaylists,
+  removeTrackFromPlaylist as removeSubsonicTrack,
+  setTrackFavorite as setSubsonicFavorite,
+} from '@/features/subsonic/subsonic.client';
+import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
+import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
+import type { MusicSource } from '@/features/library/library.types';
+import { loadConnection } from '@/lib/secure-credentials';
+import type { ParseResult } from '@/shared/remote-source/parse-result';
+import { unwrapParseResult } from '@/shared/remote-source/parse-result';
+import type { PlaylistSummary } from '@/shared/types/playlist';
+import type { Track } from '@/shared/types/track';
+
+export type PlaylistSource = Exclude<MusicSource, 'local'>;
+
+type ProviderOperation<T> = {
+  readonly jellyfin: (connection: JellyfinConnection) => Promise<ParseResult<T>>;
+  readonly subsonic: (connection: SubsonicConnection) => Promise<ParseResult<T>>;
+};
+
+async function withConnection<T>(
+  source: PlaylistSource,
+  operation: ProviderOperation<T>,
+): Promise<T> {
+  if (source === 'jellyfin') {
+    const connection = await loadConnection<JellyfinConnection>(jellyfinAdapter.storageKey);
+    if (connection === null) throw new Error('Jellyfin connection is missing.');
+    return unwrapParseResult(await operation.jellyfin(connection));
+  }
+  const connection = await loadConnection<SubsonicConnection>(subsonicAdapter.storageKey);
+  if (connection === null) throw new Error('Subsonic connection is missing.');
+  return unwrapParseResult(await operation.subsonic(connection));
+}
+
+export function fetchPlaylists(source: PlaylistSource): Promise<readonly PlaylistSummary[]> {
+  return withConnection(source, {
+    jellyfin: fetchJellyfinPlaylists,
+    subsonic: fetchSubsonicPlaylists,
+  });
+}
+
+export function fetchFavoriteTracks(source: PlaylistSource): Promise<readonly Track[]> {
+  return withConnection(source, {
+    jellyfin: fetchJellyfinFavorites,
+    subsonic: fetchSubsonicFavorites,
+  });
+}
+
+export function fetchPlaylistTracks(
+  source: PlaylistSource,
+  playlistId: string,
+): Promise<readonly Track[]> {
+  return withConnection(source, {
+    jellyfin: (connection) => fetchJellyfinPlaylistTracks(connection, playlistId),
+    subsonic: (connection) => fetchSubsonicPlaylistTracks(connection, playlistId),
+  });
+}
+
+export function createPlaylist(source: PlaylistSource, name: string): Promise<true> {
+  return withConnection(source, {
+    jellyfin: (connection) => createJellyfinPlaylist(connection, name),
+    subsonic: (connection) => createSubsonicPlaylist(connection, name),
+  });
+}
+
+export function addTrackToPlaylist(
+  source: PlaylistSource,
+  playlistId: string,
+  trackId: string,
+): Promise<true> {
+  return withConnection(source, {
+    jellyfin: (connection) => addJellyfinTrack(connection, playlistId, trackId),
+    subsonic: (connection) => addSubsonicTrack(connection, playlistId, trackId),
+  });
+}
+
+export function removeTrackFromPlaylist(
+  source: PlaylistSource,
+  playlistId: string,
+  entryId: string,
+): Promise<true> {
+  return withConnection(source, {
+    jellyfin: (connection) => removeJellyfinTrack(connection, playlistId, entryId),
+    subsonic: (connection) => removeSubsonicTrack(connection, playlistId, entryId),
+  });
+}
+
+export function setTrackFavorite(
+  source: PlaylistSource,
+  trackId: string,
+  isFavorite: boolean,
+): Promise<true> {
+  return withConnection(source, {
+    jellyfin: (connection) => setJellyfinFavorite(connection, trackId, isFavorite),
+    subsonic: (connection) => setSubsonicFavorite(connection, trackId, isFavorite),
+  });
+}

@@ -3,8 +3,11 @@ import { describe, expect, it } from 'bun:test';
 import {
   buildAuthParams,
   parsePingResponse,
+  parsePlaylistResponse,
+  parsePlaylistsResponse,
   parseScanCount,
   parseSongsResponse,
+  parseStarredTracksResponse,
 } from './subsonic.service';
 import type { SubsonicConnection } from './subsonic.types';
 
@@ -176,5 +179,71 @@ describe('parseSongsResponse', () => {
 
     // Then it reports a failure
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('parsePlaylistsResponse', () => {
+  it('maps playlist summaries from the Subsonic envelope', () => {
+    // Given a getPlaylists response with one playlist
+    const payload = {
+      'subsonic-response': {
+        status: 'ok',
+        playlists: { playlist: [{ id: 'p1', name: 'Road trip', songCount: 12 }] },
+      },
+    };
+
+    // When parsed
+    const result = parsePlaylistsResponse(payload);
+
+    // Then the server playlist summary is returned
+    expect(result).toEqual({
+      ok: true,
+      value: [{ id: 'p1', name: 'Road trip', trackCount: 12 }],
+    });
+  });
+});
+
+describe('parsePlaylistResponse', () => {
+  it('maps playlist entries and retains their positions', () => {
+    // Given a playlist response with two songs
+    const payload = {
+      'subsonic-response': {
+        status: 'ok',
+        playlist: {
+          entry: [
+            { id: 's1', title: 'Song One', duration: 90 },
+            { id: 's2', title: 'Song Two', duration: 120 },
+          ],
+        },
+      },
+    };
+
+    // When parsed against a connection
+    const result = parsePlaylistResponse(payload, makeConnection());
+
+    // Then each track carries the server position needed for removal
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.map((track) => track.playlistEntryId)).toEqual(['0', '1']);
+  });
+});
+
+describe('parseStarredTracksResponse', () => {
+  it('maps starred Subsonic songs to tracks', () => {
+    // Given a getStarred2 response containing one starred song
+    const payload = {
+      'subsonic-response': {
+        status: 'ok',
+        starred2: { song: [{ id: 's1', title: 'Song One', duration: 90 }] },
+      },
+    };
+
+    // When parsed against a connection
+    const result = parseStarredTracksResponse(payload, makeConnection());
+
+    // Then the starred song is returned as a playable track
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.map((track) => track.id)).toEqual(['s1']);
   });
 });

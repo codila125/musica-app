@@ -1,6 +1,7 @@
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import type { Track } from '@/shared/types/track';
+import type { PlaylistSummary } from '@/shared/types/playlist';
 
 import type { SubsonicConnection } from './subsonic.types';
 
@@ -83,7 +84,11 @@ function lyricsUrl(connection: SubsonicConnection, title: string, artist?: strin
   return `${connection.serverUrl}/rest/getLyrics.view?${params.toString()}`;
 }
 
-function toTrack(song: Record<string, unknown>, connection: SubsonicConnection): Track | null {
+function toTrack(
+  song: Record<string, unknown>,
+  connection: SubsonicConnection,
+  playlistIndex?: number,
+): Track | null {
   const id = song.id;
   const title = song.title;
   if (typeof id !== 'string' || typeof title !== 'string') {
@@ -102,6 +107,32 @@ function toTrack(song: Record<string, unknown>, connection: SubsonicConnection):
     ...(artist ? { artist } : {}),
     ...(typeof coverArt === 'string' ? { artworkUrl: coverArtUrl(connection, coverArt) } : {}),
     ...(typeof suffix === 'string' && suffix.length > 0 ? { format: suffix.toUpperCase() } : {}),
+    ...(playlistIndex !== undefined ? { playlistEntryId: String(playlistIndex) } : {}),
+  };
+}
+
+function recordsFrom(value: unknown): readonly Record<string, unknown>[] | null {
+  if (value === undefined) return [];
+  if (Array.isArray(value)) {
+    return value.filter(
+      (entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null,
+    );
+  }
+  return typeof value === 'object' && value !== null ? [value as Record<string, unknown>] : null;
+}
+
+function parseTrackRecords(
+  value: unknown,
+  connection: SubsonicConnection,
+  withPlaylistIndex = false,
+): ParseResult<readonly Track[]> {
+  const records = recordsFrom(value);
+  if (records === null) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  return {
+    ok: true,
+    value: records
+      .map((song, index) => toTrack(song, connection, withPlaylistIndex ? index : undefined))
+      .filter((track): track is Track => track !== null),
   };
 }
 
@@ -114,16 +145,50 @@ export function parseSongsResponse(
     return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
   }
   const result = body.searchResult3 as Record<string, unknown> | undefined;
-  const songs = result?.song;
-  if (songs === undefined) {
-    return { ok: true, value: [] };
-  }
-  if (!Array.isArray(songs)) {
-    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
-  }
-  const tracks = songs
-    .filter((song): song is Record<string, unknown> => typeof song === 'object' && song !== null)
-    .map((song) => toTrack(song, connection))
-    .filter((track): track is Track => track !== null);
-  return { ok: true, value: tracks };
+  return parseTrackRecords(result?.song, connection);
+}
+
+export function parsePlaylistsResponse(
+  payload: unknown,
+): ParseResult<readonly PlaylistSummary[]> {
+  const body = readResponse(payload);
+  if (body === null) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  const playlists = body.playlists as Record<string, unknown> | undefined;
+  const records = recordsFrom(playlists?.playlist);
+  if (records === null) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  return {
+    ok: true,
+    value: records.flatMap((record): PlaylistSummary[] => {
+      if (typeof record.id !== 'string' || typeof record.name !== 'string') return [];
+      return [
+        {
+          id: record.id,
+          name: record.name,
+          trackCount: typeof record.songCount === 'number' ? record.songCount : 0,
+        },
+      ];
+    }),
+  };
+}
+
+export function parsePlaylistResponse(
+  payload: unknown,
+  connection: SubsonicConnection,
+): ParseResult<readonly Track[]> {
+  const body = readResponse(payload);
+  if (body === null) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  const playlist = body.playlist as Record<string, unknown> | undefined;
+  if (playlist === undefined) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  return parseTrackRecords(playlist.entry, connection, true);
+}
+
+export function parseStarredTracksResponse(
+  payload: unknown,
+  connection: SubsonicConnection,
+): ParseResult<readonly Track[]> {
+  const body = readResponse(payload);
+  if (body === null) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  const starred = body.starred2 as Record<string, unknown> | undefined;
+  if (starred === undefined) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  return parseTrackRecords(starred.song, connection);
 }
