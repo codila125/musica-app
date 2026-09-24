@@ -15,7 +15,7 @@ describe('ShuffleButton', () => {
     expect(screen.getByTestId('shuffle-icon')).toBeTruthy();
   });
 
-  it('exposes the native shuffle button for automation', () => {
+  it('exposes a stable shuffle button identifier for automation', () => {
     // Given a shuffle button
     const handlePress = () => {};
 

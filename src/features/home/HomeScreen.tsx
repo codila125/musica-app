@@ -3,20 +3,19 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
+import type { TrackMenuAction } from '@/features/offline/components/TrackActionMenu';
 import { useDownloads } from '@/features/offline/hooks/use-downloads';
 import type { TrackDownloadActions } from '@/features/offline/offline.types';
-import { usePlaylistCollections } from '@/features/playlists/hooks/use-playlist-collections';
-import type { TrackMenuAction } from '@/features/offline/components/TrackActionMenu';
 import { PlayerBarController } from '@/features/player/components/PlayerBarController';
-import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
+import { usePlaylistCollections } from '@/features/playlists/hooks/use-playlist-collections';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { TrackSearch } from '@/shared/components/TrackSearch';
-import type { Track } from '@/shared/types/track';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
+import type { Track } from '@/shared/types/track';
 import { SortButton } from './components/SortButton';
 import { TrackList } from './components/TrackList';
 import { getSortOptions } from './sort.service';
@@ -161,10 +160,12 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           isPlaying={isPlaying}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
+          isShuffled={isShuffled}
           onSeek={seekTo}
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
+          onPressShuffle={toggleShuffle}
           queueTracks={queueTracks}
           onSelectQueueTrack={toggleTrack}
           onRemoveQueueTrack={removeQueueTrack}
@@ -192,7 +193,6 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           />
         ) : null}
         <TrackSearch onSubmit={setSearchQuery} />
-        <ShuffleButton isShuffled={isShuffled} onPress={toggleShuffle} style={styles.shuffleHost} />
       </View>
     </ThemedView>
   );
@@ -246,15 +246,9 @@ const styles = StyleSheet.create({
     right: Spacing.four,
     alignItems: 'center',
   },
-  // Pinned to the right edge so the dropdown stays centred in the overlay.
-  shuffleHost: {
-    position: 'absolute',
-    right: 0,
-    height: TabBarHeight,
-  },
   sortHost: {
     position: 'absolute',
-    left: 0,
+    right: 0,
     height: TabBarHeight,
   },
 });

@@ -26,6 +26,50 @@ afterEach(() => {
 });
 
 describe('PlayerBar', () => {
+  it('shows shuffle in the top player row beside the centered lyrics arrow', () => {
+    // Given a player with shuffle disabled
+    let shuffleCount = 0;
+    render(
+      <PlayerBar
+        track={TRACK}
+        isPlaying={false}
+        currentTime={0}
+        duration={1}
+        hasNext
+        hasPrevious={false}
+        isShuffled={false}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+        onPressShuffle={() => {
+          shuffleCount += 1;
+        }}
+      />,
+    );
+
+    // When the shuffle control is pressed
+    const topControls = screen.getByTestId('player-top-controls');
+    const lyricsToggle = screen.getByTestId('lyrics-toggle');
+    const shuffleButton = screen.getByTestId('shuffle-button');
+    fireEvent.click(shuffleButton);
+
+    // Then the arrow and shuffle share the player row and shuffle toggles
+    expect(getComputedStyle(topControls).flexDirection).toBe('row');
+    expect(getComputedStyle(topControls).alignItems).toBe('center');
+    const playerBar = screen.getByTestId('player-bar');
+    expect(getComputedStyle(playerBar).paddingTop).toBe('0px');
+    expect(topControls.contains(lyricsToggle)).toBe(true);
+    expect(topControls.contains(shuffleButton)).toBe(true);
+    expect(Array.from(topControls.children).indexOf(lyricsToggle)).toBe(1);
+    expect(getComputedStyle(topControls.children[0]).width).toBe('28px');
+    expect(getComputedStyle(topControls.children[2]).width).toBe('28px');
+    expect(getComputedStyle(shuffleButton).width).toBe('28px');
+    expect(getComputedStyle(shuffleButton).height).toBe('28px');
+    expect(getComputedStyle(screen.getByTestId('shuffle-icon')).width).toBe('28px');
+    expect(shuffleCount).toBe(1);
+  });
+
   it('shows the upcoming tracks from the player queue', () => {
     // Given a player bar with one upcoming track
     render(
@@ -194,7 +238,11 @@ describe('PlayerBar', () => {
     expect(getComputedStyle(queueButton).width).toBe('28px');
     expect(getComputedStyle(queueButton).height).toBe('28px');
     expect(getComputedStyle(progressRow).marginTop).toBe('16px');
-    expect(getComputedStyle(screen.getByTestId('lyrics-toggle')).alignSelf).toBe('center');
+    expect(
+      Array.from(screen.getByTestId('player-top-controls').children).indexOf(
+        screen.getByTestId('lyrics-toggle'),
+      ),
+    ).toBe(1);
   });
 
   it('shows the artist beneath the song title', () => {

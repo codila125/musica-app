@@ -8,11 +8,13 @@ import { fetchLyricsForTrack } from '@/lib/lyrics';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { useTheme } from '@/shared/hooks/use-theme';
-import { HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
+import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import { formatDuration } from '@/shared/utils/format-duration';
 import { LyricsPanel } from './LyricsPanel';
 import { PlayerProgress } from './PlayerProgress';
+import { ShuffleButton } from './ShuffleButton';
+import { SHUFFLE_BUTTON_SIZE } from './shuffle-button.types';
 import { UpNextPanel } from './UpNextPanel';
 
 export type PlayerBarProps = {
@@ -22,10 +24,12 @@ export type PlayerBarProps = {
   readonly duration: number;
   readonly hasNext: boolean;
   readonly hasPrevious: boolean;
+  readonly isShuffled?: boolean;
   readonly onSeek: (seconds: number) => void;
   readonly onPressPlayPause: () => void;
   readonly onPressNext: () => void;
   readonly onPressPrevious: () => void;
+  readonly onPressShuffle?: () => void;
   readonly queueTracks?: readonly Track[];
   readonly onSelectQueueTrack?: (track: Track) => void;
   readonly onRemoveQueueTrack?: (track: Track) => void;
@@ -40,10 +44,12 @@ export function PlayerBar({
   duration,
   hasNext,
   hasPrevious,
+  isShuffled,
   onSeek,
   onPressPlayPause,
   onPressNext,
   onPressPrevious,
+  onPressShuffle,
   queueTracks,
   onSelectQueueTrack,
   onRemoveQueueTrack,
@@ -155,34 +161,43 @@ export function PlayerBar({
 
   return (
     <GlassView
+      testID="player-bar"
       style={[styles.bar, !HAS_NATIVE_GLASS_EFFECT && { backgroundColor: theme.backgroundElement }]}
       glassEffectStyle="regular"
     >
-      <Pressable
-        testID="lyrics-toggle"
-        onPress={() => setExpandedPanel((panel) => (panel === null ? 'lyrics' : null))}
-        hitSlop={Spacing.two}
-        accessibilityRole="button"
-        accessibilityLabel={
-          isLyricsExpanded
-            ? 'Hide lyrics'
-            : expandedPanel === 'queue'
-              ? 'Collapse player panel'
-              : 'Show lyrics'
-        }
-        style={styles.lyricsToggle}
-      >
-        <SymbolView
-          name={{
-            ios: isPanelExpanded ? 'chevron.down' : 'chevron.up',
-            android: isPanelExpanded ? 'expand_more' : 'expand_less',
-            web: isPanelExpanded ? 'expand_more' : 'expand_less',
-          }}
-          size={18}
-          style={styles.lyricsArrow}
-          tintColor={theme.text}
-        />
-      </Pressable>
+      <View testID="player-top-controls" style={styles.topControls}>
+        <View style={styles.topControlSpacer} />
+        <Pressable
+          testID="lyrics-toggle"
+          onPress={() => setExpandedPanel((panel) => (panel === null ? 'lyrics' : null))}
+          hitSlop={Spacing.two}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isLyricsExpanded
+              ? 'Hide lyrics'
+              : expandedPanel === 'queue'
+                ? 'Collapse player panel'
+                : 'Show lyrics'
+          }
+          style={styles.lyricsToggle}
+        >
+          <SymbolView
+            name={{
+              ios: isPanelExpanded ? 'chevron.down' : 'chevron.up',
+              android: isPanelExpanded ? 'expand_more' : 'expand_less',
+              web: isPanelExpanded ? 'expand_more' : 'expand_less',
+            }}
+            size={18}
+            style={styles.lyricsArrow}
+            tintColor={theme.text}
+          />
+        </Pressable>
+        {isShuffled !== undefined && onPressShuffle ? (
+          <ShuffleButton isShuffled={isShuffled} onPress={onPressShuffle} />
+        ) : (
+          <View style={styles.topControlSpacer} />
+        )}
+      </View>
       {expandedContent}
       <View style={styles.content}>
         <TrackArtwork track={track} />
@@ -295,11 +310,10 @@ export function PlayerBar({
 }
 
 const styles = StyleSheet.create({
-  // Mirrors the track row exactly: same cover size, gap and vertical padding,
-  // so the bar reads as one more row sitting on the tab bar.
+  // Mirrors the track row sizing while leaving only bottom inset around the player.
   bar: {
     gap: Spacing.one,
-    paddingVertical: Spacing.two,
+    paddingBottom: Spacing.two,
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.four,
     overflow: 'hidden',
@@ -310,9 +324,20 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   lyricsToggle: {
-    alignSelf: 'center',
-    paddingHorizontal: Spacing.one,
-    paddingVertical: 0,
+    width: ControlButtonSize,
+    height: ControlButtonSize,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topControls: {
+    height: ControlButtonSize,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  topControlSpacer: {
+    width: SHUFFLE_BUTTON_SIZE,
+    height: ControlButtonSize,
   },
   lyricsArrow: {
     transform: [{ scaleX: 2.5 }],

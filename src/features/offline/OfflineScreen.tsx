@@ -5,7 +5,6 @@ import { SortButton } from '@/features/home/components/SortButton';
 import { TrackList } from '@/features/home/components/TrackList';
 import { getOfflineSortOptions, sortTracks } from '@/features/home/sort.service';
 import { PlayerBarController } from '@/features/player/components/PlayerBarController';
-import { ShuffleButton } from '@/features/player/components/ShuffleButton';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
 import { ThemedView } from '@/shared/components/ThemedView';
@@ -74,10 +73,12 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
           isPlaying={isPlaying}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
+          isShuffled={isShuffled}
           onSeek={seekTo}
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
+          onPressShuffle={toggleShuffle}
           queueTracks={queueTracks}
           onSelectQueueTrack={toggleTrack}
           onRemoveQueueTrack={removeQueueTrack}
@@ -90,18 +91,13 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
         />
       ) : null}
       <View style={[styles.controls, { top: insets.top + Spacing.two }]}>
+        <TrackSearch onSubmit={setSearchQuery} />
         <SortButton
           options={getOfflineSortOptions()}
           selection={sortSelection}
           dateLabel="Downloaded"
           onSelect={setSortSelection}
-          style={styles.controlButton}
-        />
-        <TrackSearch onSubmit={setSearchQuery} />
-        <ShuffleButton
-          isShuffled={isShuffled}
-          onPress={toggleShuffle}
-          style={styles.controlButton}
+          style={styles.sortButton}
         />
       </View>
     </ThemedView>
@@ -116,11 +112,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: Spacing.four,
     right: Spacing.four,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  controlButton: {
+  sortButton: {
+    position: 'absolute',
+    right: 0,
     height: TabBarHeight,
   },
 });

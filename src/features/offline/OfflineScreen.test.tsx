@@ -51,19 +51,21 @@ beforeEach(() => {
 });
 
 describe('OfflineScreen', () => {
-  it('shows sorting and shuffle controls for downloaded tracks', () => {
-    // Given downloaded tracks are available
+  it('keeps sort at the top and moves shuffle into the player', () => {
+    // Given a downloaded track that can be played
 
-    // When the offline screen opens
+    // When the offline screen opens and the track starts playing
     render(
       <PlayerProvider>
         <OfflineScreen />
       </PlayerProvider>,
     );
+    fireEvent.click(screen.getByText('Track One'));
+    const shuffleButton = screen.getByTestId('shuffle-button');
 
-    // Then offline playback exposes both controls
+    // Then sort remains above the list and shuffle belongs to the player
     expect(screen.getByTestId('sort-button')).toBeTruthy();
-    expect(screen.getByTestId('shuffle-button')).toBeTruthy();
+    expect(screen.getByTestId('player-bar-overlay').contains(shuffleButton)).toBe(true);
   });
 
   it('shows downloaded tracks and removes one from its action menu', () => {

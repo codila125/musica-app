@@ -63,8 +63,7 @@ export function PlaylistCollectionScreen({
   const playlistId = collection?.kind === 'playlist' ? collection.playlistId : null;
   const collections = usePlaylistCollections(source, isFocused);
   const title = collectionTitle(collection, collections.playlists);
-  const contentPaddingTop =
-    insets.top + Spacing.four + PAGE_TITLE_LINE_HEIGHT + Spacing.four;
+  const contentPaddingTop = insets.top + Spacing.four + PAGE_TITLE_LINE_HEIGHT + Spacing.four;
   const sourceKey =
     collection?.kind === 'playlist'
       ? `playlist:${collection.source}:${collection.playlistId}`
@@ -73,6 +72,7 @@ export function PlaylistCollectionScreen({
     currentTrack,
     isPlaying,
     queueTracks,
+    isShuffled,
     hasNext,
     hasPrevious,
     seekTo,
@@ -83,6 +83,7 @@ export function PlaylistCollectionScreen({
     reorderQueueTrack,
     playNext,
     playPrevious,
+    toggleShuffle,
   } = usePlayerControls(tracks, sourceKey, isFocused);
 
   const loadTracks = useCallback((): void => {
@@ -251,10 +252,12 @@ export function PlaylistCollectionScreen({
           isPlaying={isPlaying}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
+          isShuffled={isShuffled}
           onSeek={seekTo}
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
+          onPressShuffle={toggleShuffle}
           queueTracks={queueTracks}
           onSelectQueueTrack={toggleTrack}
           onRemoveQueueTrack={removeQueueTrack}

@@ -4,8 +4,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as musicSourceHook from '@/features/library/hooks/use-music-source';
 import * as sortHook from '@/features/player/hooks/use-persistent-sort-selection';
 import * as playerHook from '@/features/player/hooks/use-player';
-import * as trackArtwork from '@/shared/components/TrackArtwork';
 import * as playlistCollectionsHook from '@/features/playlists/hooks/use-playlist-collections';
+import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from './sort.service';
@@ -238,6 +238,26 @@ describe('HomeScreen', () => {
     expect(screen.getAllByText('Track One').length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Play')).toBeTruthy();
     expect(toggleCount).toBe(1);
+  });
+
+  it('keeps sort in the top controls and puts shuffle in the player', () => {
+    // Given a loaded Jellyfin source with a track playing
+    musicSourceState = {
+      ...musicSourceState,
+      available: ['jellyfin'],
+      activeSource: 'jellyfin',
+      tracks: [TRACK],
+    };
+    playerState = { ...playerState, currentTrack: TRACK };
+
+    // When the Home screen renders
+    render(<HomeScreen />);
+    const shuffleButton = screen.getByTestId('shuffle-button');
+    const playerOverlay = screen.getByTestId('player-bar-overlay');
+
+    // Then sort stays available above the list and shuffle belongs to the player
+    expect(screen.getByTestId('sort-button')).toBeTruthy();
+    expect(playerOverlay.contains(shuffleButton)).toBe(true);
   });
 
   it('hides download actions for local music', () => {
