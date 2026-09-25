@@ -30,6 +30,7 @@ function makeCollectionsState(overrides: Partial<CollectionsState> = {}): Collec
     error: null,
     refresh: () => {},
     create: async () => false,
+    deletePlaylist: async () => false,
     addTrack: async () => false,
     removeTrack: async () => true,
     setFavorite: async () => true,

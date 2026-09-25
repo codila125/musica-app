@@ -5,6 +5,7 @@ import {
   addTrackToPlaylist,
   createAuth,
   createPlaylist,
+  deletePlaylist,
   fetchFavoriteTrackIds,
   fetchFavoriteTracks,
   fetchPlaylists,
@@ -357,6 +358,21 @@ describe('playlist mutations', () => {
 
     // And removal addresses the occurrence position
     expect(new URL(requestedUrl).searchParams.get('songIndexToRemove')).toBe('2');
+  });
+
+  it('deletes a playlist from Subsonic', async () => {
+    // Given Subsonic accepts the playlist deletion
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ 'subsonic-response': { status: 'ok' } }), { status: 200 }),
+    );
+
+    // When a playlist is deleted
+    const result = await deletePlaylist(makeConnection(), 'playlist-2');
+
+    // Then the deletePlaylist request identifies the selected playlist
+    expect(result.ok).toBe(true);
+    expect(new URL(requestedUrl).pathname).toContain('/rest/deletePlaylist.view');
+    expect(new URL(requestedUrl).searchParams.get('id')).toBe('playlist-2');
   });
 
   it('stars and unstars a song on the connected server', async () => {

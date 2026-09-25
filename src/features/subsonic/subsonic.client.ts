@@ -161,6 +161,19 @@ export function createPlaylist(
   );
 }
 
+export function deletePlaylist(
+  connection: SubsonicConnection,
+  playlistId: string,
+): Promise<ParseResult<true>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    'deletePlaylist',
+    connectionAuth(connection),
+    { id: playlistId },
+    parsePingResponse,
+  );
+}
+
 export function addTrackToPlaylist(
   connection: SubsonicConnection,
   playlistId: string,

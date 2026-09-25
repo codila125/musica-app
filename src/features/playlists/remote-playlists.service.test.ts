@@ -27,6 +27,7 @@ import { notifySourceAvailabilityChanged } from '@/shared/source-availability-ev
 const {
   addTrackToPlaylist,
   createPlaylist,
+  deletePlaylist,
   fetchFavoriteTrackIds,
   fetchPlaylistTracks,
   fetchPlaylists,
@@ -176,6 +177,37 @@ describe('fetchPlaylists', () => {
     // Then the updated response is fetched from the server
     expect(playlists.map((playlist) => playlist.id)).toEqual(['p1', 'p2']);
     expect(requestedUrls).toHaveLength(3);
+  });
+
+  it('refreshes cached playlists after deleting one from Jellyfin', async () => {
+    // Given a cached Jellyfin playlist list
+    respondWith({ Items: [{ Id: 'p1', Name: 'Road trip', ChildCount: 1 }] }, {}, { Items: [] });
+    await fetchPlaylists('jellyfin');
+
+    // When a playlist is deleted and the list is fetched again
+    await deletePlaylist('jellyfin', 'p1');
+    const playlists = await fetchPlaylists('jellyfin');
+
+    // Then the deleted playlist no longer appears in the refreshed list
+    expect(playlists).toEqual([]);
+    expect(requestedUrls.map((url) => new URL(url).pathname)).toEqual([
+      '/Items',
+      '/Items/p1',
+      '/Items',
+    ]);
+  });
+
+  it('deletes a Subsonic playlist through the selected source', async () => {
+    // Given the Subsonic server accepts playlist deletion
+    respondWith({ 'subsonic-response': { status: 'ok' } });
+
+    // When a playlist is deleted from Subsonic
+    await deletePlaylist('subsonic', 'p2');
+
+    // Then the request targets that playlist on the Subsonic server
+    expect(new URL(requestedUrl).hostname).toBe('sonic.example.com');
+    expect(new URL(requestedUrl).pathname).toBe('/rest/deletePlaylist.view');
+    expect(new URL(requestedUrl).searchParams.get('id')).toBe('p2');
   });
 
   it('refreshes cached playlist tracks after a successful track mutation', async () => {

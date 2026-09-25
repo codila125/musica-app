@@ -6,6 +6,7 @@ import { getLocalFavoriteIds, setLocalFavoriteMembership } from '../device-colle
 import {
   addTrackToPlaylist,
   createPlaylist,
+  deletePlaylist as deleteRemotePlaylist,
   fetchFavoriteTrackIds,
   fetchPlaylists,
   removeTrackFromPlaylist,
@@ -19,6 +20,7 @@ type UsePlaylistCollections = {
   readonly error: string | null;
   readonly refresh: () => void;
   readonly create: (name: string) => Promise<boolean>;
+  readonly deletePlaylist: (playlistId: string) => Promise<boolean>;
   readonly addTrack: (playlistId: string, trackId: string) => Promise<boolean>;
   readonly removeTrack: (playlistId: string, entryId: string) => Promise<boolean>;
   readonly setFavorite: (trackId: string, isFavorite: boolean) => Promise<boolean>;
@@ -119,6 +121,22 @@ export function usePlaylistCollections(
     [refresh, source],
   );
 
+  const deletePlaylist = useCallback(
+    async (playlistId: string): Promise<boolean> => {
+      if (source === null || source === 'local') return false;
+      try {
+        await deleteRemotePlaylist(source, playlistId);
+        setPlaylists((current) => current.filter((playlist) => playlist.id !== playlistId));
+        setError(null);
+        return true;
+      } catch (mutationError) {
+        setError(errorMessage(mutationError));
+        return false;
+      }
+    },
+    [source],
+  );
+
   const addTrack = useCallback(
     async (playlistId: string, trackId: string): Promise<boolean> => {
       if (source === null || source === 'local') return false;
@@ -193,6 +211,7 @@ export function usePlaylistCollections(
     error,
     refresh,
     create,
+    deletePlaylist,
     addTrack,
     removeTrack,
     setFavorite,

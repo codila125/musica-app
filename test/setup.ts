@@ -36,6 +36,10 @@ plugin({
     // resolve to not-granted and queries return no assets.
     build.onLoad({ filter: /expo-media-library\/(src|build)\/index\.(ts|js)$/ }, () => ({
       contents: `
+          export class Asset {
+            constructor(id) { this.id = id; }
+            async getInfo() { return { uri: '', filename: '', duration: null, mediaType: 'audio' }; }
+          }
           export const AssetField = { MEDIA_TYPE: 'mediaType' };
           export const MediaType = { AUDIO: 'audio' };
           export class Query {

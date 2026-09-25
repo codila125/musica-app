@@ -6,6 +6,7 @@ import {
   addTrackToPlaylist,
   authenticate,
   createPlaylist,
+  deletePlaylist,
   fetchAudioCount,
   fetchFavoriteTrackIds,
   fetchFavoriteTracks,
@@ -403,6 +404,19 @@ describe('playlist mutations', () => {
     // Then the request uses the playlist entry id
     expect(result.ok).toBe(true);
     expect(new URL(requestedUrl).searchParams.get('entryIds')).toBe('entry-1');
+  });
+
+  it('deletes a playlist from Jellyfin', async () => {
+    // Given Jellyfin accepts the playlist deletion
+    respondWithCapturedUrl(new Response('', { status: 204 }));
+
+    // When a playlist is deleted
+    const result = await deletePlaylist(makeConnection(), 'playlist-1');
+
+    // Then the request targets the playlist item
+    expect(result.ok).toBe(true);
+    expect(new URL(requestedUrl).pathname).toBe('/Items/playlist-1');
+    expect(requestedInit?.method).toBe('DELETE');
   });
 
   it('marks and unmarks a favorite item for the connected user', async () => {

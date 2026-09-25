@@ -2,6 +2,7 @@ import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import {
   addTrackToPlaylist as addJellyfinTrack,
   createPlaylist as createJellyfinPlaylist,
+  deletePlaylist as deleteJellyfinPlaylist,
   fetchFavoriteTrackIds as fetchJellyfinFavoriteIds,
   fetchFavoriteTracks as fetchJellyfinFavorites,
   fetchFavoriteTracksPage as fetchJellyfinFavoritesPage,
@@ -16,6 +17,7 @@ import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import {
   addTrackToPlaylist as addSubsonicTrack,
   createPlaylist as createSubsonicPlaylist,
+  deletePlaylist as deleteSubsonicPlaylist,
   fetchFavoriteTrackIds as fetchSubsonicFavoriteIds,
   fetchFavoriteTracks as fetchSubsonicFavorites,
   fetchPlaylists as fetchSubsonicPlaylists,
@@ -205,6 +207,13 @@ export function createPlaylist(source: PlaylistSource, name: string): Promise<tr
   return mutateCollection(source, {
     jellyfin: (connection) => createJellyfinPlaylist(connection, name),
     subsonic: (connection) => createSubsonicPlaylist(connection, name),
+  });
+}
+
+export function deletePlaylist(source: PlaylistSource, playlistId: string): Promise<true> {
+  return mutateCollection(source, {
+    jellyfin: (connection) => deleteJellyfinPlaylist(connection, playlistId),
+    subsonic: (connection) => deleteSubsonicPlaylist(connection, playlistId),
   });
 }
 

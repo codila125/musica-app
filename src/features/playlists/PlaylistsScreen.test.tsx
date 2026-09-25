@@ -15,6 +15,7 @@ type CollectionsState = {
   readonly error: string | null;
   readonly refresh: () => void;
   readonly create: (name: string) => Promise<boolean>;
+  readonly deletePlaylist: (playlistId: string) => Promise<boolean>;
   readonly addTrack: (playlistId: string, trackId: string) => Promise<boolean>;
   readonly removeTrack: (playlistId: string, entryId: string) => Promise<boolean>;
   readonly setFavorite: (trackId: string, isFavorite: boolean) => Promise<boolean>;
@@ -23,6 +24,7 @@ type CollectionsState = {
 let activeSource: MusicSource | null = 'jellyfin';
 let openedCollection: PlaylistCollectionRoute | null = null;
 let createdName = '';
+let deletedPlaylistId = '';
 let collections: CollectionsState;
 
 type NativeButtonProps = {
@@ -81,6 +83,7 @@ beforeEach(() => {
   activeSource = 'jellyfin';
   openedCollection = null;
   createdName = '';
+  deletedPlaylistId = '';
   collections = {
     playlists: [{ id: 'road-trip', name: 'Road trip', trackCount: 3 }],
     favoriteIds: ['track-1'],
@@ -89,6 +92,10 @@ beforeEach(() => {
     refresh: () => {},
     create: async (name) => {
       createdName = name;
+      return true;
+    },
+    deletePlaylist: async (playlistId) => {
+      deletedPlaylistId = playlistId;
       return true;
     },
     addTrack: async () => true,
@@ -186,6 +193,18 @@ describe('PlaylistsScreen', () => {
     });
   });
 
+  it('places the playlist action menu at the left of its title row', () => {
+    // Given a server playlist is visible
+    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+
+    // When the playlist row is displayed
+    const playlistButton = screen.getByTestId('playlist-collection-road-trip');
+    const actionMenu = screen.getByTestId('playlist-actions-road-trip');
+
+    // Then the action menu is the first control beside the playlist title
+    expect(playlistButton.parentElement?.firstElementChild).toBe(actionMenu);
+  });
+
   it('creates a named server playlist', async () => {
     // Given the active source supports server playlists
     render(<PlaylistsScreen onOpenCollection={() => {}} />);
@@ -200,5 +219,22 @@ describe('PlaylistsScreen', () => {
     // Then the name is sent to the selected server and the dialog closes
     await waitFor(() => expect(createdName).toBe('Late night'));
     await waitFor(() => expect(screen.queryByPlaceholderText('Playlist name')).toBeNull());
+  });
+
+  it('deletes a playlist from its action menu after confirming the selected name', async () => {
+    // Given a server playlist is visible
+    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+
+    // When Delete is chosen from that playlist's action menu
+    fireEvent.click(screen.getByLabelText('Actions for playlist Road trip'));
+    expect(screen.getByText('⋮')).toBeTruthy();
+    fireEvent.click(screen.getByText('Delete'));
+    expect(screen.getByText('Delete “Road trip”?')).toBeTruthy();
+    expect(deletedPlaylistId).toBe('');
+    fireEvent.click(screen.getByTestId('confirm-delete-playlist-button'));
+
+    // Then the selected playlist is deleted and the confirmation closes
+    await waitFor(() => expect(deletedPlaylistId).toBe('road-trip'));
+    expect(screen.queryByText('Delete “Road trip”?')).toBeNull();
   });
 });

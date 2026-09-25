@@ -248,6 +248,13 @@ export function createPlaylist(
   });
 }
 
+export function deletePlaylist(
+  connection: JellyfinConnection,
+  playlistId: string,
+): Promise<ParseResult<true>> {
+  return mutateCollection(connection, `/Items/${encodeURIComponent(playlistId)}`, 'DELETE');
+}
+
 export function addTrackToPlaylist(
   connection: JellyfinConnection,
   playlistId: string,

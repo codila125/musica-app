@@ -1,4 +1,5 @@
 import { Button, Host } from '@expo/ui';
+import { MenuView } from '@expo/ui/community/menu';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -37,6 +38,8 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
   const collections = usePlaylistCollections(activeSource, isFocused);
   const [isCreateVisible, setIsCreateVisible] = useState(false);
   const [playlistName, setPlaylistName] = useState('');
+  const [playlistToDelete, setPlaylistToDelete] = useState<PlaylistSummary | null>(null);
+  const [isDeletingPlaylist, setIsDeletingPlaylist] = useState(false);
   const isRemoteSource = activeSource === 'jellyfin' || activeSource === 'subsonic';
 
   async function handleCreatePlaylist(): Promise<void> {
@@ -46,54 +49,99 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
     }
   }
 
+  async function handleDeletePlaylist(): Promise<void> {
+    if (playlistToDelete === null) return;
+    setIsDeletingPlaylist(true);
+    await collections.deletePlaylist(playlistToDelete.id);
+    setIsDeletingPlaylist(false);
+    setPlaylistToDelete(null);
+  }
+
   function renderCollectionRow(
     id: string,
     title: string,
     subtitle: string,
     onPress: () => void,
-    disabled = false,
+    options: { readonly disabled?: boolean; readonly onDelete?: () => void } = {},
   ) {
+    const disabled = options.disabled ?? false;
+    const onDelete = options.onDelete;
+
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        onPress={onPress}
-        style={({ pressed }) => [
+      <View
+        style={[
           SETTINGS_STYLES.card,
           styles.collectionRow,
           { backgroundColor: theme.backgroundElement },
-          pressed && styles.pressed,
-          disabled && styles.disabled,
         ]}
-        testID={`playlist-collection-${id}`}
       >
-        <View style={styles.collectionCopy}>
-          <ThemedText type="default" numberOfLines={1} style={styles.collectionTitle}>
-            {title}
+        {onDelete ? (
+          <MenuView
+            actions={[
+              { id: 'delete-playlist', title: 'Delete', attributes: { destructive: true } },
+            ]}
+            onPressAction={(event) => {
+              if (event.nativeEvent.event === 'delete-playlist') onDelete();
+            }}
+            style={styles.menuTrigger}
+            testID={`playlist-actions-${id}`}
+          >
+            <View
+              accessibilityLabel={`Actions for playlist ${title}`}
+              accessibilityRole="button"
+              style={styles.menuTriggerContent}
+            >
+              <ThemedText type="subtitle" themeColor="textSecondary" style={styles.menuDots}>
+                ⋮
+              </ThemedText>
+            </View>
+          </MenuView>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={onPress}
+          style={({ pressed }) => [
+            styles.collectionMain,
+            pressed && styles.pressed,
+            disabled && styles.disabled,
+          ]}
+          testID={`playlist-collection-${id}`}
+        >
+          <View style={styles.collectionCopy}>
+            <ThemedText type="default" numberOfLines={1} style={styles.collectionTitle}>
+              {title}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {subtitle}
+            </ThemedText>
+          </View>
+          <ThemedText type="subtitle" themeColor="textSecondary" style={styles.chevron}>
+            ›
           </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {subtitle}
-          </ThemedText>
-        </View>
-        <ThemedText type="subtitle" themeColor="textSecondary" style={styles.chevron}>
-          ›
-        </ThemedText>
-      </Pressable>
+        </Pressable>
+      </View>
     );
   }
 
   function renderPlaylist(playlist: PlaylistSummary) {
-    return renderCollectionRow(playlist.id, playlist.name, songCount(playlist.trackCount), () => {
-      if (activeSource === 'jellyfin' || activeSource === 'subsonic') {
-        onOpenCollection({
-          kind: 'playlist',
-          source: activeSource,
-          playlistId: playlist.id,
-          playlistName: playlist.name,
-        });
-      }
-    });
+    return renderCollectionRow(
+      playlist.id,
+      playlist.name,
+      songCount(playlist.trackCount),
+      () => {
+        if (activeSource === 'jellyfin' || activeSource === 'subsonic') {
+          onOpenCollection({
+            kind: 'playlist',
+            source: activeSource,
+            playlistId: playlist.id,
+            playlistName: playlist.name,
+          });
+        }
+      },
+      { onDelete: isRemoteSource ? () => setPlaylistToDelete(playlist) : undefined },
+    );
   }
 
   return (
@@ -119,7 +167,7 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
                     onOpenCollection({ kind: 'favorites', source: activeSource });
                   }
                 },
-                activeSource === null,
+                { disabled: activeSource === null },
               )}
 
               <View style={styles.sectionHeader}>
@@ -204,6 +252,43 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
           </View>
         </Modal>
       ) : null}
+
+      {playlistToDelete ? (
+        <Modal
+          animationType="fade"
+          transparent
+          visible
+          onRequestClose={() => setPlaylistToDelete(null)}
+        >
+          <View style={styles.modalBackdrop}>
+            <ThemedView type="backgroundElement" style={styles.modalCard}>
+              <ThemedText type="smallBold">Delete “{playlistToDelete.name}”?</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                This removes the playlist from your server.
+              </ThemedText>
+              <View style={styles.modalActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isDeletingPlaylist}
+                  onPress={() => setPlaylistToDelete(null)}
+                >
+                  <ThemedText type="small">Cancel</ThemedText>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={isDeletingPlaylist}
+                  onPress={() => void handleDeletePlaylist()}
+                  testID="confirm-delete-playlist-button"
+                >
+                  <ThemedText type="smallBold" style={styles.confirmDeleteText}>
+                    {isDeletingPlaylist ? 'Deleting…' : 'Delete'}
+                  </ThemedText>
+                </Pressable>
+              </View>
+            </ThemedView>
+          </View>
+        </Modal>
+      ) : null}
     </ThemedView>
   );
 }
@@ -235,7 +320,28 @@ const styles = StyleSheet.create({
   collectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  collectionMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  menuTrigger: {
+    marginRight: Spacing.two,
+  },
+  menuTriggerContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    minWidth: 44,
+  },
+  menuDots: {
+    fontSize: 24,
+    lineHeight: 24,
+  },
+  confirmDeleteText: {
+    color: '#D92D20',
   },
   collectionCopy: {
     flex: 1,

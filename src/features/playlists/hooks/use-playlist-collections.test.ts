@@ -11,6 +11,7 @@ let loadedSource: string | null = null;
 let playlistFetchCount = 0;
 let favoriteFetchCount = 0;
 let favorited: { source: string; trackId: string; isFavorite: boolean } | null = null;
+let deletedPlaylist: { source: string; playlistId: string } | null = null;
 
 mock.module('../remote-playlists.service', () => ({
   fetchPlaylists: async (source: string) => {
@@ -23,6 +24,10 @@ mock.module('../remote-playlists.service', () => ({
     return favoriteIds;
   },
   createPlaylist: async () => true,
+  deletePlaylist: async (source: string, playlistId: string) => {
+    deletedPlaylist = { source, playlistId };
+    return true;
+  },
   addTrackToPlaylist: async () => true,
   removeTrackFromPlaylist: async () => true,
   setTrackFavorite: async (source: string, trackId: string, isFavorite: boolean) => {
@@ -48,6 +53,7 @@ afterEach(() => {
   playlistFetchCount = 0;
   favoriteFetchCount = 0;
   favorited = null;
+  deletedPlaylist = null;
   localFavoriteIds.splice(0, localFavoriteIds.length, 'local-favorite');
 });
 
@@ -89,6 +95,19 @@ describe('usePlaylistCollections', () => {
     // Then only the playlist list is refreshed
     expect(playlistFetchCount).toBe(2);
     expect(favoriteFetchCount).toBe(1);
+  });
+
+  it('removes a playlist from the list after server deletion succeeds', async () => {
+    // Given one playlist is loaded from Jellyfin
+    const { result } = renderHook(() => usePlaylistCollections('jellyfin'));
+    await waitFor(() => expect(result.current.playlists).toEqual(playlistSummaries));
+
+    // When that playlist is deleted
+    await act(async () => result.current.deletePlaylist('playlist-1'));
+
+    // Then it is removed from the list after the server confirms deletion
+    expect(deletedPlaylist).toEqual({ source: 'jellyfin', playlistId: 'playlist-1' });
+    expect(result.current.playlists).toEqual([]);
   });
 
   it('updates a local favorite on-device without contacting a server', async () => {

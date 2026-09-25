@@ -35,6 +35,7 @@ type PlaylistCollectionsState = {
   readonly error: string | null;
   readonly refresh: () => void;
   readonly create: (name: string) => Promise<boolean>;
+  readonly deletePlaylist: (playlistId: string) => Promise<boolean>;
   readonly addTrack: (playlistId: string, trackId: string) => Promise<boolean>;
   readonly removeTrack: (playlistId: string, entryId: string) => Promise<boolean>;
   readonly setFavorite: (trackId: string, isFavorite: boolean) => Promise<boolean>;
@@ -123,6 +124,7 @@ beforeEach(() => {
     error: null,
     refresh: () => {},
     create: async () => true,
+    deletePlaylist: async () => true,
     addTrack: async () => true,
     removeTrack: async () => true,
     setFavorite: async () => true,
