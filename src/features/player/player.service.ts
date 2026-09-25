@@ -2,6 +2,14 @@ import type { Track } from '@/shared/types/track';
 
 import { stepQueue } from './queue.service';
 
+export type PlaybackMode = 'normal' | 'shuffle' | 'repeat';
+
+const NEXT_PLAYBACK_MODE: Record<PlaybackMode, PlaybackMode> = {
+  normal: 'shuffle',
+  shuffle: 'repeat',
+  repeat: 'normal',
+};
+
 type PlaybackState = {
   readonly currentTrackId: string | null;
   readonly isPlaying: boolean;
@@ -13,6 +21,10 @@ type FinishedTrackAdvance = {
   readonly nextTrack: Track | null;
   readonly guardTrackId: string | null;
 };
+
+export function cyclePlaybackMode(mode: PlaybackMode): PlaybackMode {
+  return NEXT_PLAYBACK_MODE[mode];
+}
 
 /** What tapping `trackId` should do, given what is currently loaded. */
 export function nextPlaybackAction(state: PlaybackState, trackId: string): PlaybackAction {

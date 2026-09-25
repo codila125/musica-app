@@ -1,7 +1,42 @@
 import { describe, expect, it } from 'bun:test';
 
-import { advanceFinishedTrack, nextPlaybackAction } from './player.service';
+import { advanceFinishedTrack, cyclePlaybackMode, nextPlaybackAction } from './player.service';
 import { makeQueue } from './test-helpers';
+
+describe('cyclePlaybackMode', () => {
+  it('enables shuffle from normal playback', () => {
+    // Given normal playback
+    const mode = 'normal';
+
+    // When the playback mode button is pressed
+    const nextMode = cyclePlaybackMode(mode);
+
+    // Then shuffle becomes active
+    expect(nextMode).toBe('shuffle');
+  });
+
+  it('switches from shuffle to repeating the current track', () => {
+    // Given shuffle playback
+    const mode = 'shuffle';
+
+    // When the playback mode button is pressed
+    const nextMode = cyclePlaybackMode(mode);
+
+    // Then the current track repeat mode becomes active
+    expect(nextMode).toBe('repeat');
+  });
+
+  it('switches from repeating the current track to normal playback', () => {
+    // Given the current track is repeating
+    const mode = 'repeat';
+
+    // When the playback mode button is pressed
+    const nextMode = cyclePlaybackMode(mode);
+
+    // Then normal playback becomes active
+    expect(nextMode).toBe('normal');
+  });
+});
 
 describe('nextPlaybackAction', () => {
   it('loads the track when nothing is playing', () => {

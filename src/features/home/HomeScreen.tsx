@@ -44,7 +44,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     queueTracks,
     hasNext,
     hasPrevious,
-    isShuffled,
+    playbackMode,
     seekTo,
     toggleCurrentTrack,
     toggleTrack,
@@ -53,7 +53,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     reorderQueueTrack,
     playNext,
     playPrevious,
-    toggleShuffle,
+    cyclePlaybackMode,
   } = usePlayerControls(tracks, activeSource, isFocused);
 
   const downloadActions = useMemo<TrackDownloadActions>(
@@ -183,7 +183,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           hasNext={hasNext}
           hasPrevious={hasPrevious}
           isLiked={favoriteTrackIds.has(currentTrack.id)}
-          isShuffled={isShuffled}
+          playbackMode={playbackMode}
           onSeek={seekTo}
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
@@ -194,7 +194,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
               if (!updated) Alert.alert('Favorites', 'Could not update this favorite.');
             });
           }}
-          onPressShuffle={toggleShuffle}
+          onPressPlaybackMode={cyclePlaybackMode}
           queueTracks={queueTracks}
           onSelectQueueTrack={toggleTrack}
           onRemoveQueueTrack={removeQueueTrack}

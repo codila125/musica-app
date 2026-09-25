@@ -37,12 +37,12 @@ describe('PlayerBar', () => {
         duration={1}
         hasNext
         hasPrevious={false}
-        isShuffled={false}
+        playbackMode="normal"
         onSeek={() => {}}
         onPressPlayPause={() => {}}
         onPressNext={() => {}}
         onPressPrevious={() => {}}
-        onPressShuffle={() => {
+        onPressPlaybackMode={() => {
           shuffleCount += 1;
         }}
       />,

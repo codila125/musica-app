@@ -78,7 +78,7 @@ export function PlaylistCollectionScreen({
     currentTrack,
     isPlaying,
     queueTracks,
-    isShuffled,
+    playbackMode,
     hasNext,
     hasPrevious,
     seekTo,
@@ -89,7 +89,7 @@ export function PlaylistCollectionScreen({
     reorderQueueTrack,
     playNext,
     playPrevious,
-    toggleShuffle,
+    cyclePlaybackMode,
   } = usePlayerControls(visibleTracks, sourceKey, isFocused);
 
   const loadTracks = useCallback((): void => {
@@ -281,7 +281,7 @@ export function PlaylistCollectionScreen({
           hasNext={hasNext}
           hasPrevious={hasPrevious}
           isLiked={source === null ? undefined : collections.favoriteIds.includes(currentTrack.id)}
-          isShuffled={isShuffled}
+          playbackMode={playbackMode}
           onSeek={seekTo}
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
@@ -296,7 +296,7 @@ export function PlaylistCollectionScreen({
                   });
                 }
           }
-          onPressShuffle={toggleShuffle}
+          onPressPlaybackMode={cyclePlaybackMode}
           queueTracks={queueTracks}
           onSelectQueueTrack={toggleTrack}
           onRemoveQueueTrack={removeQueueTrack}

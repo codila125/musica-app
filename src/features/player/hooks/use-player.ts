@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Track } from '@/shared/types/track';
 import {
-  loadShuffleState,
+  loadPlaybackMode,
   type PlaybackPreferenceScope,
-  saveShuffleState,
+  savePlaybackMode,
 } from '../playback-preferences.store';
+import { cyclePlaybackMode, type PlaybackMode } from '../player.service';
 import {
   type PlayerSourceKey,
   useSharedPlayerControls,
@@ -20,10 +21,10 @@ export type Player = {
   readonly duration: number;
   readonly hasNext: boolean;
   readonly hasPrevious: boolean;
-  readonly isShuffled: boolean;
+  readonly playbackMode: PlaybackMode;
   readonly seekTo: (seconds: number) => void;
   readonly toggleCurrentTrack: () => void;
-  readonly toggleShuffle: () => void;
+  readonly cyclePlaybackMode: () => void;
   readonly toggleTrack: (track: Track) => void;
   readonly playTrackNext: (track: Track) => void;
   readonly removeQueueTrack: (track: Track) => void;
@@ -42,26 +43,24 @@ export function usePlayerControls(
   isFocused = true,
 ): PlayerControls {
   const sharedPlayer = useSharedPlayerControls();
-  const [isShuffled, setIsShuffled] = useState(false);
+  const [playbackMode, setPlaybackMode] = useState<PlaybackMode>('normal');
   const preferenceScope: PlaybackPreferenceScope = sourceKey === 'offline' ? 'offline' : 'online';
-  const shufflePreferenceLoadedRef = useRef(false);
+  const hasUserSelectedModeRef = useRef(false);
   const sourceKeyRef = useRef(sourceKey);
   const isFocusedRef = useRef(isFocused);
 
   useEffect(() => {
-    shufflePreferenceLoadedRef.current = false;
-    setIsShuffled(false);
+    hasUserSelectedModeRef.current = false;
+    setPlaybackMode('normal');
     let active = true;
-    void loadShuffleState(preferenceScope)
-      .then((savedIsShuffled) => {
-        if (active) {
-          setIsShuffled(savedIsShuffled);
-          shufflePreferenceLoadedRef.current = true;
+    void loadPlaybackMode(preferenceScope)
+      .then((savedPlaybackMode) => {
+        if (active && !hasUserSelectedModeRef.current) {
+          setPlaybackMode(savedPlaybackMode);
         }
       })
       .catch((error: unknown) => {
-        if (active) shufflePreferenceLoadedRef.current = true;
-        console.warn(`Failed to load ${preferenceScope} shuffle preference`, error);
+        console.warn(`Failed to load ${preferenceScope} playback mode preference`, error);
       });
     return () => {
       active = false;
@@ -69,8 +68,8 @@ export function usePlayerControls(
   }, [preferenceScope]);
 
   useEffect(() => {
-    sharedPlayer.registerQueue(sourceKey, tracks, isShuffled);
-  }, [isShuffled, sharedPlayer.registerQueue, sourceKey, tracks]);
+    sharedPlayer.registerQueue(sourceKey, tracks, playbackMode);
+  }, [playbackMode, sharedPlayer.registerQueue, sourceKey, tracks]);
 
   useEffect(() => {
     if (isFocusedRef.current && !isFocused) sharedPlayer.releaseQueue(sourceKey);
@@ -115,14 +114,14 @@ export function usePlayerControls(
     },
     [sharedPlayer.reorderQueueTrack, sourceKey],
   );
-  const toggleShuffle = useCallback((): void => {
-    const nextIsShuffled = !isShuffled;
-    setIsShuffled(nextIsShuffled);
-    if (!shufflePreferenceLoadedRef.current) return;
-    void saveShuffleState(preferenceScope, nextIsShuffled).catch((error: unknown) => {
-      console.warn(`Failed to save ${preferenceScope} shuffle preference`, error);
+  const cycleMode = useCallback((): void => {
+    const nextMode = cyclePlaybackMode(playbackMode);
+    hasUserSelectedModeRef.current = true;
+    setPlaybackMode(nextMode);
+    void savePlaybackMode(preferenceScope, nextMode).catch((error: unknown) => {
+      console.warn(`Failed to save ${preferenceScope} playback mode preference`, error);
     });
-  }, [isShuffled, preferenceScope]);
+  }, [playbackMode, preferenceScope]);
   const playNext = useCallback((): void => {
     sharedPlayer.playNext(sourceKey);
   }, [sharedPlayer.playNext, sourceKey]);
@@ -136,10 +135,10 @@ export function usePlayerControls(
     queueTracks: sharedPlayer.queueTracks,
     hasNext: sharedPlayer.hasNext,
     hasPrevious: sharedPlayer.hasPrevious,
-    isShuffled,
+    playbackMode,
     seekTo: sharedPlayer.seekTo,
     toggleCurrentTrack: sharedPlayer.toggleCurrentTrack,
-    toggleShuffle,
+    cyclePlaybackMode: cycleMode,
     toggleTrack,
     playTrackNext,
     removeQueueTrack,

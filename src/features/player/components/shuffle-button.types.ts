@@ -1,6 +1,8 @@
 export const SHUFFLE_BUTTON_SIZE = 28;
 
+import type { PlaybackMode } from '../player.service';
+
 export type ShuffleButtonProps = {
-  readonly isShuffled: boolean;
+  readonly playbackMode: PlaybackMode;
   readonly onPress: () => void;
 };

@@ -5,6 +5,7 @@ import type { AudioPlayer, AudioStatus } from 'expo-audio';
 import * as audio from 'expo-audio';
 import { createElement, useState } from 'react';
 import type { Track } from '@/shared/types/track';
+import type { PlaybackMode } from '../player.service';
 
 import {
   PlayerProvider,
@@ -12,22 +13,29 @@ import {
   useSharedPlayerProgress,
 } from '../player-provider';
 
-let savedShuffleByScope = new Map<string, boolean>();
-let savedShuffleScope = '';
-let savedShuffleValue = false;
-let loadShuffleError: Error | null = null;
-let saveShuffleError: Error | null = null;
+let savedPlaybackModeByScope = new Map<string, PlaybackMode>();
+let savedPlaybackModeScope = '';
+let savedPlaybackModeValue: PlaybackMode = 'normal';
+let loadPlaybackModeError: Error | null = null;
+let savePlaybackModeError: Error | null = null;
+let isPlaybackModeLoadDelayed = false;
+let releasePlaybackModeLoad: ((mode: PlaybackMode) => void) | null = null;
 
 mock.module('../playback-preferences.store', () => ({
-  loadShuffleState: async (scope: string): Promise<boolean> => {
-    if (loadShuffleError !== null) throw loadShuffleError;
-    return savedShuffleByScope.get(scope) ?? false;
+  loadPlaybackMode: async (scope: string): Promise<PlaybackMode> => {
+    if (loadPlaybackModeError !== null) throw loadPlaybackModeError;
+    if (isPlaybackModeLoadDelayed) {
+      return new Promise((resolve) => {
+        releasePlaybackModeLoad = resolve;
+      });
+    }
+    return savedPlaybackModeByScope.get(scope) ?? 'normal';
   },
-  saveShuffleState: async (scope: string, isShuffled: boolean): Promise<void> => {
-    if (saveShuffleError !== null) throw saveShuffleError;
-    savedShuffleScope = scope;
-    savedShuffleValue = isShuffled;
-    savedShuffleByScope.set(scope, isShuffled);
+  savePlaybackMode: async (scope: string, mode: PlaybackMode): Promise<void> => {
+    if (savePlaybackModeError !== null) throw savePlaybackModeError;
+    savedPlaybackModeScope = scope;
+    savedPlaybackModeValue = mode;
+    savedPlaybackModeByScope.set(scope, mode);
   },
 }));
 
@@ -79,11 +87,13 @@ function makeTrack(id: string): Track {
 
 beforeEach(() => {
   audioStatus = makeAudioStatus();
-  savedShuffleByScope = new Map();
-  savedShuffleScope = '';
-  savedShuffleValue = false;
-  loadShuffleError = null;
-  saveShuffleError = null;
+  savedPlaybackModeByScope = new Map();
+  savedPlaybackModeScope = '';
+  savedPlaybackModeValue = 'normal';
+  loadPlaybackModeError = null;
+  savePlaybackModeError = null;
+  isPlaybackModeLoadDelayed = false;
+  releasePlaybackModeLoad = null;
   setAudioModeSpy.mockClear().mockResolvedValue(undefined);
   useAudioPlayerSpy.mockClear().mockReturnValue(player);
   useAudioPlayerStatusSpy.mockClear().mockImplementation(() => audioStatus);
@@ -172,6 +182,23 @@ describe('usePlayer', () => {
     // Then the progress bar receives a zero position and the track duration
     expect(result.current.currentTime).toBe(0);
     expect(result.current.duration).toBe(1);
+  });
+
+  it('keeps a mode selected before its saved preference finishes loading', async () => {
+    // Given playback mode storage has not returned yet
+    isPlaybackModeLoadDelayed = true;
+    const { result } = renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
+
+    // When the user selects shuffle before the preference resolves
+    act(() => result.current.cyclePlaybackMode());
+    await act(async () => {
+      releasePlaybackModeLoad?.('normal');
+      await Promise.resolve();
+    });
+
+    // Then the selected mode is retained and persisted
+    expect(result.current.playbackMode).toBe('shuffle');
+    expect(savedPlaybackModeValue).toBe('shuffle');
   });
 
   it('clears the current track when the music source changes', () => {
@@ -313,69 +340,69 @@ describe('usePlayer', () => {
     expect(warningCount).toBe(1);
   });
 
-  it('restores shuffle state for offline playback', async () => {
-    // Given offline playback was previously shuffled
-    savedShuffleByScope.set('offline', true);
+  it('restores playback mode for offline playback', async () => {
+    // Given offline playback was previously set to repeat
+    savedPlaybackModeByScope.set('offline', 'repeat');
 
     // When the player loads its offline preference
     const { result } = renderHook(() => usePlayer([], 'offline'), { wrapper: PlayerProvider });
-    await waitFor(() => expect(result.current.isShuffled).toBe(true));
+    await waitFor(() => expect(result.current.playbackMode).toBe('repeat'));
 
-    // Then shuffle is enabled
-    expect(result.current.isShuffled).toBe(true);
+    // Then repeat-current-track mode is restored
+    expect(result.current.playbackMode).toBe('repeat');
   });
 
-  it('saves shuffle changes for the current playback context', async () => {
+  it('saves playback mode changes for the current playback context', async () => {
     // Given an online player with its preference loaded
     const { result } = renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
-    await waitFor(() => expect(result.current.isShuffled).toBe(false));
+    await waitFor(() => expect(result.current.playbackMode).toBe('normal'));
 
-    // When shuffle is enabled
-    act(() => result.current.toggleShuffle());
-    await waitFor(() => expect(savedShuffleScope).toBe('online'));
+    // When shuffle is selected
+    act(() => result.current.cyclePlaybackMode());
+    await waitFor(() => expect(savedPlaybackModeScope).toBe('online'));
 
-    // Then the online shuffle state is saved
-    expect(savedShuffleValue).toBe(true);
+    // Then the online playback mode is saved as shuffle
+    expect(savedPlaybackModeValue).toBe('shuffle');
   });
 
-  it('allows shuffle changes after loading the saved preference fails', async () => {
-    // Given preference storage rejects the saved shuffle state
-    loadShuffleError = new Error('storage failed');
+  it('allows playback mode changes after loading the saved preference fails', async () => {
+    // Given preference storage rejects the saved playback mode
+    loadPlaybackModeError = new Error('storage failed');
     const warning = spyOn(console, 'warn').mockImplementation(() => {});
     const { result } = renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
     await waitFor(() => expect(warning).toHaveBeenCalled());
 
     // When the user enables shuffle after the failed load
-    act(() => result.current.toggleShuffle());
-    await waitFor(() => expect(savedShuffleScope).toBe('online'));
+    act(() => result.current.cyclePlaybackMode());
+    await waitFor(() => expect(savedPlaybackModeScope).toBe('online'));
 
     // Then the in-memory change is saved and the load failure is reported
-    expect(result.current.isShuffled).toBe(true);
-    expect(savedShuffleValue).toBe(true);
+    expect(result.current.playbackMode).toBe('shuffle');
+    expect(savedPlaybackModeValue).toBe('shuffle');
     expect(warning).toHaveBeenCalledWith(
-      'Failed to load online shuffle preference',
-      loadShuffleError,
+      'Failed to load online playback mode preference',
+      loadPlaybackModeError,
     );
     warning.mockRestore();
   });
 
-  it('keeps a shuffle change when saving the preference fails', async () => {
-    // Given playback was shuffled and preference writes now fail
-    savedShuffleByScope.set('offline', true);
-    saveShuffleError = new Error('storage failed');
+  it('keeps a playback mode change when saving the preference fails', async () => {
+    // Given repeat mode was active and preference writes now fail
+    savedPlaybackModeByScope.set('offline', 'repeat');
+    savePlaybackModeError = new Error('storage failed');
     const warning = spyOn(console, 'warn').mockImplementation(() => {});
     const { result } = renderHook(() => usePlayer([], 'offline'), { wrapper: PlayerProvider });
-    await waitFor(() => expect(result.current.isShuffled).toBe(true));
+    await waitFor(() => expect(result.current.playbackMode).toBe('repeat'));
 
-    // When the user turns shuffle off
-    act(() => result.current.toggleShuffle());
+    // When the user changes to normal playback
+    act(() => result.current.cyclePlaybackMode());
     await waitFor(() => expect(warning).toHaveBeenCalled());
 
     // Then the current session changes and the failed save is reported
-    expect(result.current.isShuffled).toBe(false);
+    expect(result.current.playbackMode).toBe('normal');
     expect(warning).toHaveBeenCalledWith(
-      'Failed to save offline shuffle preference',
-      saveShuffleError,
+      'Failed to save offline playback mode preference',
+      savePlaybackModeError,
     );
     warning.mockRestore();
   });

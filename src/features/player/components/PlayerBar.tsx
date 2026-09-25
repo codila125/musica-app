@@ -11,6 +11,7 @@ import { useTheme } from '@/shared/hooks/use-theme';
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import { formatDuration } from '@/shared/utils/format-duration';
+import type { PlaybackMode } from '../player.service';
 import { LyricsPanel } from './LyricsPanel';
 import { PlayerProgress } from './PlayerProgress';
 import { ShuffleButton } from './ShuffleButton';
@@ -25,13 +26,13 @@ export type PlayerBarProps = {
   readonly hasNext: boolean;
   readonly hasPrevious: boolean;
   readonly isLiked?: boolean;
-  readonly isShuffled?: boolean;
+  readonly playbackMode?: PlaybackMode;
   readonly onSeek: (seconds: number) => void;
   readonly onPressPlayPause: () => void;
   readonly onPressNext: () => void;
   readonly onPressPrevious: () => void;
   readonly onPressLike?: () => void;
-  readonly onPressShuffle?: () => void;
+  readonly onPressPlaybackMode?: () => void;
   readonly queueTracks?: readonly Track[];
   readonly onSelectQueueTrack?: (track: Track) => void;
   readonly onRemoveQueueTrack?: (track: Track) => void;
@@ -47,13 +48,13 @@ export function PlayerBar({
   hasNext,
   hasPrevious,
   isLiked,
-  isShuffled,
+  playbackMode,
   onSeek,
   onPressPlayPause,
   onPressNext,
   onPressPrevious,
   onPressLike,
-  onPressShuffle,
+  onPressPlaybackMode,
   queueTracks,
   onSelectQueueTrack,
   onRemoveQueueTrack,
@@ -221,8 +222,8 @@ export function PlayerBar({
             tintColor={theme.text}
           />
         </Pressable>
-        {isShuffled !== undefined && onPressShuffle ? (
-          <ShuffleButton isShuffled={isShuffled} onPress={onPressShuffle} />
+        {playbackMode !== undefined && onPressPlaybackMode ? (
+          <ShuffleButton playbackMode={playbackMode} onPress={onPressPlaybackMode} />
         ) : (
           <View style={styles.topControlSpacer} />
         )}

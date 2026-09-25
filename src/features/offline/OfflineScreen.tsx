@@ -45,8 +45,8 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
     reorderQueueTrack,
     playNext,
     playPrevious,
-    isShuffled,
-    toggleShuffle,
+    playbackMode,
+    cyclePlaybackMode,
   } = usePlayerControls(tracks, 'offline', isFocused);
 
   const downloadActions = useMemo<TrackDownloadActions>(
@@ -80,7 +80,7 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
           isLiked={
             activeSource === null ? undefined : collections.favoriteIds.includes(currentTrack.id)
           }
-          isShuffled={isShuffled}
+          playbackMode={playbackMode}
           onSeek={seekTo}
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
@@ -95,7 +95,7 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
                   });
                 }
           }
-          onPressShuffle={toggleShuffle}
+          onPressPlaybackMode={cyclePlaybackMode}
           queueTracks={queueTracks}
           onSelectQueueTrack={toggleTrack}
           onRemoveQueueTrack={removeQueueTrack}

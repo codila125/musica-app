@@ -25,7 +25,7 @@ describe('PlayerBar like control', () => {
         hasNext
         hasPrevious={false}
         isLiked={false}
-        isShuffled={false}
+        playbackMode="normal"
         onSeek={() => {}}
         onPressPlayPause={() => {}}
         onPressNext={() => {}}
@@ -33,7 +33,7 @@ describe('PlayerBar like control', () => {
         onPressLike={() => {
           likeCount += 1;
         }}
-        onPressShuffle={() => {}}
+        onPressPlaybackMode={() => {}}
       />,
     );
 

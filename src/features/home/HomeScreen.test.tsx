@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as musicSourceHook from '@/features/library/hooks/use-music-source';
 import * as sortHook from '@/features/player/hooks/use-persistent-sort-selection';
 import * as playerHook from '@/features/player/hooks/use-player';
+import type { PlaybackMode } from '@/features/player/player.service';
 import * as playlistCollectionsHook from '@/features/playlists/hooks/use-playlist-collections';
 import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { PlaylistSummary } from '@/shared/types/playlist';
@@ -49,10 +50,10 @@ type PlayerState = {
   readonly duration: number;
   readonly hasNext: boolean;
   readonly hasPrevious: boolean;
-  readonly isShuffled: boolean;
+  readonly playbackMode: PlaybackMode;
   readonly seekTo: () => void;
   readonly toggleCurrentTrack: () => void;
-  readonly toggleShuffle: () => void;
+  readonly cyclePlaybackMode: () => void;
   readonly toggleTrack: () => void;
   readonly playTrackNext: () => void;
   readonly removeQueueTrack: () => void;
@@ -102,10 +103,10 @@ beforeEach(() => {
     duration: 0,
     hasNext: false,
     hasPrevious: false,
-    isShuffled: false,
+    playbackMode: 'normal',
     seekTo: () => {},
     toggleCurrentTrack: () => {},
-    toggleShuffle: () => {},
+    cyclePlaybackMode: () => {},
     toggleTrack: () => {},
     playTrackNext: () => {},
     removeQueueTrack: () => {},

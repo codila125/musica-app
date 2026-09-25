@@ -14,7 +14,7 @@ import {
 import { cachedUri, cacheTrack, markCachedTrackActive, pruneCache } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
 
-import { advanceFinishedTrack, nextPlaybackAction } from './player.service';
+import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
 import { tracksToPrefetch } from './prefetch.service';
 import { moveTrackNext, moveUpcomingTrack, removeUpcomingTrack, stepQueue } from './queue.service';
 import { shuffleTracks } from './shuffle.service';
@@ -27,7 +27,7 @@ export type PlayerSourceKey = string | null;
 
 type QueueState = {
   readonly tracks: readonly Track[];
-  readonly isShuffled: boolean;
+  readonly playbackMode: PlaybackMode;
   readonly playbackTracks: readonly Track[];
 };
 
@@ -42,7 +42,7 @@ type SharedPlayer = {
   readonly registerQueue: (
     sourceKey: PlayerSourceKey,
     tracks: readonly Track[],
-    isShuffled: boolean,
+    playbackMode: PlaybackMode,
   ) => void;
   readonly releaseQueue: (sourceKey: PlayerSourceKey) => void;
   readonly activateQueue: (sourceKey: PlayerSourceKey) => void;
@@ -97,6 +97,11 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const currentSourceKeyRef = useRef<PlayerSourceKey>(null);
   const advancedFromRef = useRef<string | null>(null);
 
+  // Restart repeats on completion so seeking resets both playback time and the progress display.
+  useEffect(() => {
+    player.loop = false;
+  }, [player]);
+
   useEffect(() => {
     setAudioModeAsync({
       playsInSilentMode: true,
@@ -108,12 +113,12 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   }, []);
 
   const registerQueue = useCallback(
-    (sourceKey: PlayerSourceKey, tracks: readonly Track[], isShuffled: boolean): void => {
+    (sourceKey: PlayerSourceKey, tracks: readonly Track[], playbackMode: PlaybackMode): void => {
       setQueues((currentQueues) => {
         const currentQueue = currentQueues.get(sourceKey);
         if (
           currentQueue &&
-          currentQueue.isShuffled === isShuffled &&
+          currentQueue.playbackMode === playbackMode &&
           tracksMatch(currentQueue.tracks, tracks)
         ) {
           return currentQueues;
@@ -122,8 +127,8 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
         const nextQueues = new Map(currentQueues);
         nextQueues.set(sourceKey, {
           tracks,
-          isShuffled,
-          playbackTracks: isShuffled ? shuffleTracks(tracks) : tracks,
+          playbackMode,
+          playbackTracks: playbackMode === 'shuffle' ? shuffleTracks(tracks) : tracks,
         });
         return nextQueues;
       });
@@ -305,22 +310,41 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [replaceTrack, toggleCurrentTrack],
   );
 
-  const activeQueue = queues.get(activeSourceKey)?.playbackTracks ?? EMPTY_TRACKS;
+  const activeQueueState = queues.get(activeSourceKey);
+  const activeQueue = activeQueueState?.playbackTracks ?? EMPTY_TRACKS;
+  const activePlaybackMode = activeQueueState?.playbackMode ?? 'normal';
+  const currentTrackId = currentTrack?.id ?? null;
 
   useEffect(() => {
     if (!status.didJustFinish) {
       advancedFromRef.current = null;
       return;
     }
+    if (activePlaybackMode === 'repeat') {
+      // ponytail: JS restart may add a boundary gap; use native looping if progress can stay in sync.
+      if (currentTrackId === null || advancedFromRef.current === currentTrackId) return;
+      advancedFromRef.current = currentTrackId;
+      void player
+        .seekTo(0)
+        .then(() => player.play())
+        .catch((error: unknown) => {
+          console.warn('Failed to repeat current track', error);
+        });
+      return;
+    }
 
-    const transition = advanceFinishedTrack(
-      activeQueue,
-      currentTrack?.id ?? null,
-      advancedFromRef.current,
-    );
+    const transition = advanceFinishedTrack(activeQueue, currentTrackId, advancedFromRef.current);
     advancedFromRef.current = transition.guardTrackId;
     if (transition.nextTrack) playTrack(transition.nextTrack, activeSourceKey);
-  }, [activeQueue, activeSourceKey, currentTrack?.id, playTrack, status.didJustFinish]);
+  }, [
+    activePlaybackMode,
+    activeQueue,
+    activeSourceKey,
+    currentTrackId,
+    playTrack,
+    player,
+    status.didJustFinish,
+  ]);
 
   useEffect(() => {
     if (currentTrack === null) return;

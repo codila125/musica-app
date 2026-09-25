@@ -13,7 +13,7 @@ mock.module('expo-secure-store', () => ({
   },
 }));
 
-const { loadShuffleState, loadSortSelection, saveShuffleState, saveSortSelection } = await import(
+const { loadPlaybackMode, loadSortSelection, savePlaybackMode, saveSortSelection } = await import(
   './playback-preferences.store'
 );
 
@@ -23,22 +23,44 @@ beforeEach(() => {
 });
 
 describe('playback preference store', () => {
-  it('keeps online and offline sort and shuffle preferences separate', async () => {
+  it('persists repeat-current-track mode', async () => {
+    // Given the current-track repeat mode
+
+    // When the online playback mode is saved and loaded
+    await savePlaybackMode('online', 'repeat');
+    const mode = await loadPlaybackMode('online');
+
+    // Then repeat-current-track is restored
+    expect(mode).toBe('repeat');
+  });
+
+  it('restores shuffle preferences saved by previous app versions', async () => {
+    // Given shuffle was enabled with the legacy storage key
+    storedValues.set('player.shuffle.online', 'true');
+
+    // When the playback mode is loaded
+    const mode = await loadPlaybackMode('online');
+
+    // Then the old preference becomes shuffle mode
+    expect(mode).toBe('shuffle');
+  });
+
+  it('keeps online and offline playback preferences separate', async () => {
     // Given different preferences for online and offline playback
     const onlineSort = { sort: TrackSort.Date, direction: SortDirection.Descending };
     const offlineSort = { sort: TrackSort.Length, direction: SortDirection.Ascending };
 
     // When each playback context saves its preferences
     await saveSortSelection('online', onlineSort);
-    await saveShuffleState('online', true);
+    await savePlaybackMode('online', 'shuffle');
     await saveSortSelection('offline', offlineSort);
-    await saveShuffleState('offline', false);
+    await savePlaybackMode('offline', 'normal');
 
     // Then each context loads its own values
     expect(await loadSortSelection('online')).toEqual(onlineSort);
-    expect(await loadShuffleState('online')).toBe(true);
+    expect(await loadPlaybackMode('online')).toBe('shuffle');
     expect(await loadSortSelection('offline')).toEqual(offlineSort);
-    expect(await loadShuffleState('offline')).toBe(false);
+    expect(await loadPlaybackMode('offline')).toBe('normal');
   });
 
   it('falls back when a stored sort selection is invalid', async () => {
@@ -55,14 +77,14 @@ describe('playback preference store', () => {
     });
   });
 
-  it('falls back when a stored shuffle value is invalid', async () => {
-    // Given an invalid persisted shuffle value
+  it('falls back when a stored playback mode is invalid', async () => {
+    // Given an invalid persisted playback mode
     invalidValue = 'sometimes';
 
-    // When the shuffle state is loaded
-    const isShuffled = await loadShuffleState('offline');
+    // When the playback mode is loaded
+    const mode = await loadPlaybackMode('offline');
 
-    // Then shuffle is off by default
-    expect(isShuffled).toBe(false);
+    // Then normal playback is selected by default
+    expect(mode).toBe('normal');
   });
 });
