@@ -2,9 +2,9 @@ import { Button, Host } from '@expo/ui';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -55,7 +55,6 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
   ) {
     return (
       <Pressable
-        key={id}
         accessibilityRole="button"
         accessibilityState={{ disabled }}
         disabled={disabled}
@@ -100,55 +99,68 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <ThemedText type="title">Playlists</ThemedText>
-          {renderCollectionRow(
-            'favorites',
-            'Favorites',
-            songCount(collections.favoriteIds.length),
-            () => {
-              if (activeSource !== null)
-                onOpenCollection({ kind: 'favorites', source: activeSource });
-            },
-            activeSource === null,
-          )}
+        <FlatList
+          data={collections.playlists}
+          keyExtractor={(playlist) => playlist.id}
+          renderItem={({ item }) => renderPlaylist(item)}
+          initialNumToRender={8}
+          windowSize={11}
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          ListHeaderComponent={
+            <View style={styles.listHeader}>
+              <ThemedText type="title">Playlists</ThemedText>
+              {renderCollectionRow(
+                'favorites',
+                'Favorites',
+                songCount(collections.favoriteIds.length),
+                () => {
+                  if (activeSource !== null) {
+                    onOpenCollection({ kind: 'favorites', source: activeSource });
+                  }
+                },
+                activeSource === null,
+              )}
 
-          <View style={styles.sectionHeader}>
-            <ThemedText type="default" style={styles.sectionTitle}>
-              Your playlists
-            </ThemedText>
-            {isRemoteSource ? (
-              <Host matchContents>
-                <Button
-                  label="New playlist"
-                  onPress={() => setIsCreateVisible(true)}
-                  style={{ paddingHorizontal: Spacing.three, paddingVertical: Spacing.two }}
-                  testID="create-playlist-button"
-                  variant="filled"
-                />
-              </Host>
-            ) : null}
-          </View>
-          {collections.isLoading ? <ActivityIndicator color={theme.text} /> : null}
-          {collections.error ? (
-            <View style={styles.errorRow}>
-              <ThemedText type="small" themeColor="textSecondary">
-                {collections.error}
-              </ThemedText>
-              <Pressable accessibilityRole="button" onPress={collections.refresh}>
-                <ThemedText type="smallBold">Try again</ThemedText>
-              </Pressable>
+              <View style={styles.sectionHeader}>
+                <ThemedText type="default" style={styles.sectionTitle}>
+                  Your playlists
+                </ThemedText>
+                {isRemoteSource ? (
+                  <Host matchContents>
+                    <Button
+                      label="New playlist"
+                      onPress={() => setIsCreateVisible(true)}
+                      style={{ paddingHorizontal: Spacing.three, paddingVertical: Spacing.two }}
+                      testID="create-playlist-button"
+                      variant="filled"
+                    />
+                  </Host>
+                ) : null}
+              </View>
+              {collections.isLoading ? <ActivityIndicator color={theme.text} /> : null}
+              {collections.error ? (
+                <View style={styles.errorRow}>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {collections.error}
+                  </ThemedText>
+                  <Pressable accessibilityRole="button" onPress={collections.refresh}>
+                    <ThemedText type="smallBold">Try again</ThemedText>
+                  </Pressable>
+                </View>
+              ) : null}
             </View>
-          ) : null}
-          {collections.playlists.map(renderPlaylist)}
-          {!collections.isLoading && collections.playlists.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary" style={styles.emptyMessage}>
-              {isRemoteSource
-                ? 'No playlists yet.'
-                : 'Choose Jellyfin or Subsonic to see server playlists.'}
-            </ThemedText>
-          ) : null}
-        </ScrollView>
+          }
+          ListEmptyComponent={
+            !collections.isLoading && collections.playlists.length === 0 ? (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.emptyMessage}>
+                {isRemoteSource
+                  ? 'No playlists yet.'
+                  : 'Choose Jellyfin or Subsonic to see server playlists.'}
+              </ThemedText>
+            ) : null
+          }
+        />
       </SafeAreaView>
 
       {isCreateVisible ? (
@@ -215,6 +227,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    gap: Spacing.four,
+  },
+  listHeader: {
     gap: Spacing.four,
   },
   collectionRow: {

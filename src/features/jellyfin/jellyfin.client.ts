@@ -2,6 +2,7 @@ import {
   buildAuthHeader,
   parseAuthResponse,
   parseCountResponse,
+  parseItemIdsResponse,
   parseItemsResponse,
   parsePlaylistsResponse,
 } from '@/features/jellyfin/jellyfin.service';
@@ -9,7 +10,11 @@ import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
-import type { RemoteCredentials, TrackPage } from '@/shared/remote-source/remote-source.contract';
+import {
+  type RemoteCredentials,
+  TRACK_PAGE_SIZE,
+  type TrackPage,
+} from '@/shared/remote-source/remote-source.contract';
 import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
@@ -30,7 +35,16 @@ const DEFAULT_SORT: SortSelection = {
   sort: TrackSort.Alphabetical,
   direction: SortDirection.Ascending,
 };
-const COLLECTION_PAGE_SIZE = 50;
+const COLLECTION_PAGE_SIZE = TRACK_PAGE_SIZE;
+
+function favoriteItemsQuery(connection: JellyfinConnection) {
+  return {
+    includeItemTypes: 'Audio',
+    isFavorite: 'true',
+    recursive: 'true',
+    userId: connection.userId,
+  };
+}
 
 async function fetchAllPages<T>(
   connection: JellyfinConnection,
@@ -143,11 +157,36 @@ export async function fetchItems(
   connection: JellyfinConnection,
   page: TrackPage,
 ): Promise<ParseResult<readonly Track[]>> {
+  return fetchTrackPage(connection, page, false);
+}
+
+export function fetchFavoriteTracksPage(
+  connection: JellyfinConnection,
+  page: TrackPage,
+): Promise<ParseResult<readonly Track[]>> {
+  return fetchTrackPage(connection, page, true);
+}
+
+async function fetchTrackPage(
+  connection: JellyfinConnection,
+  page: TrackPage,
+  favoritesOnly: boolean,
+): Promise<ParseResult<readonly Track[]>> {
   const sort = page.sort ?? DEFAULT_SORT;
   const searchTerm = page.query?.trim();
-  const query = `userId=${encodeURIComponent(connection.userId)}&IncludeItemTypes=Audio&Recursive=true&SortBy=${JELLYFIN_SORT_BY[sort.sort]}&SortOrder=${JELLYFIN_SORT_ORDER[sort.direction]}&StartIndex=${page.offset}&Limit=${page.limit}${searchTerm ? `&SearchTerm=${encodeURIComponent(searchTerm)}` : ''}`;
+  const params = new URLSearchParams({
+    userId: connection.userId,
+    IncludeItemTypes: 'Audio',
+    Recursive: 'true',
+    SortBy: JELLYFIN_SORT_BY[sort.sort],
+    SortOrder: JELLYFIN_SORT_ORDER[sort.direction],
+    StartIndex: String(page.offset),
+    Limit: String(page.limit),
+    ...(favoritesOnly ? { IsFavorite: 'true' } : {}),
+    ...(searchTerm ? { SearchTerm: searchTerm } : {}),
+  });
   try {
-    const response = await fetch(`${connection.serverUrl}/Items?${query}`, {
+    const response = await fetch(`${connection.serverUrl}/Items?${params.toString()}`, {
       headers: {
         Authorization: buildAuthHeader({ deviceId: connection.deviceId, token: connection.token }),
       },
@@ -175,17 +214,15 @@ export function fetchPlaylists(
 export function fetchFavoriteTracks(
   connection: JellyfinConnection,
 ): Promise<ParseResult<readonly Track[]>> {
-  return fetchAllPages(
-    connection,
-    '/Items',
-    {
-      includeItemTypes: 'Audio',
-      isFavorite: 'true',
-      recursive: 'true',
-      userId: connection.userId,
-    },
-    (payload) => parseItemsResponse(payload, connection),
+  return fetchAllPages(connection, '/Items', favoriteItemsQuery(connection), (payload) =>
+    parseItemsResponse(payload, connection),
   );
+}
+
+export function fetchFavoriteTrackIds(
+  connection: JellyfinConnection,
+): Promise<ParseResult<readonly string[]>> {
+  return fetchAllPages(connection, '/Items', favoriteItemsQuery(connection), parseItemIdsResponse);
 }
 
 export function fetchPlaylistTracks(

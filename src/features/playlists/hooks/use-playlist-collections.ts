@@ -6,7 +6,7 @@ import { getLocalFavoriteIds, setLocalFavoriteMembership } from '../device-colle
 import {
   addTrackToPlaylist,
   createPlaylist,
-  fetchFavoriteTracks,
+  fetchFavoriteTrackIds,
   fetchPlaylists,
   removeTrackFromPlaylist,
   setTrackFavorite,
@@ -25,25 +25,33 @@ type UsePlaylistCollections = {
 };
 
 type CollectionData = Pick<UsePlaylistCollections, 'playlists' | 'favoriteIds'>;
+type UsePlaylistCollectionsOptions = {
+  readonly includePlaylists?: boolean;
+};
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Could not update playlists.';
 }
 
-async function loadCollectionData(source: MusicSource | null): Promise<CollectionData> {
+async function loadCollectionData(
+  source: MusicSource | null,
+  includePlaylists: boolean,
+): Promise<CollectionData> {
   if (source === null) return { playlists: [], favoriteIds: [] };
   if (source === 'local') return { playlists: [], favoriteIds: getLocalFavoriteIds() };
-  const [playlists, favoriteTracks] = await Promise.all([
-    fetchPlaylists(source),
-    fetchFavoriteTracks(source),
+  const [playlists, favoriteIds] = await Promise.all([
+    includePlaylists ? fetchPlaylists(source) : Promise.resolve([]),
+    fetchFavoriteTrackIds(source),
   ]);
-  return { playlists, favoriteIds: favoriteTracks.map((track) => track.id) };
+  return { playlists, favoriteIds };
 }
 
 export function usePlaylistCollections(
   source: MusicSource | null,
   isFocused = true,
+  options: UsePlaylistCollectionsOptions = {},
 ): UsePlaylistCollections {
+  const includePlaylists = options.includePlaylists ?? true;
   const [playlists, setPlaylists] = useState<readonly PlaylistSummary[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<readonly string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -57,7 +65,7 @@ export function usePlaylistCollections(
     setFavoriteIds(source === 'local' ? getLocalFavoriteIds() : []);
     setError(null);
     setIsLoading(source !== null && source !== 'local');
-    void loadCollectionData(source)
+    void loadCollectionData(source, includePlaylists)
       .then((data) => {
         if (loadTokenRef.current !== loadToken) return;
         setPlaylists(data.playlists);
@@ -69,7 +77,7 @@ export function usePlaylistCollections(
       .finally(() => {
         if (loadTokenRef.current === loadToken) setIsLoading(false);
       });
-  }, [isFocused, source]);
+  }, [includePlaylists, isFocused, source]);
 
   useEffect(() => {
     refresh();

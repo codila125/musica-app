@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FlatListProps } from 'react-native';
 import {
+  FlatList,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -11,6 +13,7 @@ import {
 
 import { ThemedText } from '@/shared/components/ThemedText';
 import { Spacing } from '@/shared/theme';
+import type { Track } from '@/shared/types/track';
 
 const MIN_LYRICS_PANEL_HEIGHT = 72;
 const MAX_LYRICS_PANEL_HEIGHT = 400;
@@ -59,6 +62,15 @@ type LyricsPanelProps = {
   readonly dragPositionY?: number | null;
   readonly onAutoScroll?: (offsetDelta: number) => void;
   readonly children?: ReactNode;
+  readonly list?: Pick<
+    FlatListProps<Track>,
+    | 'data'
+    | 'getItemLayout'
+    | 'keyExtractor'
+    | 'ListEmptyComponent'
+    | 'ListHeaderComponent'
+    | 'renderItem'
+  >;
 };
 
 export function LyricsPanel({
@@ -68,10 +80,13 @@ export function LyricsPanel({
   dragPositionY = null,
   onAutoScroll,
   children,
+  list,
 }: LyricsPanelProps) {
   const [contentHeight, setContentHeight] = useState(0);
   const viewportRef = useRef<View>(null);
   const scrollViewRef = useRef<ScrollView>(null);
+  const flatListRef = useRef<FlatList<Track>>(null);
+  const isVirtualized = list !== undefined;
   const viewportTopRef = useRef(0);
   const viewportHeightRef = useRef(0);
   const contentHeightRef = useRef(0);
@@ -124,7 +139,11 @@ export function LyricsPanel({
 
         if (offsetDelta !== 0) {
           scrollOffsetRef.current = nextOffset;
-          scrollViewRef.current?.scrollTo({ y: nextOffset, animated: false });
+          if (isVirtualized) {
+            flatListRef.current?.scrollToOffset({ offset: nextOffset, animated: false });
+          } else {
+            scrollViewRef.current?.scrollTo({ y: nextOffset, animated: false });
+          }
           onAutoScroll?.(offsetDelta);
         }
       }
@@ -134,7 +153,7 @@ export function LyricsPanel({
 
     animationFrame = requestAnimationFrame(autoScroll);
     return () => cancelAnimationFrame(animationFrame);
-  }, [isDragging, onAutoScroll]);
+  }, [isDragging, isVirtualized, onAutoScroll]);
 
   return (
     <View
@@ -143,23 +162,39 @@ export function LyricsPanel({
       onLayout={handleViewportLayout}
       style={styles.panel}
     >
-      <ScrollView
-        ref={scrollViewRef}
-        testID="lyrics-scroll"
-        nestedScrollEnabled
-        scrollEnabled={scrollEnabled}
-        showsVerticalScrollIndicator
-        style={{ height: lyricsPanelHeight(contentHeight) }}
-        contentContainerStyle={styles.content}
-        onContentSizeChange={handleContentSizeChange}
-        onScroll={handleScroll}
-      >
-        {children ?? (
-          <ThemedText type="small" style={styles.text}>
-            {text}
-          </ThemedText>
-        )}
-      </ScrollView>
+      {list ? (
+        <FlatList
+          {...list}
+          ref={flatListRef}
+          testID="lyrics-scroll"
+          initialNumToRender={8}
+          windowSize={11}
+          scrollEnabled={scrollEnabled}
+          showsVerticalScrollIndicator
+          style={{ height: lyricsPanelHeight(contentHeight) }}
+          contentContainerStyle={styles.content}
+          onContentSizeChange={handleContentSizeChange}
+          onScroll={handleScroll}
+        />
+      ) : (
+        <ScrollView
+          ref={scrollViewRef}
+          testID="lyrics-scroll"
+          nestedScrollEnabled
+          scrollEnabled={scrollEnabled}
+          showsVerticalScrollIndicator
+          style={{ height: lyricsPanelHeight(contentHeight) }}
+          contentContainerStyle={styles.content}
+          onContentSizeChange={handleContentSizeChange}
+          onScroll={handleScroll}
+        >
+          {children ?? (
+            <ThemedText type="small" style={styles.text}>
+              {text}
+            </ThemedText>
+          )}
+        </ScrollView>
+      )}
     </View>
   );
 }

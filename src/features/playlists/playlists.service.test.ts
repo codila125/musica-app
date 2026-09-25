@@ -1,35 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import type { Track } from '@/shared/types/track';
-import { orderTracksByIds, parsePlaylistCollectionRoute } from './playlists.service';
-
-const FIRST_TRACK: Track = {
-  id: 'track-1',
-  uri: 'file:///track-1.mp3',
-  title: 'First Track',
-  durationMs: 60_000,
-};
-const SECOND_TRACK: Track = {
-  id: 'track-2',
-  uri: 'file:///track-2.mp3',
-  title: 'Second Track',
-  durationMs: 60_000,
-};
-
-describe('orderTracksByIds', () => {
-  it('shows only saved tracks in the order they were added', () => {
-    // Given downloaded tracks and a curated playlist containing one missing id
-
-    // When the tracks are resolved for the playlist
-    const orderedTracks = orderTracksByIds(
-      [FIRST_TRACK, SECOND_TRACK],
-      ['track-2', 'removed-track', 'track-1'],
-    );
-
-    // Then only available playlist tracks are returned in saved order
-    expect(orderedTracks).toEqual([SECOND_TRACK, FIRST_TRACK]);
-  });
-});
+import { parsePlaylistCollectionRoute } from './playlists.service';
 
 describe('parsePlaylistCollectionRoute', () => {
   it('preserves the playlist name for the collection heading', () => {

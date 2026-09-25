@@ -128,6 +128,43 @@ describe('useTrackPages', () => {
     expect(result.current.tracks.map((track) => track.id)).toEqual(['night-drive']);
   });
 
+  it('loads local search results in native pages', async () => {
+    // Given a local library with more than one page of matching assets
+    audioAssets = makeAssets(51);
+
+    // When the first and second search result pages are loaded
+    const { result } = renderHook(() => useTrackPages('local', undefined, 'track'));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    expect(requestedAudioPages).toEqual([{ offset: 0, limit: 50 }]);
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
+
+    // Then only the next native page is scanned and all matching tracks appear
+    expect(requestedAudioPages).toEqual([
+      { offset: 0, limit: 50 },
+      { offset: 50, limit: 50 },
+    ]);
+    expect(result.current.tracks.map((track) => track.id)).toEqual(
+      makeAssets(51).map((track) => track.id),
+    );
+  });
+
+  it('searches later local pages when the first page has no matches', async () => {
+    // Given a matching local asset after a full page of nonmatching assets
+    audioAssets = makeAssets(51);
+
+    // When that track is searched for
+    const { result } = renderHook(() => useTrackPages('local', undefined, 'track-51'));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    // Then the later native page is scanned and the match is returned
+    expect(requestedAudioPages).toEqual([
+      { offset: 0, limit: 50 },
+      { offset: 50, limit: 50 },
+    ]);
+    expect(result.current.tracks.map((track) => track.id)).toEqual(['track-51']);
+  });
+
   it('appends the next local page and stops after a short page', async () => {
     // Given a local library with one full page and one remaining asset
     audioAssets = makeAssets(51);

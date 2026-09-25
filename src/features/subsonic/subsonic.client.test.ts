@@ -5,6 +5,7 @@ import {
   addTrackToPlaylist,
   createAuth,
   createPlaylist,
+  fetchFavoriteTrackIds,
   fetchFavoriteTracks,
   fetchPlaylists,
   fetchPlaylistTracks,
@@ -297,6 +298,31 @@ describe('fetchFavoriteTracks', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.map((track) => track.id)).toEqual(['song-1']);
+  });
+});
+
+describe('fetchFavoriteTrackIds', () => {
+  it('returns starred song ids without constructing tracks', async () => {
+    // Given Subsonic returns starred songs with full song metadata
+    respondWith(
+      new Response(
+        JSON.stringify({
+          'subsonic-response': {
+            status: 'ok',
+            starred2: {
+              song: [{ id: 'song-1', title: 'Song One', duration: 65 }, { id: 'invalid-song' }],
+            },
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    // When favorite ids are fetched
+    const result = await fetchFavoriteTrackIds(makeConnection());
+
+    // Then only the starred song ids are retained
+    expect(result).toEqual({ ok: true, value: ['song-1'] });
   });
 });
 

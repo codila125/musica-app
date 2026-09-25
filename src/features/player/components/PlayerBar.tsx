@@ -130,6 +130,13 @@ export function PlayerBar({
   const handleQueueAutoScroll = useCallback((offsetDelta: number): void => {
     setQueueAutoScrollOffset((offset) => offset + offsetDelta);
   }, []);
+  const handleSelectQueueTrack = useCallback(
+    (selectedTrack: Track): void => {
+      onSelectQueueTrack?.(selectedTrack);
+      setExpandedPanel(null);
+    },
+    [onSelectQueueTrack],
+  );
 
   const displayedCurrentTime = pendingSeek ?? currentTime;
   const upcomingTracks = useMemo(() => {
@@ -142,25 +149,19 @@ export function PlayerBar({
     expandedPanel === 'lyrics' ? (
       <LyricsPanel lyrics={lyrics} isLoading={isLoadingLyrics} />
     ) : expandedPanel === 'queue' && queueTracks && onSelectQueueTrack ? (
-      <LyricsPanel
-        scrollEnabled={!isQueueDragging}
-        dragPositionY={queueDragPositionY}
+      <UpNextPanel
+        currentTrack={track}
+        upcomingTracks={upcomingTracks}
+        onRemoveTrack={onRemoveQueueTrack}
+        onReorderTrack={onReorderQueueTrack}
+        onDragStateChange={handleQueueDragStateChange}
+        onDragPositionChange={handleQueueDragPositionChange}
         onAutoScroll={handleQueueAutoScroll}
-      >
-        <UpNextPanel
-          currentTrack={track}
-          upcomingTracks={upcomingTracks}
-          onRemoveTrack={onRemoveQueueTrack}
-          onReorderTrack={onReorderQueueTrack}
-          onDragStateChange={handleQueueDragStateChange}
-          onDragPositionChange={handleQueueDragPositionChange}
-          autoScrollOffset={queueAutoScrollOffset}
-          onSelectTrack={(selectedTrack) => {
-            onSelectQueueTrack(selectedTrack);
-            setExpandedPanel(null);
-          }}
-        />
-      </LyricsPanel>
+        dragPositionY={queueDragPositionY}
+        scrollEnabled={!isQueueDragging}
+        autoScrollOffset={queueAutoScrollOffset}
+        onSelectTrack={handleSelectQueueTrack}
+      />
     ) : null;
 
   return (

@@ -1,14 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import type { AudioAssetRecord } from '../library.types';
-
 let permissionGranted = false;
 let requestPermissionGranted = false;
 let permissionError: Error | null = null;
 let requestPermissionError: Error | null = null;
-let assetError: Error | null = null;
-let audioAssets: readonly AudioAssetRecord[] = [];
+let audioAssetFetchCount = 0;
 
 mock.module('@/lib/media-library', () => ({
   getAudioPermission: async (): Promise<boolean> => {
@@ -19,30 +16,20 @@ mock.module('@/lib/media-library', () => ({
     if (requestPermissionError !== null) throw requestPermissionError;
     return requestPermissionGranted;
   },
-  fetchAudioAssets: async (): Promise<readonly AudioAssetRecord[]> => {
-    if (assetError !== null) throw assetError;
-    return audioAssets;
+  fetchAudioAssets: async (): Promise<readonly []> => {
+    audioAssetFetchCount += 1;
+    return [];
   },
 }));
 
 const { useMusicLibrary } = await import('./use-music-library');
-
-function makeAsset(id: string): AudioAssetRecord {
-  return {
-    id,
-    uri: `file:///music/${id}.mp3`,
-    filename: `${id}.mp3`,
-    durationMs: 1000,
-  };
-}
 
 beforeEach(() => {
   permissionGranted = false;
   requestPermissionGranted = false;
   permissionError = null;
   requestPermissionError = null;
-  assetError = null;
-  audioAssets = [];
+  audioAssetFetchCount = 0;
 });
 
 afterEach(() => {
@@ -78,38 +65,17 @@ describe('useMusicLibrary', () => {
     expect(result.current.state).toEqual({ status: 'denied' });
   });
 
-  it('loads tracks when initial permission and scanning succeed', async () => {
-    // Given permission is already granted and one asset is available
+  it('reports ready without loading assets when permission already exists', async () => {
+    // Given local music access is already granted
     permissionGranted = true;
-    audioAssets = [makeAsset('one')];
 
     // When the hook checks access
     const { result } = renderHook(() => useMusicLibrary());
     await waitFor(() => expect(result.current.state.status).toBe('ready'));
 
-    // Then the scanned track is ready
-    expect(result.current.state).toEqual({
-      status: 'ready',
-      tracks: [
-        { id: 'one', uri: 'file:///music/one.mp3', title: 'one', durationMs: 1000, format: 'MP3' },
-      ],
-    });
-  });
-
-  it('reports an error when scanning fails', async () => {
-    // Given permission is granted but the asset scan fails
-    permissionGranted = true;
-    assetError = new Error('scan failed');
-
-    // When the hook checks access
-    const { result } = renderHook(() => useMusicLibrary());
-    await waitFor(() => expect(result.current.state.status).toBe('error'));
-
-    // Then the user-facing scan error is shown
-    expect(result.current.state).toEqual({
-      status: 'error',
-      message: 'Could not load local music. Try again.',
-    });
+    // Then it reports access without scanning and retaining the library
+    expect(result.current.state).toEqual({ status: 'ready' });
+    expect(audioAssetFetchCount).toBe(0);
   });
 
   it('reports an error when requesting permission fails', async () => {
@@ -125,7 +91,7 @@ describe('useMusicLibrary', () => {
     // Then the user-facing permission error is shown
     expect(result.current.state).toEqual({
       status: 'error',
-      message: 'Could not load local music. Try again.',
+      message: 'Could not check local music access. Try again.',
     });
   });
 
@@ -140,7 +106,7 @@ describe('useMusicLibrary', () => {
     // Then the user-facing permission error is shown
     expect(result.current.state).toEqual({
       status: 'error',
-      message: 'Could not load local music. Try again.',
+      message: 'Could not check local music access. Try again.',
     });
   });
 });

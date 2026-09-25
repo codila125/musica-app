@@ -146,6 +146,49 @@ afterAll(() => {
 });
 
 describe('HomeScreen', () => {
+  it('rerenders only rows affected when the current track changes', () => {
+    // Given visible Jellyfin tracks with favorite and playlist menu actions
+    const secondTrack = { ...TRACK, id: 'track-2', title: 'Track Two' };
+    const thirdTrack = { ...TRACK, id: 'track-3', title: 'Track Three' };
+    musicSourceState = {
+      ...musicSourceState,
+      activeSource: 'jellyfin',
+      tracks: [TRACK, secondTrack, thirdTrack],
+    };
+    playerState = { ...playerState, currentTrack: TRACK };
+    playlistCollectionsState = {
+      ...playlistCollectionsState,
+      playlists: [{ id: 'playlist-1', name: 'Road trip', trackCount: 0 }],
+    };
+    const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
+    const view = render(<HomeScreen />);
+    const initialRenderCount = artworkSpy.mock.calls.length;
+
+    // When playback moves to the second track
+    playerState = { ...playerState, currentTrack: secondTrack };
+    view.rerender(<HomeScreen />);
+
+    // Then only the previous and current rows and player artwork render again
+    try {
+      expect(artworkSpy.mock.calls.length - initialRenderCount).toBe(3);
+    } finally {
+      artworkSpy.mockRestore();
+    }
+  });
+
+  it('offers removal for a track already in Favorites', () => {
+    // Given a loaded track that appears in the Favorites ids
+    musicSourceState = { ...musicSourceState, activeSource: 'jellyfin', tracks: [TRACK] };
+    playlistCollectionsState = { ...playlistCollectionsState, favoriteIds: [TRACK.id] };
+
+    // When the track actions are opened
+    render(<HomeScreen />);
+    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+
+    // Then the action removes the existing favorite
+    expect(screen.getByText('Remove from Favorites')).toBeTruthy();
+  });
+
   it('adds the current track to favorites from the player heart', () => {
     // Given a playing track that is not in Favorites
     let favoritedTrackId = '';

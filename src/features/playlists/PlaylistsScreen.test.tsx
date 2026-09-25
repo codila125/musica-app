@@ -69,6 +69,14 @@ const activeSourceSpy = spyOn(activeSourceHook, 'useActiveMusicSource');
 const collectionsSpy = spyOn(collectionsHook, 'usePlaylistCollections');
 const { PlaylistsScreen } = await import('./PlaylistsScreen');
 
+function makePlaylists(count: number): readonly PlaylistSummary[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `playlist-${index}`,
+    name: `Playlist ${index}`,
+    trackCount: index,
+  }));
+}
+
 beforeEach(() => {
   activeSource = 'jellyfin';
   openedCollection = null;
@@ -101,6 +109,18 @@ afterAll(() => {
 });
 
 describe('PlaylistsScreen', () => {
+  it('renders only the first playlist window', () => {
+    // Given a server with many playlists
+    collections = { ...collections, playlists: makePlaylists(100) };
+
+    // When the Playlists page opens
+    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+
+    // Then distant rows are left unmounted until they enter the list window
+    expect(screen.getByTestId('playlist-collection-playlist-0')).toBeTruthy();
+    expect(screen.queryByTestId('playlist-collection-playlist-99')).toBeNull();
+  });
+
   it('shows favorites before source playlists', () => {
     // Given playlists from the active Jellyfin source
 

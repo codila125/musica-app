@@ -6,7 +6,7 @@ import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
 import { fetchAudioAssets } from '@/lib/media-library';
 import { loadConnection } from '@/lib/secure-credentials';
-import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
+import { TRACK_PAGE_SIZE, type TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
 import { filterTracksByQuery } from '@/shared/utils/filter-tracks-by-query';
@@ -14,12 +14,18 @@ import { filterTracksByQuery } from '@/shared/utils/filter-tracks-by-query';
 import { toTracks } from '../library.service';
 import type { MusicSource } from '../library.types';
 
-const PAGE_SIZE = 50;
 const PAGE_LOAD_ERROR = 'Could not load tracks. Try again.';
 
 type PageResult =
   | { readonly ok: true; readonly tracks: readonly Track[] }
   | { readonly ok: false; readonly message: string };
+
+type LocalSearchCache = {
+  readonly query: string;
+  sourceOffset: number;
+  readonly matchingTracks: Track[];
+  hasMoreSource: boolean;
+};
 
 type UseTrackPages = {
   readonly tracks: readonly Track[];
@@ -68,21 +74,43 @@ export function useTrackPages(
   // changed carries a stale token and is discarded.
   const loadTokenRef = useRef('');
   const loadSequenceRef = useRef(0);
+  const localSearchCacheRef = useRef<LocalSearchCache | null>(null);
 
   const fetchPage = useCallback(
     async (source: MusicSource, page: TrackPage): Promise<PageResult> => {
       try {
         if (source === 'local') {
-          const assets = await fetchAudioAssets(
-            page.query ? {} : { offset: page.offset, limit: page.limit },
-          );
-          const localTracks = toTracks(assets);
-          const matchingTracks = filterTracksByQuery(localTracks, page.query ?? '');
+          const query = page.query?.trim().toLowerCase() ?? '';
+          if (!query) {
+            const assets = await fetchAudioAssets({ offset: page.offset, limit: page.limit });
+            return { ok: true, tracks: toTracks(assets) };
+          }
+
+          let searchCache = localSearchCacheRef.current;
+          if (searchCache?.query !== query) {
+            searchCache = {
+              query,
+              sourceOffset: 0,
+              matchingTracks: [],
+              hasMoreSource: true,
+            };
+            localSearchCacheRef.current = searchCache;
+          }
+
+          const endOffset = page.offset + page.limit;
+          while (searchCache.matchingTracks.length < endOffset && searchCache.hasMoreSource) {
+            const assets = await fetchAudioAssets({
+              offset: searchCache.sourceOffset,
+              limit: TRACK_PAGE_SIZE,
+            });
+            searchCache.matchingTracks.push(...filterTracksByQuery(toTracks(assets), query));
+            searchCache.sourceOffset += assets.length;
+            searchCache.hasMoreSource = assets.length === TRACK_PAGE_SIZE;
+          }
+
           return {
             ok: true,
-            tracks: page.query
-              ? matchingTracks.slice(page.offset, page.offset + page.limit)
-              : matchingTracks,
+            tracks: searchCache.matchingTracks.slice(page.offset, endOffset),
           };
         }
         return { ok: true, tracks: await fetchRemotePage(source, page) };
@@ -105,7 +133,7 @@ export function useTrackPages(
   const buildPage = useCallback(
     (source: MusicSource, offset: number): TrackPage => ({
       offset,
-      limit: PAGE_SIZE,
+      limit: TRACK_PAGE_SIZE,
       ...(normalizedQuery ? { query: normalizedQuery } : {}),
       ...(source === 'jellyfin' && serverSortSelection !== undefined
         ? { sort: serverSortSelection }
@@ -117,6 +145,7 @@ export function useTrackPages(
   useEffect(() => {
     const token = `${++loadSequenceRef.current}:${reloadToken}`;
     loadTokenRef.current = token;
+    localSearchCacheRef.current = null;
     offsetRef.current = 0;
     loadingRef.current = activeSource !== null;
     setError(null);
@@ -142,7 +171,7 @@ export function useTrackPages(
       const page = result.tracks;
       setTracks(page);
       offsetRef.current = page.length;
-      setHasMore(page.length === PAGE_SIZE);
+      setHasMore(page.length === TRACK_PAGE_SIZE);
       setIsLoading(false);
       loadingRef.current = false;
     })();
@@ -169,7 +198,7 @@ export function useTrackPages(
       const page = result.tracks;
       setTracks((previous) => [...previous, ...page]);
       offsetRef.current += page.length;
-      setHasMore(page.length === PAGE_SIZE);
+      setHasMore(page.length === TRACK_PAGE_SIZE);
       setIsLoadingMore(false);
       loadingRef.current = false;
     })();

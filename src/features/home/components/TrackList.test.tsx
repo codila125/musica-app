@@ -14,6 +14,31 @@ const TRACK: Track = {
 };
 
 describe('TrackList', () => {
+  it('limits the track render window', () => {
+    // Given a large track list
+    const tracks = Array.from({ length: 100 }, (_, index) => ({
+      ...TRACK,
+      id: `track-${index}`,
+      title: `Track ${index}`,
+    }));
+
+    // When the list is rendered
+    render(
+      <TrackList
+        tracks={tracks}
+        currentTrackId={null}
+        isLoadingMore={false}
+        hasMore={false}
+        contentPaddingTop={0}
+        onTrackPress={() => {}}
+      />,
+    );
+
+    // Then rows beyond the initial batch are not mounted
+    expect(screen.getByText('Track 0')).toBeTruthy();
+    expect(screen.queryByText('Track 8')).toBeNull();
+  });
+
   it('keeps unchanged rows mounted when another track becomes current', () => {
     // Given a list with a stable track press handler
     const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');

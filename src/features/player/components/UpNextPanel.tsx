@@ -1,6 +1,6 @@
 import { SymbolView } from 'expo-symbols';
-import type { ReactElement } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FlatListProps, ListRenderItem } from 'react-native';
 import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
@@ -9,8 +9,15 @@ import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import { moveTrackToIndex } from '../queue.service';
+import { LyricsPanel } from './LyricsPanel';
 
 const QUEUE_ROW_HEIGHT = 64;
+const getQueueTrackLayout: NonNullable<FlatListProps<Track>['getItemLayout']> = (_data, index) => ({
+  length: QUEUE_ROW_HEIGHT,
+  offset: QUEUE_ROW_HEIGHT * index,
+  index,
+});
+const getQueueTrackKey = (track: Track): string => track.playlistEntryId ?? track.id;
 
 type UpNextPanelProps = {
   readonly currentTrack: Track;
@@ -20,6 +27,9 @@ type UpNextPanelProps = {
   readonly onReorderTrack?: (track: Track, targetIndex: number) => void;
   readonly onDragStateChange?: (isDragging: boolean) => void;
   readonly onDragPositionChange?: (pageY: number | null) => void;
+  readonly onAutoScroll?: (offsetDelta: number) => void;
+  readonly dragPositionY?: number | null;
+  readonly scrollEnabled?: boolean;
   readonly autoScrollOffset?: number;
 };
 
@@ -156,7 +166,7 @@ function QueueTrackRow({
   );
 }
 
-export function UpNextPanel({
+export const UpNextPanel = memo(function UpNextPanel({
   currentTrack,
   upcomingTracks,
   onSelectTrack,
@@ -164,6 +174,9 @@ export function UpNextPanel({
   onReorderTrack,
   onDragStateChange,
   onDragPositionChange,
+  onAutoScroll,
+  dragPositionY = null,
+  scrollEnabled = true,
   autoScrollOffset = 0,
 }: UpNextPanelProps): ReactElement {
   const [displayTracks, setDisplayTracks] = useState(upcomingTracks);
@@ -300,44 +313,66 @@ export function UpNextPanel({
     [moveDisplayedTrack, onReorderTrack],
   );
 
-  const dragHandlers = onReorderTrack
-    ? {
-        onStart: handleDragStart,
-        onMove: handleDragMove,
-        onEnd: handleDragEnd,
-        onAccessibleMove: handleAccessibleMove,
-      }
-    : undefined;
+  const dragHandlers = useMemo(
+    () =>
+      onReorderTrack
+        ? {
+            onStart: handleDragStart,
+            onMove: handleDragMove,
+            onEnd: handleDragEnd,
+            onAccessibleMove: handleAccessibleMove,
+          }
+        : undefined,
+    [handleAccessibleMove, handleDragEnd, handleDragMove, handleDragStart, onReorderTrack],
+  );
+  const renderItem = useCallback<ListRenderItem<Track>>(
+    ({ item: track }) => (
+      <QueueTrackRow
+        track={track}
+        onPress={() => onSelectTrack(track)}
+        onRemove={onRemoveTrack ? () => onRemoveTrack(track) : undefined}
+        dragHandlers={dragHandlers}
+        isDragging={draggedTrackId === track.id}
+        dragOffsetY={dragOffsetY}
+      />
+    ),
+    [dragHandlers, draggedTrackId, dragOffsetY, onRemoveTrack, onSelectTrack],
+  );
+  const listHeader = useMemo(
+    () => (
+      <View>
+        <ThemedText type="smallBold" themeColor="textSecondary">
+          Currently playing
+        </ThemedText>
+        <QueueTrackRow track={currentTrack} />
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.nextHeading}>
+          Next in queue
+        </ThemedText>
+      </View>
+    ),
+    [currentTrack],
+  );
 
   return (
-    <View testID="up-next-content">
-      <ThemedText type="smallBold" themeColor="textSecondary">
-        Currently playing
-      </ThemedText>
-      <QueueTrackRow track={currentTrack} />
-      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.nextHeading}>
-        Next in queue
-      </ThemedText>
-      {displayTracks.length > 0 ? (
-        displayTracks.map((track) => (
-          <QueueTrackRow
-            key={track.id}
-            track={track}
-            onPress={() => onSelectTrack(track)}
-            onRemove={onRemoveTrack ? () => onRemoveTrack(track) : undefined}
-            dragHandlers={dragHandlers}
-            isDragging={draggedTrackId === track.id}
-            dragOffsetY={dragOffsetY}
-          />
-        ))
-      ) : (
-        <ThemedText type="small" themeColor="textSecondary" style={styles.emptyMessage}>
-          No upcoming tracks
-        </ThemedText>
-      )}
-    </View>
+    <LyricsPanel
+      scrollEnabled={scrollEnabled}
+      dragPositionY={dragPositionY}
+      onAutoScroll={onAutoScroll}
+      list={{
+        data: displayTracks,
+        keyExtractor: getQueueTrackKey,
+        getItemLayout: getQueueTrackLayout,
+        renderItem,
+        ListHeaderComponent: listHeader,
+        ListEmptyComponent: (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.emptyMessage}>
+            No upcoming tracks
+          </ThemedText>
+        ),
+      }}
+    />
   );
-}
+});
 
 const styles = StyleSheet.create({
   trackRow: {

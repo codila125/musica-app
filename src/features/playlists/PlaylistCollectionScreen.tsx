@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SortButton } from '@/features/home/components/SortButton';
 import { TrackList } from '@/features/home/components/TrackList';
-import { getOfflineSortOptions, sortTracks } from '@/features/home/sort.service';
+import { getOfflineSortOptions, getSortOptions, sortTracks } from '@/features/home/sort.service';
 import { toTracks } from '@/features/library/library.service';
 import type { TrackMenuAction } from '@/features/offline/components/TrackActionMenu';
 import { useDownloads } from '@/features/offline/hooks/use-downloads';
@@ -12,21 +12,21 @@ import { PlayerBarController } from '@/features/player/components/PlayerBarContr
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
 import { getLocalFavoriteIds } from '@/features/playlists/device-collections.store';
-import { fetchAudioAssets } from '@/lib/media-library';
+import { fetchAudioAssetsByIds } from '@/lib/media-library';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { TrackSearch } from '@/shared/components/TrackSearch';
 import { ControlButtonSize, Spacing, TabBarHeight } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import { filterTracksByQuery } from '@/shared/utils/filter-tracks-by-query';
-
+import { useFavoriteTrackPages } from './hooks/use-favorite-track-pages';
 import { usePlaylistCollections } from './hooks/use-playlist-collections';
 import type { PlaylistCollectionRoute } from './playlist.types';
-import { orderTracksByIds } from './playlists.service';
 import { fetchFavoriteTracks, fetchPlaylistTracks } from './remote-playlists.service';
 
 const COLLECTION_HEADER_HEIGHT = ControlButtonSize;
 const COLLECTION_SORT_OPTIONS = getOfflineSortOptions();
+const JELLYFIN_SORT_OPTIONS = getSortOptions('jellyfin');
 
 type PlaylistCollectionScreenProps = {
   readonly collection: PlaylistCollectionRoute | null;
@@ -54,14 +54,23 @@ export function PlaylistCollectionScreen({
   const source = collection?.source ?? null;
   const kind = collection?.kind ?? null;
   const playlistId = collection?.kind === 'playlist' ? collection.playlistId : null;
-  const collections = usePlaylistCollections(source, isFocused);
+  const isPagedJellyfinFavorites = kind === 'favorites' && source === 'jellyfin';
+  const collections = usePlaylistCollections(source, isFocused, { includePlaylists: false });
+  const favoritePages = useFavoriteTrackPages({
+    isFocused: isFocused && isPagedJellyfinFavorites,
+    query: searchQuery,
+    sortSelection,
+  });
   const sourceKey =
     collection?.kind === 'playlist'
       ? `playlist:${collection.source}:${collection.playlistId}`
       : `favorites:${source ?? 'none'}`;
   const visibleTracks = useMemo(
-    () => sortTracks(filterTracksByQuery(tracks, searchQuery), sortSelection),
-    [searchQuery, sortSelection, tracks],
+    () =>
+      isPagedJellyfinFavorites
+        ? favoritePages.tracks
+        : sortTracks(filterTracksByQuery(tracks, searchQuery), sortSelection),
+    [favoritePages.tracks, isPagedJellyfinFavorites, searchQuery, sortSelection, tracks],
   );
   const overlayTop = insets.top + Spacing.two;
   const contentPaddingTop = overlayTop + COLLECTION_HEADER_HEIGHT + Spacing.four;
@@ -84,7 +93,7 @@ export function PlaylistCollectionScreen({
   } = usePlayerControls(visibleTracks, sourceKey, isFocused);
 
   const loadTracks = useCallback((): void => {
-    if (!isFocused) return;
+    if (!isFocused || isPagedJellyfinFavorites) return;
     const loadToken = ++loadTokenRef.current;
     setTracks([]);
     setError(null);
@@ -99,8 +108,8 @@ export function PlaylistCollectionScreen({
       try {
         let nextTracks: readonly Track[];
         if (kind === 'favorites' && source === 'local') {
-          nextTracks = orderTracksByIds(toTracks(await fetchAudioAssets()), getLocalFavoriteIds());
-        } else if (kind === 'favorites' && (source === 'jellyfin' || source === 'subsonic')) {
+          nextTracks = toTracks(await fetchAudioAssetsByIds(getLocalFavoriteIds()));
+        } else if (kind === 'favorites' && source === 'subsonic') {
           nextTracks = await fetchFavoriteTracks(source);
         } else if (
           kind === 'playlist' &&
@@ -118,7 +127,7 @@ export function PlaylistCollectionScreen({
         if (loadTokenRef.current === loadToken) setIsLoading(false);
       }
     })();
-  }, [isFocused, kind, playlistId, source]);
+  }, [isFocused, isPagedJellyfinFavorites, kind, playlistId, source]);
 
   useEffect(() => {
     loadTracks();
@@ -149,20 +158,32 @@ export function PlaylistCollectionScreen({
           removed = await collections.removeTrack(playlistId, track.playlistEntryId);
         }
         if (removed) {
-          setTracks((current) =>
-            current.filter((currentTrack) =>
-              entryId !== undefined
-                ? currentTrack.playlistEntryId !== entryId
-                : currentTrack.id !== track.id,
-            ),
-          );
+          if (isPagedJellyfinFavorites) {
+            favoritePages.removeTrack(track.id);
+          } else {
+            setTracks((current) =>
+              current.filter((currentTrack) =>
+                entryId !== undefined
+                  ? currentTrack.playlistEntryId !== entryId
+                  : currentTrack.id !== track.id,
+              ),
+            );
+          }
         } else {
           Alert.alert('Playlists', 'Could not remove this song.');
         }
       };
       void remove();
     },
-    [collections.removeTrack, collections.setFavorite, kind, playlistId, source],
+    [
+      collections.removeTrack,
+      collections.setFavorite,
+      favoritePages.removeTrack,
+      isPagedJellyfinFavorites,
+      kind,
+      playlistId,
+      source,
+    ],
   );
 
   const getTrackActions = useCallback(
@@ -199,17 +220,22 @@ export function PlaylistCollectionScreen({
           onDownload: () => downloads.download(currentTrack),
         }
       : undefined;
+  const collectionError = isPagedJellyfinFavorites ? favoritePages.error : error;
+  const collectionLoading = isPagedJellyfinFavorites ? favoritePages.isLoading : isLoading;
 
   return (
     <ThemedView style={styles.container}>
-      {isLoading ? (
+      {collectionLoading ? (
         <ActivityIndicator style={{ marginTop: contentPaddingTop }} />
-      ) : error ? (
+      ) : collectionError ? (
         <View style={[styles.errorState, { paddingTop: contentPaddingTop }]}>
           <ThemedText type="small" themeColor="textSecondary">
-            {error}
+            {collectionError}
           </ThemedText>
-          <Pressable accessibilityRole="button" onPress={loadTracks}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={isPagedJellyfinFavorites ? favoritePages.retry : loadTracks}
+          >
             <ThemedText type="smallBold">Try again</ThemedText>
           </Pressable>
         </View>
@@ -217,9 +243,10 @@ export function PlaylistCollectionScreen({
         <TrackList
           tracks={visibleTracks}
           currentTrackId={currentTrack?.id ?? null}
-          isLoadingMore={false}
-          hasMore={false}
+          isLoadingMore={isPagedJellyfinFavorites && favoritePages.isLoadingMore}
+          hasMore={isPagedJellyfinFavorites && favoritePages.hasMore}
           contentPaddingTop={contentPaddingTop}
+          onLoadMore={isPagedJellyfinFavorites ? favoritePages.loadMore : undefined}
           onTrackPress={toggleTrack}
           onPlayNext={playTrackNext}
           downloadActions={downloadActions}
@@ -240,9 +267,9 @@ export function PlaylistCollectionScreen({
         </Pressable>
         <TrackSearch onSubmit={setSearchQuery} />
         <SortButton
-          options={COLLECTION_SORT_OPTIONS}
+          options={isPagedJellyfinFavorites ? JELLYFIN_SORT_OPTIONS : COLLECTION_SORT_OPTIONS}
           selection={sortSelection}
-          dateLabel="Downloaded"
+          dateLabel={isPagedJellyfinFavorites ? 'Added' : 'Downloaded'}
           onSelect={setSortSelection}
         />
       </View>

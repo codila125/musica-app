@@ -1,113 +1,16 @@
-import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { Track } from '@/shared/types/track';
+import {
+  FakeFile,
+  fakeFiles,
+  originalFetch,
+  resetFileSystem,
+  trackCache,
+  trackCacheTestState,
+} from './track-cache.test-support';
 
-let downloadCalls = 0;
-let holdDownload = false;
-let releaseDownload: (() => void) | undefined;
-let downloadError: Error | null = null;
-const files = new Map<string, FakeFile>();
-const contents = new Map<string, string>();
-
-function resolveUri(uris: (string | FakeDirectory | FakeFile)[]): string {
-  const [first, ...rest] = uris;
-  let uri = typeof first === 'string' ? first : (first?.uri ?? '');
-  for (const part of rest) {
-    uri = `${uri.replace(/\/$/, '')}/${typeof part === 'string' ? part : part.uri}`;
-  }
-  return uri;
-}
-
-class FakeDirectory {
-  readonly uri: string;
-  readonly exists = true;
-
-  constructor(...uris: (string | FakeDirectory)[]) {
-    this.uri = resolveUri(uris);
-  }
-
-  create(): void {}
-
-  list(): FakeFile[] {
-    const prefix = `${this.uri}/`;
-    return [...files.values()].filter(
-      (file) => file.uri.startsWith(prefix) && !file.uri.slice(prefix.length).includes('/'),
-    );
-  }
-}
-
-class FakeFile {
-  readonly uri: string;
-  readonly name: string;
-  readonly size = 2048;
-  exists: boolean;
-
-  constructor(...uris: (string | FakeDirectory | FakeFile)[]) {
-    this.uri = resolveUri(uris);
-    this.name = this.uri.split('/').at(-1) ?? '';
-    this.exists = files.has(this.uri);
-  }
-
-  delete(): void {
-    files.delete(this.uri);
-    contents.delete(this.uri);
-    this.exists = false;
-  }
-
-  create(): void {
-    files.set(this.uri, this);
-    this.exists = true;
-  }
-
-  write(value: string): void {
-    files.set(this.uri, this);
-    contents.set(this.uri, value);
-    this.exists = true;
-  }
-
-  textSync(): string {
-    return contents.get(this.uri) ?? '';
-  }
-
-  async move(destination: FakeFile): Promise<void> {
-    if (!files.has(this.uri)) throw new Error('source file is missing');
-    files.delete(this.uri);
-    const value = contents.get(this.uri);
-    contents.delete(this.uri);
-    files.set(destination.uri, destination);
-    if (value !== undefined) contents.set(destination.uri, value);
-    destination.exists = true;
-  }
-
-  async copy(destination: FakeFile): Promise<void> {
-    files.set(destination.uri, destination);
-    destination.exists = true;
-  }
-
-  static async downloadFileAsync(_url: string, destination: FakeFile): Promise<FakeFile> {
-    downloadCalls += 1;
-    files.set(destination.uri, destination);
-    destination.exists = true;
-
-    if (holdDownload) {
-      await new Promise<void>((resolve) => {
-        releaseDownload = resolve;
-      });
-    }
-    if (downloadError !== null) throw downloadError;
-
-    return new FakeFile(destination.uri);
-  }
-}
-
-mock.module('expo-file-system', () => ({
-  Directory: FakeDirectory,
-  File: FakeFile,
-  Paths: { cache: new FakeDirectory('file:///cache') },
-}));
-
-const trackCache = await import('./track-cache');
 const {
   cacheTrack,
   cachedUri,
@@ -118,11 +21,10 @@ const {
   markCachedTrackActive,
   pruneCache,
   removeDownloadedTrack,
+  subscribeToDownloadedTracks,
   subscribeToTrackCache,
 } = trackCache;
 const { useDownloads } = await import('@/features/offline/hooks/use-downloads');
-
-const originalFetch = globalThis.fetch;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -142,20 +44,6 @@ const LOCAL_TRACK: Track = {
   durationMs: 1,
 };
 
-function resetFileSystem(): void {
-  markCachedTrackActive(null);
-  holdDownload = false;
-  releaseDownload?.();
-  releaseDownload = undefined;
-  downloadError = null;
-  downloadCalls = 0;
-  files.clear();
-  contents.clear();
-  globalThis.fetch = Object.assign(async () => new Response('', { status: 404 }), {
-    preconnect: originalFetch.preconnect,
-  });
-}
-
 describe('cacheTrack', () => {
   it('shares one download when the same track is requested concurrently', async () => {
     // Given an uncached track requested by two callers at the same time
@@ -165,13 +53,13 @@ describe('cacheTrack', () => {
     await Promise.all([cacheTrack(TRACK), cacheTrack(TRACK)]);
 
     // Then only one file download starts
-    expect(downloadCalls).toBe(1);
+    expect(trackCacheTestState.downloadCalls).toBe(1);
   });
 
   it('keeps an active partial download when pruning the cache', async () => {
     // Given a track whose download is still in progress
     resetFileSystem();
-    holdDownload = true;
+    trackCacheTestState.holdDownload = true;
     const pending = cacheTrack(TRACK);
     await Promise.resolve();
 
@@ -179,10 +67,10 @@ describe('cacheTrack', () => {
     let partialWasKept = false;
     try {
       pruneCache([]);
-      partialWasKept = files.has('file:///cache/tracks/one.mp3.part');
+      partialWasKept = fakeFiles.has('file:///cache/tracks/one.mp3.part');
     } finally {
-      holdDownload = false;
-      releaseDownload?.();
+      trackCacheTestState.holdDownload = false;
+      trackCacheTestState.releaseDownload?.();
       await pending;
     }
 
@@ -193,7 +81,7 @@ describe('cacheTrack', () => {
   it('returns null and removes the partial file when a download fails', async () => {
     // Given a network download that fails after creating its partial file
     resetFileSystem();
-    downloadError = new Error('network down');
+    trackCacheTestState.downloadError = new Error('network down');
     const warning = spyOn(console, 'warn').mockImplementation(() => {});
 
     // When the track is cached
@@ -201,9 +89,12 @@ describe('cacheTrack', () => {
 
     // Then the partial file is removed and playback can fall back to streaming
     expect(uri).toBeNull();
-    expect(files.has('file:///cache/tracks/one.mp3.part')).toBe(false);
+    expect(fakeFiles.has('file:///cache/tracks/one.mp3.part')).toBe(false);
     expect(cachedUri(TRACK)).toBeNull();
-    expect(warning).toHaveBeenCalledWith(`Failed to download track ${TRACK.id}`, downloadError);
+    expect(warning).toHaveBeenCalledWith(
+      `Failed to download track ${TRACK.id}`,
+      trackCacheTestState.downloadError,
+    );
     warning.mockRestore();
   });
 });
@@ -217,7 +108,7 @@ describe('track cache management', () => {
     await downloadTrack(LOCAL_TRACK);
 
     // Then it is available offline without starting a network download
-    expect(downloadCalls).toBe(0);
+    expect(trackCacheTestState.downloadCalls).toBe(0);
     expect(getDownloadedTracks()).toMatchObject([
       { ...LOCAL_TRACK, downloadedAt: expect.any(Number) },
     ]);
@@ -234,7 +125,7 @@ describe('track cache management', () => {
 
     // Then its timestamp and audio file are preserved
     expect(getDownloadedTracks()[0]?.downloadedAt).toBe(originalTimestamp);
-    expect(downloadCalls).toBe(1);
+    expect(trackCacheTestState.downloadCalls).toBe(1);
   });
 
   it('saves fetched lyrics with an explicit download', async () => {
@@ -267,7 +158,7 @@ describe('track cache management', () => {
     await downloadTrack({ ...TRACK, lyrics: 'Offline lyric' });
 
     // Then its metadata is updated without another audio request
-    expect(downloadCalls).toBe(1);
+    expect(trackCacheTestState.downloadCalls).toBe(1);
     expect(getDownloadedTracks()).toMatchObject([{ ...TRACK, lyrics: 'Offline lyric' }]);
   });
 
@@ -390,6 +281,49 @@ describe('track cache management', () => {
   });
 });
 
+describe('track cache subscriptions', () => {
+  it('does not notify when only the active playback track changes', () => {
+    // Given a subscriber watching cached-file changes
+    resetFileSystem();
+    let changeCount = 0;
+    const unsubscribe = subscribeToTrackCache(() => {
+      changeCount += 1;
+    });
+
+    // When the active cached track changes
+    markCachedTrackActive(TRACK);
+    unsubscribe();
+
+    // Then no cache file change is reported
+    expect(changeCount).toBe(0);
+  });
+
+  it('notifies cache and download subscribers only for their own changes', async () => {
+    // Given subscribers for cache files and offline downloads
+    resetFileSystem();
+    let cacheChangeCount = 0;
+    let downloadChangeCount = 0;
+    const unsubscribeCache = subscribeToTrackCache(() => {
+      cacheChangeCount += 1;
+    });
+    const unsubscribeDownloads = subscribeToDownloadedTracks(() => {
+      downloadChangeCount += 1;
+    });
+
+    // When a temporary cache file and an offline copy are written
+    await cacheTrack(TRACK);
+    await downloadTrack(TRACK);
+    unsubscribeCache();
+    unsubscribeDownloads();
+
+    // Then each event reports only the storage collection that changed
+    expect({ cacheChangeCount, downloadChangeCount }).toEqual({
+      cacheChangeCount: 1,
+      downloadChangeCount: 1,
+    });
+  });
+});
+
 describe('pruneCache', () => {
   it('notifies subscribers when pruning removes an unused cached track', async () => {
     // Given an audio file in cache and a subscriber
@@ -430,21 +364,21 @@ describe('useDownloads', () => {
     // Given a track that is already stored for offline playback
     resetFileSystem();
     await downloadTrack(TRACK);
-    const downloadCount = downloadCalls;
+    const downloadCount = trackCacheTestState.downloadCalls;
     const { result } = renderHook(() => useDownloads());
 
     // When the hook receives another request for that track
     act(() => result.current.download(TRACK));
 
     // Then no duplicate file download starts
-    expect(downloadCalls).toBe(downloadCount);
+    expect(trackCacheTestState.downloadCalls).toBe(downloadCount);
     expect(result.current.isDownloading(TRACK)).toBe(false);
   });
 
   it('tracks a pending download and ignores duplicate requests', async () => {
     // Given the file download is held open
     resetFileSystem();
-    holdDownload = true;
+    trackCacheTestState.holdDownload = true;
     const { result } = renderHook(() => useDownloads());
 
     // When the same track is requested twice
@@ -455,9 +389,9 @@ describe('useDownloads', () => {
 
     // Then the track remains pending with only one file request
     expect(result.current.isDownloading(TRACK)).toBe(true);
-    expect(downloadCalls).toBe(1);
-    holdDownload = false;
-    releaseDownload?.();
+    expect(trackCacheTestState.downloadCalls).toBe(1);
+    trackCacheTestState.holdDownload = false;
+    trackCacheTestState.releaseDownload?.();
     await waitFor(() => expect(result.current.isDownloading(TRACK)).toBe(false));
   });
 
@@ -485,7 +419,7 @@ describe('useDownloads', () => {
     await downloadTrack(TRACK);
     const { result } = renderHook(() => useDownloads());
 
-    // When the hook removes the track
+    // When the track is removed
     act(() => result.current.remove(TRACK));
 
     // Then the track is removed from the saved downloads

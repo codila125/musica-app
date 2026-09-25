@@ -1,24 +1,23 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { PlaylistSummary } from '@/shared/types/playlist';
-import type { Track } from '@/shared/types/track';
 
 const playlistSummaries: PlaylistSummary[] = [
   { id: 'playlist-1', name: 'Road trip', trackCount: 1 },
 ];
-const favoriteTracks: Track[] = [
-  { id: 'favorite-1', uri: 'https://example.com/one.mp3', title: 'One', durationMs: 1 },
-];
+const favoriteIds = ['favorite-1'];
 const localFavoriteIds = ['local-favorite'];
 let loadedSource: string | null = null;
+let playlistFetchCount = 0;
 let favorited: { source: string; trackId: string; isFavorite: boolean } | null = null;
 
 mock.module('../remote-playlists.service', () => ({
   fetchPlaylists: async (source: string) => {
     loadedSource = source;
+    playlistFetchCount += 1;
     return playlistSummaries;
   },
-  fetchFavoriteTracks: async () => favoriteTracks,
+  fetchFavoriteTrackIds: async () => favoriteIds,
   createPlaylist: async () => true,
   addTrackToPlaylist: async () => true,
   removeTrackFromPlaylist: async () => true,
@@ -42,11 +41,26 @@ const { usePlaylistCollections } = await import('./use-playlist-collections');
 
 afterEach(() => {
   loadedSource = null;
+  playlistFetchCount = 0;
   favorited = null;
   localFavoriteIds.splice(0, localFavoriteIds.length, 'local-favorite');
 });
 
 describe('usePlaylistCollections', () => {
+  it('skips playlist summaries when a collection screen does not need them', async () => {
+    // Given a screen that needs favorite status but not the playlist list
+    const { result } = renderHook(() =>
+      usePlaylistCollections('jellyfin', true, { includePlaylists: false }),
+    );
+
+    // When favorite ids are loaded
+    await waitFor(() => expect(result.current.favoriteIds).toEqual(['favorite-1']));
+
+    // Then playlist summaries are not requested
+    expect(playlistFetchCount).toBe(0);
+    expect(result.current.playlists).toEqual([]);
+  });
+
   it('loads playlists and favorite ids for the active server source', async () => {
     // Given a focused screen using the Subsonic source
     const { result } = renderHook(() => usePlaylistCollections('subsonic'));

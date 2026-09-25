@@ -2,7 +2,9 @@ import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import {
   addTrackToPlaylist as addJellyfinTrack,
   createPlaylist as createJellyfinPlaylist,
+  fetchFavoriteTrackIds as fetchJellyfinFavoriteIds,
   fetchFavoriteTracks as fetchJellyfinFavorites,
+  fetchFavoriteTracksPage as fetchJellyfinFavoritesPage,
   fetchPlaylists as fetchJellyfinPlaylists,
   fetchPlaylistTracks as fetchJellyfinPlaylistTracks,
   removeTrackFromPlaylist as removeJellyfinTrack,
@@ -14,6 +16,7 @@ import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import {
   addTrackToPlaylist as addSubsonicTrack,
   createPlaylist as createSubsonicPlaylist,
+  fetchFavoriteTrackIds as fetchSubsonicFavoriteIds,
   fetchFavoriteTracks as fetchSubsonicFavorites,
   fetchPlaylists as fetchSubsonicPlaylists,
   fetchPlaylistTracks as fetchSubsonicPlaylistTracks,
@@ -24,6 +27,7 @@ import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
 import { loadConnection } from '@/lib/secure-credentials';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { unwrapParseResult } from '@/shared/remote-source/parse-result';
+import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { Track } from '@/shared/types/track';
 
@@ -39,13 +43,19 @@ async function withConnection<T>(
   operation: ProviderOperation<T>,
 ): Promise<T> {
   if (source === 'jellyfin') {
-    const connection = await loadConnection<JellyfinConnection>(jellyfinAdapter.storageKey);
-    if (connection === null) throw new Error('Jellyfin connection is missing.');
-    return unwrapParseResult(await operation.jellyfin(connection));
+    return withJellyfinConnection(operation.jellyfin);
   }
   const connection = await loadConnection<SubsonicConnection>(subsonicAdapter.storageKey);
   if (connection === null) throw new Error('Subsonic connection is missing.');
   return unwrapParseResult(await operation.subsonic(connection));
+}
+
+async function withJellyfinConnection<T>(
+  operation: (connection: JellyfinConnection) => Promise<ParseResult<T>>,
+): Promise<T> {
+  const connection = await loadConnection<JellyfinConnection>(jellyfinAdapter.storageKey);
+  if (connection === null) throw new Error('Jellyfin connection is missing.');
+  return unwrapParseResult(await operation(connection));
 }
 
 export function fetchPlaylists(source: PlaylistSource): Promise<readonly PlaylistSummary[]> {
@@ -60,6 +70,17 @@ export function fetchFavoriteTracks(source: PlaylistSource): Promise<readonly Tr
     jellyfin: fetchJellyfinFavorites,
     subsonic: fetchSubsonicFavorites,
   });
+}
+
+export function fetchFavoriteTrackIds(source: PlaylistSource): Promise<readonly string[]> {
+  return withConnection(source, {
+    jellyfin: fetchJellyfinFavoriteIds,
+    subsonic: fetchSubsonicFavoriteIds,
+  });
+}
+
+export function fetchFavoriteTracksPage(page: TrackPage): Promise<readonly Track[]> {
+  return withJellyfinConnection((connection) => fetchJellyfinFavoritesPage(connection, page));
 }
 
 export function fetchPlaylistTracks(

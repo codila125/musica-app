@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { AudioStatus } from 'expo-audio';
 import * as audio from 'expo-audio';
+import { useState } from 'react';
+import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
 import { PlayerProvider } from '../player-provider';
 import { PlayerBarController } from './PlayerBarController';
@@ -10,6 +12,13 @@ const TRACK: Track = {
   id: 'track-1',
   uri: 'file:///music/track-1.mp3',
   title: 'Track One',
+  durationMs: 1000,
+};
+
+const NEXT_TRACK: Track = {
+  id: 'track-2',
+  uri: 'file:///music/track-2.mp3',
+  title: 'Track Two',
   durationMs: 1000,
 };
 
@@ -34,13 +43,16 @@ const STATUS: AudioStatus = {
 };
 
 const useAudioPlayerStatusSpy = spyOn(audio, 'useAudioPlayerStatus');
+const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
 
 beforeEach(() => {
   useAudioPlayerStatusSpy.mockReturnValue(STATUS);
+  artworkSpy.mockClear();
 });
 
 afterAll(() => {
   useAudioPlayerStatusSpy.mockRestore();
+  artworkSpy.mockRestore();
 });
 
 describe('PlayerBarController', () => {
@@ -66,5 +78,40 @@ describe('PlayerBarController', () => {
     // Then it displays the provider's current progress and duration
     expect(screen.getByText('0:12')).toBeTruthy();
     expect(screen.getByText('1:05')).toBeTruthy();
+  });
+
+  it('keeps the open queue from rerendering on progress updates', () => {
+    // Given a player with its Up Next panel open
+    let publishStatus: (status: AudioStatus) => void = () => {};
+    useAudioPlayerStatusSpy.mockImplementation(() => {
+      const [status, setStatus] = useState(STATUS);
+      publishStatus = setStatus;
+      return status;
+    });
+    render(
+      <PlayerProvider>
+        <PlayerBarController
+          track={TRACK}
+          isPlaying={false}
+          hasNext
+          hasPrevious={false}
+          queueTracks={[TRACK, NEXT_TRACK]}
+          onSeek={() => {}}
+          onPressPlayPause={() => {}}
+          onPressNext={() => {}}
+          onPressPrevious={() => {}}
+          onSelectQueueTrack={() => {}}
+        />
+      </PlayerProvider>,
+    );
+    fireEvent.click(screen.getByLabelText('Open Up Next'));
+    const initialArtworkRenderCount = artworkSpy.mock.calls.length;
+
+    // When playback progress advances
+    act(() => publishStatus({ ...STATUS, currentTime: 13 }));
+
+    // Then the progress updates while the static queue rows do not rerender
+    expect(screen.getByText('0:13')).toBeTruthy();
+    expect(artworkSpy.mock.calls.length).toBe(initialArtworkRenderCount + 1);
   });
 });

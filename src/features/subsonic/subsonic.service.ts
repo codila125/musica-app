@@ -180,13 +180,34 @@ export function parsePlaylistResponse(
   return parseTrackRecords(playlist.entry, connection, true);
 }
 
-export function parseStarredTracksResponse(
+function parseStarredSongRecords(
   payload: unknown,
-  connection: SubsonicConnection,
-): ParseResult<readonly Track[]> {
+): ParseResult<readonly Record<string, unknown>[]> {
   const body = readResponse(payload);
   if (body === null) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
   const starred = body.starred2 as Record<string, unknown> | undefined;
   if (starred === undefined) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
-  return parseTrackRecords(starred.song, connection);
+  const records = recordsFrom(starred.song);
+  return records === null
+    ? { ok: false, error: RemoteSourceMessage.unexpectedResponse }
+    : { ok: true, value: records };
+}
+
+export function parseStarredTracksResponse(
+  payload: unknown,
+  connection: SubsonicConnection,
+): ParseResult<readonly Track[]> {
+  const records = parseStarredSongRecords(payload);
+  return records.ok ? parseTrackRecords(records.value, connection) : records;
+}
+
+export function parseStarredTrackIdsResponse(payload: unknown): ParseResult<readonly string[]> {
+  const records = parseStarredSongRecords(payload);
+  if (!records.ok) return records;
+  return {
+    ok: true,
+    value: records.value.flatMap((song): string[] =>
+      typeof song.id === 'string' && typeof song.title === 'string' ? [song.id] : [],
+    ),
+  };
 }

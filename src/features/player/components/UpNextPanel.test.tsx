@@ -37,6 +37,25 @@ const FOURTH_TRACK: Track = {
 const UPCOMING_TRACKS = [NEXT_TRACK, THIRD_TRACK, FOURTH_TRACK];
 
 describe('UpNextPanel', () => {
+  it('mounts only a bounded part of a large queue', () => {
+    // Given a queue with one hundred upcoming tracks
+    const tracks = Array.from({ length: 100 }, (_, index) => ({
+      ...NEXT_TRACK,
+      id: `queued-${index}`,
+      title: `Queued ${index}`,
+    }));
+
+    // When the Up Next panel opens
+    render(
+      <UpNextPanel currentTrack={CURRENT_TRACK} upcomingTracks={tracks} onSelectTrack={() => {}} />,
+    );
+
+    // Then distant queue rows remain unmounted
+    expect(screen.getByTestId('queue-track-row-queued-0')).toBeTruthy();
+    expect(screen.queryByTestId('queue-track-row-queued-8')).toBeNull();
+    expect(screen.queryByTestId('queue-track-row-queued-99')).toBeNull();
+  });
+
   it('selects an upcoming track', () => {
     // Given an upcoming track in the player queue
     let selectedTrackId = '';

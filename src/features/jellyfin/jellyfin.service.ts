@@ -86,6 +86,24 @@ export function parseItemsResponse(
   return { ok: true, value: tracks };
 }
 
+export function parseItemIdsResponse(payload: unknown): ParseResult<readonly string[]> {
+  if (typeof payload !== 'object' || payload === null) {
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  }
+  const items = (payload as Record<string, unknown>).Items;
+  if (!Array.isArray(items)) {
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  }
+  return {
+    ok: true,
+    value: items.flatMap((item): string[] => {
+      if (typeof item !== 'object' || item === null) return [];
+      const record = item as Record<string, unknown>;
+      return typeof record.Id === 'string' && typeof record.Name === 'string' ? [record.Id] : [];
+    }),
+  };
+}
+
 const CLIENT_NAME = 'Musica';
 const CLIENT_VERSION = '1.0.0';
 const DEVICE_NAME = 'Musica App';

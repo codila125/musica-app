@@ -33,7 +33,7 @@ export function MusicSourceSetting({ selection }: MusicSourceSettingProps) {
         </Host>
       )}
 
-      {state.status === 'scanning' && <ActivityIndicator color={theme.text} />}
+      {state.status === 'checking' && <ActivityIndicator color={theme.text} />}
 
       {state.status === 'denied' && (
         <ThemedText type="small" themeColor="textSecondary">
@@ -55,7 +55,7 @@ export function MusicSourceSetting({ selection }: MusicSourceSettingProps) {
 
       {state.status === 'ready' && (
         <ThemedText type="small" themeColor="textSecondary">
-          {state.tracks.length} tracks found.
+          Access granted. Choose Local music as your source to browse tracks.
         </ThemedText>
       )}
     </ThemedView>

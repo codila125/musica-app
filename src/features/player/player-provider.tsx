@@ -44,6 +44,7 @@ type SharedPlayer = {
     tracks: readonly Track[],
     isShuffled: boolean,
   ) => void;
+  readonly releaseQueue: (sourceKey: PlayerSourceKey) => void;
   readonly activateQueue: (sourceKey: PlayerSourceKey) => void;
   readonly changeSource: (sourceKey: PlayerSourceKey) => void;
   readonly seekTo: (seconds: number) => void;
@@ -130,6 +131,17 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [],
   );
 
+  const releaseQueue = useCallback((sourceKey: PlayerSourceKey): void => {
+    if (currentSourceKeyRef.current === sourceKey) return;
+
+    setQueues((currentQueues) => {
+      if (!currentQueues.has(sourceKey)) return currentQueues;
+      const nextQueues = new Map(currentQueues);
+      nextQueues.delete(sourceKey);
+      return nextQueues;
+    });
+  }, []);
+
   const activateQueue = useCallback((sourceKey: PlayerSourceKey): void => {
     setActiveSourceKey((currentSourceKey) =>
       currentSourceKey === sourceKey ? currentSourceKey : sourceKey,
@@ -142,6 +154,11 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       currentTrackRef.current = null;
       currentSourceKeyRef.current = null;
       setActiveSourceKey(sourceKey);
+      setQueues((currentQueues) => {
+        const nextQueue = currentQueues.get(sourceKey);
+        if (currentQueues.size === (nextQueue ? 1 : 0)) return currentQueues;
+        return nextQueue ? new Map([[sourceKey, nextQueue]]) : new Map();
+      });
       setCurrentTrack(null);
       markCachedTrackActive(null);
       player.pause();
@@ -324,6 +341,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       hasNext: stepQueue(activeQueue, currentTrack?.id ?? null, 1) !== null,
       hasPrevious: stepQueue(activeQueue, currentTrack?.id ?? null, -1) !== null,
       registerQueue,
+      releaseQueue,
       activateQueue,
       changeSource,
       seekTo,
@@ -340,6 +358,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       status.playing,
       activeQueue,
       registerQueue,
+      releaseQueue,
       activateQueue,
       changeSource,
       seekTo,

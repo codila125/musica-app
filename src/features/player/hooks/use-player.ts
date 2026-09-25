@@ -46,6 +46,7 @@ export function usePlayerControls(
   const preferenceScope: PlaybackPreferenceScope = sourceKey === 'offline' ? 'offline' : 'online';
   const shufflePreferenceLoadedRef = useRef(false);
   const sourceKeyRef = useRef(sourceKey);
+  const isFocusedRef = useRef(isFocused);
 
   useEffect(() => {
     shufflePreferenceLoadedRef.current = false;
@@ -70,6 +71,15 @@ export function usePlayerControls(
   useEffect(() => {
     sharedPlayer.registerQueue(sourceKey, tracks, isShuffled);
   }, [isShuffled, sharedPlayer.registerQueue, sourceKey, tracks]);
+
+  useEffect(() => {
+    if (isFocusedRef.current && !isFocused) sharedPlayer.releaseQueue(sourceKey);
+    isFocusedRef.current = isFocused;
+  }, [isFocused, sharedPlayer.releaseQueue, sourceKey]);
+
+  useEffect(() => {
+    return () => sharedPlayer.releaseQueue(sourceKey);
+  }, [sharedPlayer.releaseQueue, sourceKey]);
 
   useEffect(() => {
     if (isFocused) sharedPlayer.activateQueue(sourceKey);

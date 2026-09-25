@@ -1,6 +1,8 @@
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
 
+export const TRACK_PAGE_SIZE = 50;
+
 export type RemoteCredentials = {
   readonly serverUrl: string;
   readonly username: string;

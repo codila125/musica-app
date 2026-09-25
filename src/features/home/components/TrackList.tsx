@@ -118,6 +118,8 @@ export const TrackList = memo(function TrackList({
       data={tracks}
       keyExtractor={(track) => track.playlistEntryId ?? track.id}
       renderItem={renderItem}
+      initialNumToRender={8}
+      windowSize={11}
       ItemSeparatorComponent={Separator}
       onEndReached={hasMore && onLoadMore ? onLoadMore : undefined}
       onEndReachedThreshold={0.5}

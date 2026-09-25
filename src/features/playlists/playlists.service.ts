@@ -1,17 +1,5 @@
 import type { MusicSource } from '@/features/library/library.types';
-import type { Track } from '@/shared/types/track';
 import type { PlaylistCollectionRoute } from './playlist.types';
-
-export function orderTracksByIds(
-  tracks: readonly Track[],
-  trackIds: readonly string[],
-): readonly Track[] {
-  const tracksById = new Map(tracks.map((track) => [track.id, track]));
-  return trackIds.flatMap((trackId) => {
-    const track = tracksById.get(trackId);
-    return track ? [track] : [];
-  });
-}
 
 export function parsePlaylistCollectionRoute(parameters: {
   readonly kind?: string;

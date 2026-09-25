@@ -7,7 +7,9 @@ import {
   authenticate,
   createPlaylist,
   fetchAudioCount,
+  fetchFavoriteTrackIds,
   fetchFavoriteTracks,
+  fetchFavoriteTracksPage,
   fetchItems,
   fetchPlaylists,
   fetchPlaylistTracks,
@@ -299,6 +301,62 @@ describe('fetchFavoriteTracks', () => {
     expect(query.get('isFavorite')).toBe('true');
     expect(query.get('includeItemTypes')).toBe('Audio');
     expect(query.get('userId')).toBe('user-1');
+  });
+});
+
+describe('fetchFavoriteTrackIds', () => {
+  it('returns favorite ids without constructing tracks', async () => {
+    // Given Jellyfin returns favorite audio with full item metadata
+    respondWithCapturedUrl(
+      new Response(
+        JSON.stringify({
+          Items: [
+            { Id: 'track-1', Name: 'Track One', RunTimeTicks: 10_000 },
+            { Id: 'invalid-track' },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    // When favorite ids are fetched
+    const result = await fetchFavoriteTrackIds(makeConnection());
+
+    // Then only the favorite item ids are retained for the connected user
+    expect(result).toEqual({ ok: true, value: ['track-1'] });
+    const query = new URL(requestedUrl).searchParams;
+    expect(query.get('isFavorite')).toBe('true');
+    expect(query.get('includeItemTypes')).toBe('Audio');
+    expect(query.get('userId')).toBe('user-1');
+  });
+});
+
+describe('fetchFavoriteTracksPage', () => {
+  it('requests one searched and sorted favorite page', async () => {
+    // Given Jellyfin returns one page of favorite tracks
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ Items: [{ Id: 'track-1', Name: 'Track One' }] }), {
+        status: 200,
+      }),
+    );
+
+    // When a filtered page is requested
+    const result = await fetchFavoriteTracksPage(makeConnection(), {
+      offset: 50,
+      limit: 50,
+      query: 'night drive',
+      sort: { sort: TrackSort.Length, direction: SortDirection.Descending },
+    });
+
+    // Then Jellyfin applies favorite filtering, search, sorting, and offset before returning tracks
+    expect(result.ok).toBe(true);
+    const query = new URL(requestedUrl).searchParams;
+    expect(query.get('IsFavorite')).toBe('true');
+    expect(query.get('StartIndex')).toBe('50');
+    expect(query.get('Limit')).toBe('50');
+    expect(query.get('SearchTerm')).toBe('night drive');
+    expect(query.get('SortBy')).toBe('Runtime');
+    expect(query.get('SortOrder')).toBe('Descending');
   });
 });
 

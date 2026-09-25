@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   downloadTrack,
   getDownloadedTracks,
   removeDownloadedTrack,
-  subscribeToTrackCache,
+  subscribeToDownloadedTracks,
 } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
 
@@ -24,13 +24,16 @@ export function useDownloads(): UseDownloads {
   const downloadingTrackIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    return subscribeToTrackCache(() => setDownloadedTracks(getDownloadedTracks()));
+    return subscribeToDownloadedTracks(() => setDownloadedTracks(getDownloadedTracks()));
   }, []);
 
-  const isDownloaded = useCallback(
-    (track: Track): boolean =>
-      downloadedTracks.some((downloadedTrack) => downloadedTrack.id === track.id),
+  const downloadedTrackIds = useMemo(
+    () => new Set(downloadedTracks.map((track) => track.id)),
     [downloadedTracks],
+  );
+  const isDownloaded = useCallback(
+    (track: Track): boolean => downloadedTrackIds.has(track.id),
+    [downloadedTrackIds],
   );
   const isDownloading = useCallback(
     (track: Track): boolean => downloadingTrackIds.includes(track.id),

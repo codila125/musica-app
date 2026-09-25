@@ -13,9 +13,9 @@ export type AudioAssetRecord = {
 export type MusicLibraryState =
   | { status: 'idle' }
   | { status: 'denied' }
-  | { status: 'scanning' }
+  | { status: 'checking' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; tracks: readonly Track[] };
+  | { status: 'ready' };
 
 /** Where the Home screen fetches music from. */
 export type MusicSource = 'local' | 'jellyfin' | 'subsonic';

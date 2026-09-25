@@ -7,6 +7,7 @@ import {
   parsePlaylistsResponse,
   parseScanCount,
   parseSongsResponse,
+  parseStarredTrackIdsResponse,
   parseStarredTracksResponse,
 } from '@/features/subsonic/subsonic.service';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
@@ -132,6 +133,18 @@ export function fetchFavoriteTracks(
     connectionAuth(connection),
     {},
     (payload) => parseStarredTracksResponse(payload, connection),
+  );
+}
+
+export function fetchFavoriteTrackIds(
+  connection: SubsonicConnection,
+): Promise<ParseResult<readonly string[]>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    'getStarred2',
+    connectionAuth(connection),
+    {},
+    parseStarredTrackIdsResponse,
   );
 }
 

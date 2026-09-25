@@ -1,29 +1,23 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import * as mediaLibrary from '@/lib/media-library';
 
-import type { AudioAssetRecord } from '../library.types';
-
 const permissionSpy = spyOn(mediaLibrary, 'getAudioPermission');
 const requestPermissionSpy = spyOn(mediaLibrary, 'requestAudioPermission');
-const fetchAssetsSpy = spyOn(mediaLibrary, 'fetchAudioAssets');
 
 const { MusicSourceSetting } = await import('./MusicSourceSetting');
 
 beforeEach(() => {
   permissionSpy.mockClear();
   requestPermissionSpy.mockClear();
-  fetchAssetsSpy.mockClear();
   permissionSpy.mockResolvedValue(false);
   requestPermissionSpy.mockResolvedValue(false);
-  fetchAssetsSpy.mockResolvedValue([]);
 });
 
 afterAll(() => {
   permissionSpy.mockRestore();
   requestPermissionSpy.mockRestore();
-  fetchAssetsSpy.mockRestore();
 });
 
 describe('MusicSourceSetting', () => {
@@ -60,23 +54,24 @@ describe('MusicSourceSetting', () => {
     expect(requestPermissionSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('shows progress while the local library is scanning', async () => {
-    // Given local music is being scanned
-    let resolveScan: (assets: readonly AudioAssetRecord[]) => void = () => {};
-    fetchAssetsSpy.mockImplementation(
+  it('shows progress while access is being requested', async () => {
+    // Given the operating system has not answered the permission request
+    let resolveRequest: ((granted: boolean) => void) | undefined;
+    requestPermissionSpy.mockImplementation(
       () =>
         new Promise((resolve) => {
-          resolveScan = resolve;
+          resolveRequest = resolve;
         }),
     );
-    permissionSpy.mockResolvedValue(true);
 
-    // When the setting renders
+    // When the user requests local music access
     render(<MusicSourceSetting />);
+    fireEvent.click(screen.getByText('Grant access'));
 
-    // Then scanning progress is visible
+    // Then access progress is visible until permission resolves
     expect(await screen.findByRole('progressbar')).toBeTruthy();
-    resolveScan([]);
+    await act(async () => resolveRequest?.(true));
+    expect(await screen.findByText(/access granted/i)).toBeTruthy();
   });
 
   it('shows a retry action when access is denied', async () => {
@@ -93,33 +88,31 @@ describe('MusicSourceSetting', () => {
     expect(await screen.findByText('Try again')).toBeTruthy();
   });
 
-  it('shows a retry action when scanning fails', async () => {
-    // Given local music scanning failed
-    permissionSpy.mockResolvedValue(true);
-    fetchAssetsSpy.mockRejectedValue(new Error('scan failed'));
+  it('shows a retry action when checking permission fails', async () => {
+    // Given the permission check fails
+    permissionSpy.mockRejectedValue(new Error('permission check failed'));
 
     // When the retry action is pressed
     render(<MusicSourceSetting />);
 
     // Then the error is visible and access is requested again
-    expect(await screen.findByText('Could not load local music. Try again.')).toBeTruthy();
+    expect(await screen.findByText('Could not check local music access. Try again.')).toBeTruthy();
     fireEvent.click(screen.getByText('Try again'));
     expect(requestPermissionSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the number of tracks when the local library is ready', async () => {
-    // Given local music scanning found three tracks
+  it('shows access status when permission is already granted', async () => {
+    // Given local music access is already granted
     permissionSpy.mockResolvedValue(true);
-    fetchAssetsSpy.mockResolvedValue([
-      { id: 'one', uri: 'file:///one.mp3', filename: 'one.mp3', durationMs: 1000 },
-      { id: 'two', uri: 'file:///two.mp3', filename: 'two.mp3', durationMs: 1000 },
-      { id: 'three', uri: 'file:///three.mp3', filename: 'three.mp3', durationMs: 1000 },
-    ]);
 
     // When the setting renders
     render(<MusicSourceSetting />);
 
-    // Then the track count is visible
-    expect(await screen.findByText('3 tracks found.')).toBeTruthy();
+    // Then it confirms access without enumerating tracks
+    expect(
+      await screen.findByText(
+        'Access granted. Choose Local music as your source to browse tracks.',
+      ),
+    ).toBeTruthy();
   });
 });

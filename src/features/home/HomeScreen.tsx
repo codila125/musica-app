@@ -33,6 +33,10 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     useMusicSource(sortSelection, isFocused, searchQuery);
   const downloads = useDownloads();
   const collections = usePlaylistCollections(activeSource, isFocused);
+  const favoriteTrackIds = useMemo(
+    () => new Set(collections.favoriteIds),
+    [collections.favoriteIds],
+  );
   const sortOptions = getSortOptions(activeSource);
   const {
     currentTrack,
@@ -62,32 +66,50 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     }),
     [downloads.download, downloads.isDownloaded, downloads.isDownloading, downloads.remove],
   );
-  const getTrackActions = useCallback(
-    (track: Track): readonly TrackMenuAction[] => {
-      const isFavorite = collections.favoriteIds.includes(track.id);
-      return [
-        {
-          id: 'favorite',
-          title: isFavorite ? 'Remove from Favorites' : 'Add to Favorites',
-          isDestructive: isFavorite,
-          onPress: () => {
-            void collections.setFavorite(track.id, !isFavorite).then((updated) => {
-              if (!updated) Alert.alert('Favorites', 'Could not update this favorite.');
-            });
-          },
-        },
-        ...collections.playlists.map((playlist) => ({
-          id: `playlist-${playlist.id}`,
-          title: `Add to ${playlist.name}`,
-          onPress: () => {
-            void collections.addTrack(playlist.id, track.id).then((added) => {
-              if (!added) Alert.alert('Playlists', 'Could not add this track to the playlist.');
-            });
-          },
-        })),
-      ];
+  const toggleFavorite = useCallback(
+    (track: Track): void => {
+      void collections.setFavorite(track.id, !favoriteTrackIds.has(track.id)).then((updated) => {
+        if (!updated) Alert.alert('Favorites', 'Could not update this favorite.');
+      });
     },
-    [collections.addTrack, collections.favoriteIds, collections.playlists, collections.setFavorite],
+    [collections.setFavorite, favoriteTrackIds],
+  );
+  const playlistActions = useMemo<readonly TrackMenuAction[]>(
+    () =>
+      collections.playlists.map((playlist) => ({
+        id: `playlist-${playlist.id}`,
+        title: `Add to ${playlist.name}`,
+        onPress: (track) => {
+          void collections.addTrack(playlist.id, track.id).then((added) => {
+            if (!added) Alert.alert('Playlists', 'Could not add this track to the playlist.');
+          });
+        },
+      })),
+    [collections.addTrack, collections.playlists],
+  );
+  const favoriteActions = useMemo<readonly TrackMenuAction[]>(
+    () => [
+      {
+        id: 'favorite',
+        title: 'Remove from Favorites',
+        isDestructive: true,
+        onPress: toggleFavorite,
+      },
+      ...playlistActions,
+    ],
+    [playlistActions, toggleFavorite],
+  );
+  const addFavoriteActions = useMemo<readonly TrackMenuAction[]>(
+    () => [
+      { id: 'favorite', title: 'Add to Favorites', onPress: toggleFavorite },
+      ...playlistActions,
+    ],
+    [playlistActions, toggleFavorite],
+  );
+  const getTrackActions = useCallback(
+    (track: Track): readonly TrackMenuAction[] =>
+      favoriteTrackIds.has(track.id) ? favoriteActions : addFavoriteActions,
+    [addFavoriteActions, favoriteActions, favoriteTrackIds],
   );
 
   if (activeSource === null) {
@@ -160,14 +182,14 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           isPlaying={isPlaying}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
-          isLiked={collections.favoriteIds.includes(currentTrack.id)}
+          isLiked={favoriteTrackIds.has(currentTrack.id)}
           isShuffled={isShuffled}
           onSeek={seekTo}
           onPressPlayPause={toggleCurrentTrack}
           onPressNext={playNext}
           onPressPrevious={playPrevious}
           onPressLike={() => {
-            const isLiked = collections.favoriteIds.includes(currentTrack.id);
+            const isLiked = favoriteTrackIds.has(currentTrack.id);
             void collections.setFavorite(currentTrack.id, !isLiked).then((updated) => {
               if (!updated) Alert.alert('Favorites', 'Could not update this favorite.');
             });

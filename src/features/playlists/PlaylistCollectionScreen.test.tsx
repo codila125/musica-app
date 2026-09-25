@@ -19,6 +19,7 @@ const SECOND_TRACK: Track = {
   durationMs: 90_000,
 };
 const DOWNLOADED_TRACKS: readonly Track[] = [FIRST_TRACK];
+
 type CollectionsState = ReturnType<typeof playlistCollectionsHook.usePlaylistCollections>;
 
 function makeCollectionsState(overrides: Partial<CollectionsState> = {}): CollectionsState {
@@ -40,6 +41,7 @@ const downloadsSpy = spyOn(downloadsHook, 'useDownloads');
 const collectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollections');
 const fetchPlaylistTracksSpy = spyOn(remotePlaylistsService, 'fetchPlaylistTracks');
 const fetchFavoriteTracksSpy = spyOn(remotePlaylistsService, 'fetchFavoriteTracks');
+const fetchFavoriteTracksPageSpy = spyOn(remotePlaylistsService, 'fetchFavoriteTracksPage');
 const { PlaylistCollectionScreen } = await import('./PlaylistCollectionScreen');
 
 beforeEach(() => {
@@ -53,15 +55,50 @@ beforeEach(() => {
   collectionsSpy.mockImplementation(() => makeCollectionsState());
   fetchPlaylistTracksSpy.mockImplementation(async () => []);
   fetchFavoriteTracksSpy.mockImplementation(async () => []);
+  fetchFavoriteTracksPageSpy.mockImplementation(async () => []);
 });
 
 afterAll(() => {
   collectionsSpy.mockRestore();
   fetchPlaylistTracksSpy.mockRestore();
   fetchFavoriteTracksSpy.mockRestore();
+  fetchFavoriteTracksPageSpy.mockRestore();
 });
 
 describe('PlaylistCollectionScreen', () => {
+  it('searches Jellyfin favorites on the server and keeps the returned page order', async () => {
+    // Given Jellyfin favorites return in server-sorted order
+    fetchFavoriteTracksPageSpy.mockResolvedValue([SECOND_TRACK, FIRST_TRACK]);
+
+    // When the user opens Favorites and searches for the second track
+    render(
+      <PlayerProvider>
+        <PlaylistCollectionScreen
+          collection={{ kind: 'favorites', source: 'jellyfin' }}
+          onBack={() => {}}
+        />
+      </PlayerProvider>,
+    );
+    await waitFor(() => expect(fetchFavoriteTracksPageSpy).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId('search-button'));
+    const searchInput = screen.getByPlaceholderText('Search tracks');
+    fireEvent.change(searchInput, { target: { value: 'second' } });
+    fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
+
+    // Then the search is sent with a fresh page request and Jellyfin's order is preserved
+    await waitFor(() =>
+      expect(fetchFavoriteTracksPageSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ offset: 0, query: 'second' }),
+      ),
+    );
+    await waitFor(() => {
+      expect(screen.getAllByText(/Track$/).map((item) => item.textContent)).toEqual([
+        'Second Track',
+        'First Track',
+      ]);
+    });
+  });
+
   it('hides the Favorites heading while keeping the back button', () => {
     // Given the Favorites collection
 
@@ -154,7 +191,7 @@ describe('PlaylistCollectionScreen', () => {
   it('removes a favorite from its track action menu', async () => {
     // Given a favorite track
     let isFavoriteAfterAction: boolean | undefined;
-    fetchFavoriteTracksSpy.mockResolvedValue([FIRST_TRACK]);
+    fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK]);
     collectionsSpy.mockImplementation(() =>
       makeCollectionsState({
         setFavorite: async (_trackId, isFavorite) => {
@@ -185,7 +222,7 @@ describe('PlaylistCollectionScreen', () => {
   it('adds the playing track to favorites from the player heart', async () => {
     // Given a favorite track that is not marked in the player collections state
     let isFavoriteAfterAction: boolean | undefined;
-    fetchFavoriteTracksSpy.mockResolvedValue([FIRST_TRACK]);
+    fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK]);
     collectionsSpy.mockImplementation(() =>
       makeCollectionsState({
         setFavorite: async (_trackId, isFavorite) => {

@@ -380,6 +380,44 @@ describe('usePlayer', () => {
     warning.mockRestore();
   });
 
+  it('releases an idle queue when its screen loses focus', async () => {
+    // Given an inactive playlist screen with a registered queue
+    const tracks = [makeTrack('first'), makeTrack('second')];
+    const { result, rerender } = renderHook(
+      ({ isFocused }: { readonly isFocused: boolean }) =>
+        usePlayer(tracks, 'playlist:one', isFocused),
+      { initialProps: { isFocused: true }, wrapper: PlayerProvider },
+    );
+    await waitFor(() => expect(result.current.queueTracks).toEqual(tracks));
+
+    // When the screen loses focus before playback starts
+    rerender({ isFocused: false });
+
+    // Then its unused queue is released
+    await waitFor(() => expect(result.current.queueTracks).toEqual([]));
+  });
+
+  it('retains the queue needed by playback after its screen loses focus', async () => {
+    // Given a playlist queue whose first track is playing
+    const first = makeTrack('first');
+    const tracks = [first, makeTrack('second')];
+    const { result, rerender } = renderHook(
+      ({ isFocused }: { readonly isFocused: boolean }) =>
+        usePlayer(tracks, 'playlist:one', isFocused),
+      { initialProps: { isFocused: true }, wrapper: PlayerProvider },
+    );
+    await waitFor(() => expect(result.current.queueTracks).toEqual(tracks));
+    act(() => result.current.toggleTrack(first));
+
+    // When the screen loses focus during playback
+    rerender({ isFocused: false });
+
+    // Then the player can still advance through that queue
+    expect(result.current.queueTracks).toEqual(tracks);
+    act(() => result.current.playNext());
+    expect(result.current.currentTrack?.id).toBe('second');
+  });
+
   it('shares one player and queue state between online and offline playback', () => {
     // Given online and offline pages with separate queues
     const onlineTrack = makeTrack('online');

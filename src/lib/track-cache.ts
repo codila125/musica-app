@@ -9,6 +9,7 @@ const FALLBACK_EXTENSION = 'mp3';
 const inFlightCacheDownloads = new Map<string, Promise<string | null>>();
 const inFlightSavedDownloads = new Map<string, Promise<string | null>>();
 const cacheListeners = new Set<() => void>();
+const downloadedTrackListeners = new Set<() => void>();
 let activeCachedFileName: string | null = null;
 
 export type TrackCacheStats = {
@@ -96,14 +97,14 @@ function writeDownloadedTracks(tracks: readonly Track[]): void {
   manifest.write(JSON.stringify(tracks));
 }
 
-function rememberDownloadedTrack(track: Track): void {
+function rememberDownloadedTrack(track: Track): boolean {
   const tracks = readDownloadedTracks();
   const downloadedAt = track.downloadedAt ?? Date.now();
   const savedTrack = { ...track, downloadedAt };
   const existingIndex = tracks.findIndex((savedTrack) => savedTrack.id === track.id);
   if (existingIndex === -1) {
     writeDownloadedTracks([...tracks, savedTrack]);
-    return;
+    return true;
   }
   const existingTrack = tracks[existingIndex];
   if (
@@ -111,13 +112,14 @@ function rememberDownloadedTrack(track: Track): void {
     existingTrack.lyrics === savedTrack.lyrics &&
     existingTrack.lyricsUri === savedTrack.lyricsUri
   ) {
-    return;
+    return false;
   }
   writeDownloadedTracks([
     ...tracks.slice(0, existingIndex),
     savedTrack,
     ...tracks.slice(existingIndex + 1),
   ]);
+  return true;
 }
 
 async function trackWithLyrics(track: Track): Promise<Track> {
@@ -151,15 +153,23 @@ function notifyTrackCacheChanged(): void {
   for (const listener of cacheListeners) listener();
 }
 
+function notifyDownloadedTracksChanged(): void {
+  for (const listener of downloadedTrackListeners) listener();
+}
+
 export function subscribeToTrackCache(listener: () => void): () => void {
   cacheListeners.add(listener);
   return () => cacheListeners.delete(listener);
 }
 
+export function subscribeToDownloadedTracks(listener: () => void): () => void {
+  downloadedTrackListeners.add(listener);
+  return () => downloadedTrackListeners.delete(listener);
+}
+
 /** Keeps the currently playing cached track safe from a user-initiated clear. */
 export function markCachedTrackActive(track: Track | null): void {
   activeCachedFileName = track ? fileNameFor(track) : null;
-  notifyTrackCacheChanged();
 }
 
 /** The on-disk URI for a track, or null when it has not been cached yet. */
@@ -252,7 +262,9 @@ export function downloadTrack(track: Track): Promise<string | null> {
     );
     if (savedTrack?.lyrics) return Promise.resolve(existing);
     return startSharedDownload(inFlightSavedDownloads, fileNameFor(track), async () => {
-      rememberDownloadedTrack(await trackWithLyrics(track));
+      if (rememberDownloadedTrack(await trackWithLyrics(track))) {
+        notifyDownloadedTracksChanged();
+      }
       return existing;
     });
   }
@@ -265,8 +277,9 @@ export function downloadTrack(track: Track): Promise<string | null> {
       downloadedFileFor(track),
     );
     if (uri !== null) {
-      rememberDownloadedTrack(await trackWithLyrics(track));
-      notifyTrackCacheChanged();
+      if (rememberDownloadedTrack(await trackWithLyrics(track))) {
+        notifyDownloadedTracksChanged();
+      }
     }
     return uri;
   });
@@ -281,7 +294,7 @@ export function removeDownloadedTrack(track: Track): void {
 
   const remaining = tracks.filter((savedTrack) => savedTrack.id !== track.id);
   if (remaining.length !== tracks.length) writeDownloadedTracks(remaining);
-  if (wasDownloaded || remaining.length !== tracks.length) notifyTrackCacheChanged();
+  if (wasDownloaded || remaining.length !== tracks.length) notifyDownloadedTracksChanged();
 }
 
 /** Drops every cached track outside `keepTracks`, keeping the cache bounded. */
