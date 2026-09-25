@@ -9,6 +9,7 @@ const favoriteIds = ['favorite-1'];
 const localFavoriteIds = ['local-favorite'];
 let loadedSource: string | null = null;
 let playlistFetchCount = 0;
+let favoriteFetchCount = 0;
 let favorited: { source: string; trackId: string; isFavorite: boolean } | null = null;
 
 mock.module('../remote-playlists.service', () => ({
@@ -17,7 +18,10 @@ mock.module('../remote-playlists.service', () => ({
     playlistFetchCount += 1;
     return playlistSummaries;
   },
-  fetchFavoriteTrackIds: async () => favoriteIds,
+  fetchFavoriteTrackIds: async () => {
+    favoriteFetchCount += 1;
+    return favoriteIds;
+  },
   createPlaylist: async () => true,
   addTrackToPlaylist: async () => true,
   removeTrackFromPlaylist: async () => true,
@@ -42,6 +46,7 @@ const { usePlaylistCollections } = await import('./use-playlist-collections');
 afterEach(() => {
   loadedSource = null;
   playlistFetchCount = 0;
+  favoriteFetchCount = 0;
   favorited = null;
   localFavoriteIds.splice(0, localFavoriteIds.length, 'local-favorite');
 });
@@ -71,6 +76,19 @@ describe('usePlaylistCollections', () => {
     // Then the source playlists and favorites are available for track actions
     expect(loadedSource).toBe('subsonic');
     expect(result.current.favoriteIds).toEqual(['favorite-1']);
+  });
+
+  it('does not reload favorite ids after creating a playlist', async () => {
+    // Given a loaded remote collection list and favorite ids
+    const { result } = renderHook(() => usePlaylistCollections('jellyfin'));
+    await waitFor(() => expect(result.current.favoriteIds).toEqual(['favorite-1']));
+
+    // When a playlist is created
+    await act(async () => result.current.create('New playlist'));
+
+    // Then only the playlist list is refreshed
+    expect(playlistFetchCount).toBe(2);
+    expect(favoriteFetchCount).toBe(1);
   });
 
   it('updates a local favorite on-device without contacting a server', async () => {

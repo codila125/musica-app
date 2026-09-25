@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
 
 import type {
   ConnectOutcome,
@@ -21,6 +22,7 @@ let connectOutcome: ConnectOutcome<TestConnection> = {
 let connectError: Error | null = null;
 let reconnectOutcome: ReconnectOutcome = { ok: false };
 let reconnectError: Error | null = null;
+let reconnectCount = 0;
 
 mock.module('@/lib/secure-credentials', () => ({
   loadConnection: async <C>(): Promise<C | null> => {
@@ -53,6 +55,7 @@ const adapter: RemoteSourceAdapter<TestConnection> = {
     return connectOutcome;
   },
   reconnect: async () => {
+    reconnectCount += 1;
     if (reconnectError !== null) throw reconnectError;
     return reconnectOutcome;
   },
@@ -60,6 +63,7 @@ const adapter: RemoteSourceAdapter<TestConnection> = {
 };
 
 beforeEach(() => {
+  notifySourceAvailabilityChanged();
   storedConnection = null;
   loadError = null;
   saveError = null;
@@ -68,10 +72,12 @@ beforeEach(() => {
   connectError = null;
   reconnectOutcome = { ok: false };
   reconnectError = null;
+  reconnectCount = 0;
 });
 
 afterEach(() => {
   storedConnection = null;
+  notifySourceAvailabilityChanged();
 });
 
 describe('useRemoteSource', () => {
@@ -101,6 +107,60 @@ describe('useRemoteSource', () => {
       serverUrl: 'https://example.com',
       trackCount: 12,
     });
+  });
+
+  it('reuses a recent successful reconnect result after settings remounts', async () => {
+    // Given a saved connection that has just been checked
+    storedConnection = { serverUrl: 'https://example.com', session: 'session-1' };
+    reconnectOutcome = { ok: true, trackCount: 12 };
+
+    // When settings unmounts and remounts before the cache expires
+    const firstScreen = renderHook(() => useRemoteSource(adapter));
+    await waitFor(() => expect(firstScreen.result.current.state.status).toBe('connected'));
+    firstScreen.unmount();
+    const secondScreen = renderHook(() => useRemoteSource(adapter));
+    await waitFor(() => expect(secondScreen.result.current.state.status).toBe('connected'));
+
+    // Then the remote server is checked only once
+    expect(reconnectCount).toBe(1);
+  });
+
+  it('reuses a recent failed reconnect result while a server is unavailable', async () => {
+    // Given a saved connection whose server check fails
+    storedConnection = { serverUrl: 'https://example.com', session: 'session-1' };
+    reconnectOutcome = { ok: false };
+
+    // When settings remounts before the failure cache expires
+    const firstScreen = renderHook(() => useRemoteSource(adapter));
+    await waitFor(() => expect(firstScreen.result.current.state.status).toBe('disconnected'));
+    firstScreen.unmount();
+    const secondScreen = renderHook(() => useRemoteSource(adapter));
+    await waitFor(() => expect(secondScreen.result.current.state.status).toBe('disconnected'));
+
+    // Then remounting does not retry the unavailable server immediately
+    expect(reconnectCount).toBe(1);
+  });
+
+  it('checks the server again after the reconnect cache expires', async () => {
+    // Given a successful check cached at a controlled time
+    const now = spyOn(Date, 'now').mockReturnValue(0);
+    storedConnection = { serverUrl: 'https://example.com', session: 'session-1' };
+    reconnectOutcome = { ok: true, trackCount: 12 };
+    try {
+      const firstScreen = renderHook(() => useRemoteSource(adapter));
+      await waitFor(() => expect(firstScreen.result.current.state.status).toBe('connected'));
+      firstScreen.unmount();
+
+      // When the cache expires and settings opens again
+      now.mockReturnValue(30_001);
+      const secondScreen = renderHook(() => useRemoteSource(adapter));
+      await waitFor(() => expect(secondScreen.result.current.state.status).toBe('connected'));
+
+      // Then the server status is checked again
+      expect(reconnectCount).toBe(2);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('stays disconnected when reconnect reports failure', async () => {
@@ -142,7 +202,7 @@ describe('useRemoteSource', () => {
     };
 
     // When the caller connects
-    const { result } = renderHook(() => useRemoteSource(adapter));
+    const { result, unmount } = renderHook(() => useRemoteSource(adapter));
     await waitFor(() => expect(result.current.state).toEqual({ status: 'disconnected' }));
     let outcome: Awaited<ReturnType<typeof result.current.connect>> | undefined;
     await act(async () => {
@@ -157,6 +217,14 @@ describe('useRemoteSource', () => {
       serverUrl: 'https://example.com',
       trackCount: 24,
     });
+
+    // When settings remounts immediately after connecting
+    unmount();
+    const reopenedScreen = renderHook(() => useRemoteSource(adapter));
+    await waitFor(() => expect(reopenedScreen.result.current.state.status).toBe('connected'));
+
+    // Then the successful connection response supplies the displayed status
+    expect(reconnectCount).toBe(0);
   });
 
   it('returns an unreachable error when connect throws', async () => {

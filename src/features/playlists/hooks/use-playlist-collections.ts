@@ -27,6 +27,7 @@ type UsePlaylistCollections = {
 type CollectionData = Pick<UsePlaylistCollections, 'playlists' | 'favoriteIds'>;
 type UsePlaylistCollectionsOptions = {
   readonly includePlaylists?: boolean;
+  readonly includeFavoriteIds?: boolean;
 };
 
 function errorMessage(error: unknown): string {
@@ -35,13 +36,18 @@ function errorMessage(error: unknown): string {
 
 async function loadCollectionData(
   source: MusicSource | null,
-  includePlaylists: boolean,
+  options: UsePlaylistCollectionsOptions,
 ): Promise<CollectionData> {
   if (source === null) return { playlists: [], favoriteIds: [] };
-  if (source === 'local') return { playlists: [], favoriteIds: getLocalFavoriteIds() };
+  if (source === 'local') {
+    return {
+      playlists: [],
+      favoriteIds: options.includeFavoriteIds === false ? [] : getLocalFavoriteIds(),
+    };
+  }
   const [playlists, favoriteIds] = await Promise.all([
-    includePlaylists ? fetchPlaylists(source) : Promise.resolve([]),
-    fetchFavoriteTrackIds(source),
+    options.includePlaylists === false ? Promise.resolve([]) : fetchPlaylists(source),
+    options.includeFavoriteIds === false ? Promise.resolve([]) : fetchFavoriteTrackIds(source),
   ]);
   return { playlists, favoriteIds };
 }
@@ -52,32 +58,43 @@ export function usePlaylistCollections(
   options: UsePlaylistCollectionsOptions = {},
 ): UsePlaylistCollections {
   const includePlaylists = options.includePlaylists ?? true;
+  const includeFavoriteIds = options.includeFavoriteIds ?? true;
   const [playlists, setPlaylists] = useState<readonly PlaylistSummary[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<readonly string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const loadTokenRef = useRef(0);
 
-  const refresh = useCallback((): void => {
-    if (!isFocused) return;
-    const loadToken = ++loadTokenRef.current;
-    setPlaylists([]);
-    setFavoriteIds(source === 'local' ? getLocalFavoriteIds() : []);
-    setError(null);
-    setIsLoading(source !== null && source !== 'local');
-    void loadCollectionData(source, includePlaylists)
-      .then((data) => {
-        if (loadTokenRef.current !== loadToken) return;
-        setPlaylists(data.playlists);
-        setFavoriteIds(data.favoriteIds);
+  const refresh = useCallback(
+    (refreshOptions: UsePlaylistCollectionsOptions = {}): void => {
+      if (!isFocused) return;
+      const loadToken = ++loadTokenRef.current;
+      const loadPlaylists = refreshOptions.includePlaylists ?? includePlaylists;
+      const loadFavoriteIds = refreshOptions.includeFavoriteIds ?? includeFavoriteIds;
+      if (loadPlaylists) setPlaylists([]);
+      if (loadFavoriteIds) {
+        setFavoriteIds(source === 'local' ? getLocalFavoriteIds() : []);
+      }
+      setError(null);
+      setIsLoading(source !== null && source !== 'local' && (loadPlaylists || loadFavoriteIds));
+      void loadCollectionData(source, {
+        includePlaylists: loadPlaylists,
+        includeFavoriteIds: loadFavoriteIds,
       })
-      .catch((loadError: unknown) => {
-        if (loadTokenRef.current === loadToken) setError(errorMessage(loadError));
-      })
-      .finally(() => {
-        if (loadTokenRef.current === loadToken) setIsLoading(false);
-      });
-  }, [includePlaylists, isFocused, source]);
+        .then((data) => {
+          if (loadTokenRef.current !== loadToken) return;
+          if (loadPlaylists) setPlaylists(data.playlists);
+          if (loadFavoriteIds) setFavoriteIds(data.favoriteIds);
+        })
+        .catch((loadError: unknown) => {
+          if (loadTokenRef.current === loadToken) setError(errorMessage(loadError));
+        })
+        .finally(() => {
+          if (loadTokenRef.current === loadToken) setIsLoading(false);
+        });
+    },
+    [includeFavoriteIds, includePlaylists, isFocused, source],
+  );
 
   useEffect(() => {
     refresh();
@@ -92,7 +109,7 @@ export function usePlaylistCollections(
       try {
         await createPlaylist(source, name.trim());
         setError(null);
-        refresh();
+        refresh({ includePlaylists: true, includeFavoriteIds: false });
         return true;
       } catch (mutationError) {
         setError(errorMessage(mutationError));

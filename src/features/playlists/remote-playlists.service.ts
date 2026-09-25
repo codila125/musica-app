@@ -28,73 +28,181 @@ import { loadConnection } from '@/lib/secure-credentials';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { unwrapParseResult } from '@/shared/remote-source/parse-result';
 import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
+import { subscribeToSourceAvailability } from '@/shared/source-availability-events';
 import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { Track } from '@/shared/types/track';
 
 export type PlaylistSource = Exclude<MusicSource, 'local'>;
+
+const COLLECTION_CACHE_TTL_MS = 30_000;
+const MAX_CACHED_RESPONSES = 32;
+const REMOTE_SOURCES: readonly PlaylistSource[] = ['jellyfin', 'subsonic'];
+
+type CacheEntry = { readonly expiresAt: number; readonly value: unknown };
+
+const collectionCache = new Map<string, CacheEntry>();
+const inFlightCollectionReads = new Map<string, Promise<unknown>>();
+const sourceGenerations = new Map<PlaylistSource, number>();
 
 type ProviderOperation<T> = {
   readonly jellyfin: (connection: JellyfinConnection) => Promise<ParseResult<T>>;
   readonly subsonic: (connection: SubsonicConnection) => Promise<ParseResult<T>>;
 };
 
+function connectionScope(
+  source: PlaylistSource,
+  connection: JellyfinConnection | SubsonicConnection,
+): string {
+  const accountId = 'userId' in connection ? connection.userId : connection.username;
+  return `${source}:${connection.serverUrl}:${accountId}:`;
+}
+
+function saveCachedResponse(key: string, value: unknown): void {
+  const now = Date.now();
+  for (const [cachedKey, entry] of collectionCache) {
+    if (entry.expiresAt <= now) collectionCache.delete(cachedKey);
+  }
+  if (!collectionCache.has(key) && collectionCache.size >= MAX_CACHED_RESPONSES) {
+    const oldestKey = collectionCache.keys().next().value;
+    if (oldestKey !== undefined) collectionCache.delete(oldestKey);
+  }
+  collectionCache.set(key, { expiresAt: now + COLLECTION_CACHE_TTL_MS, value });
+}
+
+function cachedRead<T>(source: PlaylistSource, key: string, load: () => Promise<T>): Promise<T> {
+  const cached = collectionCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.value as T);
+  collectionCache.delete(key);
+
+  const pending = inFlightCollectionReads.get(key);
+  if (pending) return pending as Promise<T>;
+
+  const generation = sourceGenerations.get(source) ?? 0;
+  const request = load()
+    .then((value) => {
+      if ((sourceGenerations.get(source) ?? 0) === generation) {
+        saveCachedResponse(key, value);
+      }
+      return value;
+    })
+    .finally(() => {
+      if (inFlightCollectionReads.get(key) === request) inFlightCollectionReads.delete(key);
+    });
+  inFlightCollectionReads.set(key, request);
+  return request;
+}
+
+function invalidateCollectionCache(source?: PlaylistSource): void {
+  const sources = source === undefined ? REMOTE_SOURCES : [source];
+  for (const sourceKey of sources) {
+    sourceGenerations.set(sourceKey, (sourceGenerations.get(sourceKey) ?? 0) + 1);
+    const prefix = `${sourceKey}:`;
+    for (const key of collectionCache.keys()) {
+      if (key.startsWith(prefix)) collectionCache.delete(key);
+    }
+    for (const key of inFlightCollectionReads.keys()) {
+      if (key.startsWith(prefix)) inFlightCollectionReads.delete(key);
+    }
+  }
+}
+
+subscribeToSourceAvailability(() => invalidateCollectionCache());
+
 async function withConnection<T>(
   source: PlaylistSource,
   operation: ProviderOperation<T>,
+  cacheResource?: string,
 ): Promise<T> {
   if (source === 'jellyfin') {
-    return withJellyfinConnection(operation.jellyfin);
+    return withJellyfinConnection(operation.jellyfin, cacheResource);
   }
   const connection = await loadConnection<SubsonicConnection>(subsonicAdapter.storageKey);
   if (connection === null) throw new Error('Subsonic connection is missing.');
-  return unwrapParseResult(await operation.subsonic(connection));
+  const load = async (): Promise<T> => unwrapParseResult(await operation.subsonic(connection));
+  return cacheResource === undefined
+    ? load()
+    : cachedRead(source, `${connectionScope(source, connection)}${cacheResource}`, load);
 }
 
 async function withJellyfinConnection<T>(
   operation: (connection: JellyfinConnection) => Promise<ParseResult<T>>,
+  cacheResource?: string,
 ): Promise<T> {
   const connection = await loadConnection<JellyfinConnection>(jellyfinAdapter.storageKey);
   if (connection === null) throw new Error('Jellyfin connection is missing.');
-  return unwrapParseResult(await operation(connection));
+  const load = async (): Promise<T> => unwrapParseResult(await operation(connection));
+  return cacheResource === undefined
+    ? load()
+    : cachedRead('jellyfin', `${connectionScope('jellyfin', connection)}${cacheResource}`, load);
+}
+
+async function mutateCollection<T>(
+  source: PlaylistSource,
+  operation: ProviderOperation<T>,
+): Promise<T> {
+  const result = await withConnection(source, operation);
+  invalidateCollectionCache(source);
+  return result;
 }
 
 export function fetchPlaylists(source: PlaylistSource): Promise<readonly PlaylistSummary[]> {
-  return withConnection(source, {
-    jellyfin: fetchJellyfinPlaylists,
-    subsonic: fetchSubsonicPlaylists,
-  });
+  return withConnection(
+    source,
+    {
+      jellyfin: fetchJellyfinPlaylists,
+      subsonic: fetchSubsonicPlaylists,
+    },
+    'playlists',
+  );
 }
 
 export function fetchFavoriteTracks(source: PlaylistSource): Promise<readonly Track[]> {
-  return withConnection(source, {
-    jellyfin: fetchJellyfinFavorites,
-    subsonic: fetchSubsonicFavorites,
-  });
+  return withConnection(
+    source,
+    {
+      jellyfin: fetchJellyfinFavorites,
+      subsonic: fetchSubsonicFavorites,
+    },
+    'favorite-tracks',
+  );
 }
 
 export function fetchFavoriteTrackIds(source: PlaylistSource): Promise<readonly string[]> {
-  return withConnection(source, {
-    jellyfin: fetchJellyfinFavoriteIds,
-    subsonic: fetchSubsonicFavoriteIds,
-  });
+  return withConnection(
+    source,
+    {
+      jellyfin: fetchJellyfinFavoriteIds,
+      subsonic: fetchSubsonicFavoriteIds,
+    },
+    'favorite-ids',
+  );
 }
 
 export function fetchFavoriteTracksPage(page: TrackPage): Promise<readonly Track[]> {
-  return withJellyfinConnection((connection) => fetchJellyfinFavoritesPage(connection, page));
+  const query = page.query?.trim() ?? '';
+  const sort = page.sort ? `${page.sort.sort}-${page.sort.direction}` : 'default';
+  return withJellyfinConnection(
+    (connection) => fetchJellyfinFavoritesPage(connection, page),
+    `favorite-page:${page.offset}:${page.limit}:${sort}:${encodeURIComponent(query)}`,
+  );
 }
 
 export function fetchPlaylistTracks(
   source: PlaylistSource,
   playlistId: string,
 ): Promise<readonly Track[]> {
-  return withConnection(source, {
-    jellyfin: (connection) => fetchJellyfinPlaylistTracks(connection, playlistId),
-    subsonic: (connection) => fetchSubsonicPlaylistTracks(connection, playlistId),
-  });
+  return withConnection(
+    source,
+    {
+      jellyfin: (connection) => fetchJellyfinPlaylistTracks(connection, playlistId),
+      subsonic: (connection) => fetchSubsonicPlaylistTracks(connection, playlistId),
+    },
+    `playlist-tracks:${playlistId}`,
+  );
 }
 
 export function createPlaylist(source: PlaylistSource, name: string): Promise<true> {
-  return withConnection(source, {
+  return mutateCollection(source, {
     jellyfin: (connection) => createJellyfinPlaylist(connection, name),
     subsonic: (connection) => createSubsonicPlaylist(connection, name),
   });
@@ -105,7 +213,7 @@ export function addTrackToPlaylist(
   playlistId: string,
   trackId: string,
 ): Promise<true> {
-  return withConnection(source, {
+  return mutateCollection(source, {
     jellyfin: (connection) => addJellyfinTrack(connection, playlistId, trackId),
     subsonic: (connection) => addSubsonicTrack(connection, playlistId, trackId),
   });
@@ -116,7 +224,7 @@ export function removeTrackFromPlaylist(
   playlistId: string,
   entryId: string,
 ): Promise<true> {
-  return withConnection(source, {
+  return mutateCollection(source, {
     jellyfin: (connection) => removeJellyfinTrack(connection, playlistId, entryId),
     subsonic: (connection) => removeSubsonicTrack(connection, playlistId, entryId),
   });
@@ -127,7 +235,7 @@ export function setTrackFavorite(
   trackId: string,
   isFavorite: boolean,
 ): Promise<true> {
-  return withConnection(source, {
+  return mutateCollection(source, {
     jellyfin: (connection) => setJellyfinFavorite(connection, trackId, isFavorite),
     subsonic: (connection) => setSubsonicFavorite(connection, trackId, isFavorite),
   });
