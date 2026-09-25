@@ -193,16 +193,13 @@ describe('Android TrackSearchInput', () => {
 });
 
 describe('Android SearchButton', () => {
-  it('clips the complete search button to a pill shape', () => {
+  it('uses the native floating action button capsule shape', () => {
     // Given the Android search button
     render(<SearchButton onPress={() => {}} />);
 
     // When the button is rendered
 
-    // Then its container uses the capsule shape
-    expect(searchButtonModifiers).toContainEqual({
-      kind: 'clip',
-      shape: { type: 'material', name: 'pill' },
-    });
+    // Then it keeps only its test identifier and uses the native button shape
+    expect(searchButtonModifiers).toEqual([{ testID: 'search-button' }]);
   });
 });
