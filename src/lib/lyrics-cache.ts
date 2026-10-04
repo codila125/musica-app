@@ -1,6 +1,6 @@
 import { subscribeToSourceAvailability } from '@/shared/source-availability-events';
 
-type Entry = { readonly value: string | null; readonly expiresAt: number };
+type Entry = { readonly value: string; readonly expiresAt: number };
 type Lookup = {
   readonly controller: AbortController;
   readonly promise: Promise<string | null>;
@@ -28,17 +28,17 @@ export function readCachedLyrics(
   let lookup = pending.get(key);
   if (!lookup) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10_000);
+    const timeout = setTimeout(() => controller.abort(), 30_000);
     const promise = load(controller.signal)
       .then((value) => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && value !== null) {
           if (cache.size >= MAX_ENTRIES) {
             const oldest = cache.keys().next().value;
             if (oldest !== undefined) cache.delete(oldest);
           }
           cache.set(key, {
             value,
-            expiresAt: Date.now() + (value === null ? 300_000 : 86_400_000),
+            expiresAt: Date.now() + 86_400_000,
           });
         }
         return value;

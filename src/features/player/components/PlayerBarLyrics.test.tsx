@@ -131,6 +131,40 @@ describe('PlayerBar lyrics', () => {
     await waitFor(() => expect(screen.getByText('No lyrics found')).toBeTruthy());
   });
 
+  it('retries missing lyrics when the panel is reopened', async () => {
+    // Given an open panel whose first lookup found no lyrics
+    globalThis.fetch = Object.assign(
+      async () => new Response('', { status: 404 }),
+      { preconnect: originalFetch.preconnect },
+    );
+    const track = { ...TRACK, lyricsUri: 'https://example.com/retry-lyrics' };
+    render(
+      <PlayerBar
+        track={track}
+        isPlaying={false}
+        hasNext={false}
+        hasPrevious={false}
+        onSeek={() => {}}
+        onPressPlayPause={() => {}}
+        onPressNext={() => {}}
+        onPressPrevious={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Show lyrics'));
+    await waitFor(() => expect(screen.getByText('No lyrics found')).toBeTruthy());
+
+    // When lyrics become available and the user reopens the panel
+    globalThis.fetch = Object.assign(
+      async () => new Response('Newly available lyric'),
+      { preconnect: originalFetch.preconnect },
+    );
+    fireEvent.click(screen.getByLabelText('Hide lyrics'));
+    fireEvent.click(screen.getByLabelText('Show lyrics'));
+
+    // Then the player retries and displays the newly available lyrics
+    await waitFor(() => expect(screen.getByText('Newly available lyric')).toBeTruthy());
+  });
+
   it('loads lyrics from the track endpoint when the panel opens', async () => {
     // Given a track with a remote lyrics endpoint
     globalThis.fetch = Object.assign(

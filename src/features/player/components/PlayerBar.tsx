@@ -85,7 +85,11 @@ export function PlayerBar({
   }, [track.id, track.lyrics]);
 
   useEffect(() => {
-    if (expandedPanel !== 'lyrics' || lyrics !== undefined) return;
+    if (expandedPanel !== 'lyrics') {
+      if (lyrics === null) setLyrics(undefined);
+      return;
+    }
+    if (lyrics !== undefined) return;
 
     let isActive = true;
     const controller = new AbortController();

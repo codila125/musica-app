@@ -65,7 +65,7 @@ describe('lyrics request lifetime', () => {
 });
 
 describe('shared and missing lyrics', () => {
-  it('caches a missing result instead of repeating fallback requests', async () => {
+  it('retries every source when a song previously had no lyrics', async () => {
     // Given a song with no lyrics at any source
     const track = {
       id: 'missing-cache',
@@ -87,8 +87,8 @@ describe('shared and missing lyrics', () => {
     await fetchLyricsForTrack(track);
     await fetchLyricsForTrack(track);
 
-    // Then the server and title fallback are each contacted once
-    expect(requests).toBe(2);
+    // Then the server and title fallback are each contacted on both lookups
+    expect(requests).toBe(4);
   });
 
   it('keeps a shared lookup running when only one consumer cancels', async () => {
