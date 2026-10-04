@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import {
   downloadTrack,
@@ -6,6 +6,7 @@ import {
   removeDownloadedTrack,
   subscribeToDownloadedTracks,
 } from '@/lib/track-cache';
+import { trackStorageKey } from '@/lib/track-storage-key';
 import type { Track } from '@/shared/types/track';
 
 type UseDownloads = {
@@ -17,41 +18,40 @@ type UseDownloads = {
 };
 
 export function useDownloads(): UseDownloads {
-  const [downloadedTracks, setDownloadedTracks] = useState<readonly Track[]>(() =>
-    getDownloadedTracks(),
+  const downloadedTracks = useSyncExternalStore(
+    subscribeToDownloadedTracks,
+    getDownloadedTracks,
+    getDownloadedTracks,
   );
   const [downloadingTrackIds, setDownloadingTrackIds] = useState<readonly string[]>([]);
   const downloadingTrackIdsRef = useRef<Set<string>>(new Set());
 
-  useEffect(() => {
-    return subscribeToDownloadedTracks(() => setDownloadedTracks(getDownloadedTracks()));
-  }, []);
-
   const downloadedTrackIds = useMemo(
-    () => new Set(downloadedTracks.map((track) => track.id)),
+    () => new Set(downloadedTracks.map(trackStorageKey)),
     [downloadedTracks],
   );
   const isDownloaded = useCallback(
-    (track: Track): boolean => downloadedTrackIds.has(track.id),
+    (track: Track): boolean => downloadedTrackIds.has(trackStorageKey(track)),
     [downloadedTrackIds],
   );
   const isDownloading = useCallback(
-    (track: Track): boolean => downloadingTrackIds.includes(track.id),
+    (track: Track): boolean => downloadingTrackIds.includes(trackStorageKey(track)),
     [downloadingTrackIds],
   );
 
   const download = useCallback(
     (track: Track): void => {
-      if (isDownloaded(track) || downloadingTrackIdsRef.current.has(track.id)) return;
-      downloadingTrackIdsRef.current.add(track.id);
-      setDownloadingTrackIds((current) => [...current, track.id]);
+      const key = trackStorageKey(track);
+      if (isDownloaded(track) || downloadingTrackIdsRef.current.has(key)) return;
+      downloadingTrackIdsRef.current.add(key);
+      setDownloadingTrackIds((current) => [...current, key]);
       void downloadTrack(track)
         .catch((error: unknown) => {
           console.warn(`Failed to download track ${track.id}`, error);
         })
         .finally(() => {
-          downloadingTrackIdsRef.current.delete(track.id);
-          setDownloadingTrackIds((current) => current.filter((id) => id !== track.id));
+          downloadingTrackIdsRef.current.delete(key);
+          setDownloadingTrackIds((current) => current.filter((id) => id !== key));
         });
     },
     [isDownloaded],

@@ -11,7 +11,8 @@ import {
   useState,
 } from 'react';
 
-import { cachedUri, cacheTrack, markCachedTrackActive, pruneCache } from '@/lib/track-cache';
+import { cachedUri, markCachedTrackActive } from '@/lib/track-cache';
+import { createTrackPrefetcher } from '@/lib/track-prefetch';
 import type { Track } from '@/shared/types/track';
 
 import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
@@ -90,6 +91,7 @@ function tracksMatch(left: readonly Track[], right: readonly Track[]): boolean {
 export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const player = useAudioPlayer(null, { updateInterval: 500 });
   const status = useAudioPlayerStatus(player);
+  const prefetcher = useMemo(() => createTrackPrefetcher(), []);
   const [queues, setQueues] = useState<ReadonlyMap<PlayerSourceKey, QueueState>>(() => new Map());
   const [activeSourceKey, setActiveSourceKey] = useState<PlayerSourceKey>(null);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
@@ -347,15 +349,13 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   ]);
 
   useEffect(() => {
-    if (currentTrack === null) return;
+    const ahead = currentTrack
+      ? tracksToPrefetch(activeQueue, currentTrack.id, PREFETCH_COUNT)
+      : EMPTY_TRACKS;
+    prefetcher.update(currentTrack, ahead);
+  }, [activeQueue, currentTrack, prefetcher]);
 
-    const ahead = tracksToPrefetch(activeQueue, currentTrack.id, PREFETCH_COUNT);
-    pruneCache([currentTrack, ...ahead]);
-
-    for (const track of ahead) {
-      void cacheTrack(track);
-    }
-  }, [activeQueue, currentTrack]);
+  useEffect(() => () => prefetcher.stop(), [prefetcher]);
 
   const controls = useMemo<PlayerControls>(
     () => ({

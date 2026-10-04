@@ -4,6 +4,10 @@ let downloadCalls = 0;
 let holdDownload = false;
 let releaseDownload: (() => void) | undefined;
 let downloadError: Error | null = null;
+const requestedUrls: string[] = [];
+const pendingDownloads = new Map<string, () => void>();
+let activeDownloads = 0;
+let peakActiveDownloads = 0;
 const files = new Map<string, FakeFile>();
 const contents = new Map<string, string>();
 
@@ -82,27 +86,58 @@ export class FakeFile {
     destination.exists = true;
   }
 
-  static async downloadFileAsync(_url: string, destination: FakeFile): Promise<FakeFile> {
+  static async downloadFileAsync(
+    url: string,
+    destination: FakeFile,
+    options?: { signal?: AbortSignal },
+  ): Promise<FakeFile> {
     downloadCalls += 1;
+    requestedUrls.push(url);
+    activeDownloads += 1;
+    peakActiveDownloads = Math.max(peakActiveDownloads, activeDownloads);
     files.set(destination.uri, destination);
     destination.exists = true;
-    if (holdDownload) {
-      await new Promise<void>((resolve) => {
-        releaseDownload = resolve;
-      });
+    try {
+      if (options?.signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+      if (holdDownload) {
+        await new Promise<void>((resolve, reject) => {
+          const abort = (): void => reject(new DOMException('Cancelled', 'AbortError'));
+          const release = (): void => {
+            options?.signal?.removeEventListener('abort', abort);
+            resolve();
+          };
+          options?.signal?.addEventListener('abort', abort, { once: true });
+          releaseDownload = release;
+          pendingDownloads.set(url, release);
+        });
+      }
+      if (downloadError !== null) throw downloadError;
+      return new FakeFile(destination.uri);
+    } finally {
+      activeDownloads -= 1;
+      pendingDownloads.delete(url);
     }
-    if (downloadError !== null) throw downloadError;
-    return new FakeFile(destination.uri);
   }
 }
 
 mock.module('expo-file-system', () => ({
   Directory: FakeDirectory,
   File: FakeFile,
-  Paths: { cache: new FakeDirectory('file:///cache') },
+  Paths: {
+    cache: new FakeDirectory('file:///cache'),
+    document: new FakeDirectory('file:///documents'),
+  },
 }));
 
 export const trackCacheTestState = {
+  requestedUrls,
+  pendingDownloads,
+  get activeDownloads(): number {
+    return activeDownloads;
+  },
+  get peakActiveDownloads(): number {
+    return peakActiveDownloads;
+  },
   get downloadCalls(): number {
     return downloadCalls;
   },
@@ -138,8 +173,13 @@ export function resetFileSystem(): void {
   trackCacheTestState.releaseDownload = undefined;
   trackCacheTestState.downloadError = null;
   trackCacheTestState.downloadCalls = 0;
+  requestedUrls.length = 0;
+  pendingDownloads.clear();
+  activeDownloads = 0;
+  peakActiveDownloads = 0;
   files.clear();
   contents.clear();
+  trackCache.refreshDownloadedTracks();
   globalThis.fetch = Object.assign(async () => new Response('', { status: 404 }), {
     preconnect: originalFetch.preconnect,
   });

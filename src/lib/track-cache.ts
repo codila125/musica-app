@@ -1,6 +1,8 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import { AppState } from 'react-native';
 import type { Track } from '@/shared/types/track';
 import { fetchLyricsForTrack } from './lyrics';
+import { trackStorageKey } from './track-storage-key';
 
 const CACHE_DIRECTORY_NAME = 'tracks';
 const DOWNLOAD_DIRECTORY_NAME = 'downloads';
@@ -11,6 +13,8 @@ const inFlightSavedDownloads = new Map<string, Promise<string | null>>();
 const cacheListeners = new Set<() => void>();
 const downloadedTrackListeners = new Set<() => void>();
 let activeCachedFileName: string | null = null;
+let downloadedTracksSnapshot: readonly Track[] | null = null;
+let downloadAppStateSubscription: ReturnType<typeof AppState.addEventListener> | null = null;
 
 export type TrackCacheStats = {
   readonly trackCount: number;
@@ -26,23 +30,22 @@ function cacheDirectory(): Directory {
 // Keep explicit downloads in app-private storage. They are never registered
 // with expo-media-library, so other media apps cannot discover them.
 function downloadDirectory(): Directory {
-  const directory = new Directory(Paths.cache, DOWNLOAD_DIRECTORY_NAME);
+  const directory = new Directory(Paths.document, DOWNLOAD_DIRECTORY_NAME);
   if (!directory.exists) directory.create();
   return directory;
 }
 
 function downloadManifest(): File {
-  return new File(Paths.cache, DOWNLOAD_MANIFEST_NAME);
+  return new File(Paths.document, DOWNLOAD_MANIFEST_NAME);
 }
 
 /**
- * Track ids come from remote servers, so keep only filename-safe characters.
  * The extension matters: players resolve a local file's format from it, so a
  * cached track must keep the source's real extension to be playable.
  */
 function fileNameFor(track: Track): string {
-  const extension = track.format?.toLowerCase() ?? FALLBACK_EXTENSION;
-  return `${track.id.replace(/[^a-zA-Z0-9]/g, '_')}.${extension}`;
+  const extension = track.format?.toLowerCase().replace(/[^a-z0-9]/g, '') || FALLBACK_EXTENSION;
+  return `${trackStorageKey(track)}.${extension}`;
 }
 
 function cacheFileFor(track: Track): File {
@@ -95,13 +98,16 @@ function writeDownloadedTracks(tracks: readonly Track[]): void {
   const manifest = downloadManifest();
   if (!manifest.exists) manifest.create({ intermediates: true });
   manifest.write(JSON.stringify(tracks));
+  downloadedTracksSnapshot = tracks;
 }
 
 function rememberDownloadedTrack(track: Track): boolean {
-  const tracks = readDownloadedTracks();
+  const tracks = getDownloadedTracks();
   const downloadedAt = track.downloadedAt ?? Date.now();
   const savedTrack = { ...track, downloadedAt };
-  const existingIndex = tracks.findIndex((savedTrack) => savedTrack.id === track.id);
+  const existingIndex = tracks.findIndex(
+    (savedTrack) => trackStorageKey(savedTrack) === trackStorageKey(track),
+  );
   if (existingIndex === -1) {
     writeDownloadedTracks([...tracks, savedTrack]);
     return true;
@@ -163,8 +169,19 @@ export function subscribeToTrackCache(listener: () => void): () => void {
 }
 
 export function subscribeToDownloadedTracks(listener: () => void): () => void {
+  if (downloadedTrackListeners.size === 0) {
+    downloadAppStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshDownloadedTracks();
+    });
+  }
   downloadedTrackListeners.add(listener);
-  return () => downloadedTrackListeners.delete(listener);
+  return () => {
+    downloadedTrackListeners.delete(listener);
+    if (downloadedTrackListeners.size === 0) {
+      downloadAppStateSubscription?.remove();
+      downloadAppStateSubscription = null;
+    }
+  };
 }
 
 /** Keeps the currently playing cached track safe from a user-initiated clear. */
@@ -186,9 +203,16 @@ export function downloadedUri(track: Track): string | null {
   return file.exists ? file.uri : null;
 }
 
-/** Returns downloaded tracks whose private media files still exist. */
+/** Shares a snapshot verified on first read and when the app returns to the foreground. */
 export function getDownloadedTracks(): readonly Track[] {
-  return readDownloadedTracks();
+  downloadedTracksSnapshot ??= readDownloadedTracks();
+  return downloadedTracksSnapshot;
+}
+
+/** Rechecks disk state after returning from the background. */
+export function refreshDownloadedTracks(): void {
+  downloadedTracksSnapshot = null;
+  notifyDownloadedTracksChanged();
 }
 
 export function getTrackCacheStats(): TrackCacheStats {
@@ -217,37 +241,57 @@ export function clearTrackCache(): void {
 
 async function downloadFile(
   track: Track,
-  partial: File,
-  destination: File,
+  {
+    partial,
+    destination,
+    signal,
+  }: {
+    readonly partial: File;
+    readonly destination: File;
+    readonly signal?: AbortSignal;
+  },
 ): Promise<string | null> {
+  if (signal?.aborted) return null;
   try {
     if (track.uri.startsWith('file://') || track.uri.startsWith('content://')) {
-      await new File(track.uri).copy(destination, { overwrite: true });
-      return destination.uri;
+      await new File(track.uri).copy(partial, { overwrite: true });
+    } else {
+      // Android can leave a truncated file on failure; publish the sibling only after success.
+      await File.downloadFileAsync(track.uri, partial, {
+        idempotent: true,
+        signal,
+      });
     }
-
-    // Android streams the body straight to the destination, so a failed
-    // download leaves a truncated file behind. Download to a sibling and move
-    // it into place only on success.
-    const downloaded = await File.downloadFileAsync(track.uri, partial, { idempotent: true });
-    await downloaded.move(destination, { overwrite: true });
+    if (signal?.aborted) {
+      if (partial.exists) partial.delete();
+      return null;
+    }
+    await partial.move(destination, { overwrite: true });
     return destination.uri;
   } catch (error) {
     // A failed prefetch is not fatal — playback falls back to streaming.
     if (partial.exists) partial.delete();
+    if (signal?.aborted) return null;
     console.warn(`Failed to download track ${track.id}`, error);
     return null;
   }
 }
 
 /** Downloads a track into the cache. Resolves to its local URI, or null on failure. */
-export function cacheTrack(track: Track): Promise<string | null> {
+export function cacheTrack(
+  track: Track,
+  options: { readonly signal?: AbortSignal } = {},
+): Promise<string | null> {
   const existing = cachedUri(track);
   if (existing) return Promise.resolve(existing);
 
   const key = fileNameFor(track);
   return startSharedDownload(inFlightCacheDownloads, key, async () => {
-    const uri = await downloadFile(track, cachePartialFileFor(track), cacheFileFor(track));
+    const uri = await downloadFile(track, {
+      partial: cachePartialFileFor(track),
+      destination: cacheFileFor(track),
+      signal: options.signal,
+    });
     if (uri !== null) notifyTrackCacheChanged();
     return uri;
   });
@@ -258,7 +302,7 @@ export function downloadTrack(track: Track): Promise<string | null> {
   const existing = downloadedUri(track);
   if (existing) {
     const savedTrack = getDownloadedTracks().find(
-      (downloadedTrack) => downloadedTrack.id === track.id,
+      (downloadedTrack) => trackStorageKey(downloadedTrack) === trackStorageKey(track),
     );
     if (savedTrack?.lyrics) return Promise.resolve(existing);
     return startSharedDownload(inFlightSavedDownloads, fileNameFor(track), async () => {
@@ -273,8 +317,7 @@ export function downloadTrack(track: Track): Promise<string | null> {
   return startSharedDownload(inFlightSavedDownloads, key, async () => {
     const uri = await downloadFile(
       { ...track, uri: cachedUri(track) ?? track.uri },
-      downloadedPartialFileFor(track),
-      downloadedFileFor(track),
+      { partial: downloadedPartialFileFor(track), destination: downloadedFileFor(track) },
     );
     if (uri !== null) {
       if (rememberDownloadedTrack(await trackWithLyrics(track))) {
@@ -289,10 +332,12 @@ export function downloadTrack(track: Track): Promise<string | null> {
 export function removeDownloadedTrack(track: Track): void {
   const file = downloadedFileFor(track);
   const wasDownloaded = file.exists;
-  const tracks = readDownloadedTracks();
+  const tracks = getDownloadedTracks();
   if (wasDownloaded) file.delete();
 
-  const remaining = tracks.filter((savedTrack) => savedTrack.id !== track.id);
+  const remaining = tracks.filter(
+    (savedTrack) => trackStorageKey(savedTrack) !== trackStorageKey(track),
+  );
   if (remaining.length !== tracks.length) writeDownloadedTracks(remaining);
   if (wasDownloaded || remaining.length !== tracks.length) notifyDownloadedTracksChanged();
 }

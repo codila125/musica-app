@@ -67,7 +67,9 @@ describe('cacheTrack', () => {
     let partialWasKept = false;
     try {
       pruneCache([]);
-      partialWasKept = fakeFiles.has('file:///cache/tracks/one.mp3.part');
+      partialWasKept = fakeFiles.has(
+        'file:///cache/tracks/b9a55c16c191f52c1da55bc18927d7bb8c745b8bedfa41827145efcf11dd4ac0.mp3.part',
+      );
     } finally {
       trackCacheTestState.holdDownload = false;
       trackCacheTestState.releaseDownload?.();
@@ -89,7 +91,11 @@ describe('cacheTrack', () => {
 
     // Then the partial file is removed and playback can fall back to streaming
     expect(uri).toBeNull();
-    expect(fakeFiles.has('file:///cache/tracks/one.mp3.part')).toBe(false);
+    expect(
+      fakeFiles.has(
+        'file:///cache/tracks/b9a55c16c191f52c1da55bc18927d7bb8c745b8bedfa41827145efcf11dd4ac0.mp3.part',
+      ),
+    ).toBe(false);
     expect(cachedUri(TRACK)).toBeNull();
     expect(warning).toHaveBeenCalledWith(
       `Failed to download track ${TRACK.id}`,
@@ -111,7 +117,9 @@ describe('track cache management', () => {
 
     // Then an independent offline copy survives without another audio download
     expect(trackCacheTestState.downloadCalls).toBe(1);
-    expect(uri).toBe('file:///cache/downloads/one.mp3');
+    expect(uri).toBe(
+      'file:///documents/downloads/b9a55c16c191f52c1da55bc18927d7bb8c745b8bedfa41827145efcf11dd4ac0.mp3',
+    );
     expect(cachedUri(TRACK)).toBe(uri);
     expect(getDownloadedTracks()).toMatchObject([TRACK]);
   });
@@ -243,7 +251,7 @@ describe('track cache management', () => {
   it('ignores malformed entries in the downloaded-track manifest', () => {
     // Given a manifest containing entries that are not valid track records
     resetFileSystem();
-    new FakeFile('file:///cache/downloads.json').write(
+    new FakeFile('file:///documents/downloads.json').write(
       JSON.stringify([null, {}, { ...TRACK, durationMs: 'unknown' }]),
     );
 
@@ -257,7 +265,7 @@ describe('track cache management', () => {
   it('recovers with an empty list when the downloaded-track manifest is corrupt', () => {
     // Given the manifest contains invalid JSON
     resetFileSystem();
-    new FakeFile('file:///cache/downloads.json').write('{invalid');
+    new FakeFile('file:///documents/downloads.json').write('{invalid');
     const warning = spyOn(console, 'warn').mockImplementation(() => {});
 
     // When the saved downloads are read
