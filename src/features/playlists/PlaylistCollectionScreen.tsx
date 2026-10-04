@@ -47,17 +47,22 @@ export function PlaylistCollectionScreen({
   const downloads = useDownloads();
   const [tracks, setTracks] = useState<readonly Track[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [hasSelectedSort, setHasSelectedSort] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { sortSelection, setSortSelection } = usePersistentSortSelection('online');
   const loadTokenRef = useRef(0);
+  const controllerRef = useRef<AbortController | null>(null);
   const source = collection?.source ?? null;
   const kind = collection?.kind ?? null;
   const playlistId = collection?.kind === 'playlist' ? collection.playlistId : null;
   const isPagedJellyfinFavorites = kind === 'favorites' && source === 'jellyfin';
+  const isPagedJellyfinPlaylist = kind === 'playlist' && source === 'jellyfin';
+  const isPagedCollection = isPagedJellyfinFavorites || isPagedJellyfinPlaylist;
   const collections = usePlaylistCollections(source, isFocused, { includePlaylists: false });
   const favoritePages = useFavoriteTrackPages({
-    isFocused: isFocused && isPagedJellyfinFavorites,
+    isFocused: isFocused && isPagedCollection,
+    playlistId: isPagedJellyfinPlaylist && playlistId !== null ? playlistId : undefined,
     query: searchQuery,
     sortSelection,
   });
@@ -69,8 +74,21 @@ export function PlaylistCollectionScreen({
     () =>
       isPagedJellyfinFavorites
         ? favoritePages.tracks
-        : sortTracks(filterTracksByQuery(tracks, searchQuery), sortSelection),
-    [favoritePages.tracks, isPagedJellyfinFavorites, searchQuery, sortSelection, tracks],
+        : sortTracks(
+            filterTracksByQuery(
+              isPagedJellyfinPlaylist ? favoritePages.tracks : tracks,
+              searchQuery,
+            ),
+            sortSelection,
+          ),
+    [
+      favoritePages.tracks,
+      isPagedJellyfinFavorites,
+      isPagedJellyfinPlaylist,
+      searchQuery,
+      sortSelection,
+      tracks,
+    ],
   );
   const overlayTop = insets.top + Spacing.two;
   const contentPaddingTop = overlayTop + COLLECTION_HEADER_HEIGHT + Spacing.four;
@@ -93,7 +111,10 @@ export function PlaylistCollectionScreen({
   } = usePlayerControls(visibleTracks, sourceKey, isFocused);
 
   const loadTracks = useCallback((): void => {
-    if (!isFocused || isPagedJellyfinFavorites) return;
+    if (!isFocused || isPagedCollection) return;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     const loadToken = ++loadTokenRef.current;
     setTracks([]);
     setError(null);
@@ -110,13 +131,17 @@ export function PlaylistCollectionScreen({
         if (kind === 'favorites' && source === 'local') {
           nextTracks = toTracks(await fetchAudioAssetsByIds(getLocalFavoriteIds()));
         } else if (kind === 'favorites' && source === 'subsonic') {
-          nextTracks = await fetchFavoriteTracks(source);
+          nextTracks = await fetchFavoriteTracks(source, controller.signal);
         } else if (
           kind === 'playlist' &&
           playlistId !== null &&
           (source === 'jellyfin' || source === 'subsonic')
         ) {
-          nextTracks = await fetchPlaylistTracks(source, playlistId);
+          nextTracks = await fetchPlaylistTracks(source, playlistId, {
+            offset: 0,
+            limit: 50,
+            signal: controller.signal,
+          });
         } else {
           throw new Error('This playlist is unavailable.');
         }
@@ -127,14 +152,35 @@ export function PlaylistCollectionScreen({
         if (loadTokenRef.current === loadToken) setIsLoading(false);
       }
     })();
-  }, [isFocused, isPagedJellyfinFavorites, kind, playlistId, source]);
+  }, [isFocused, isPagedCollection, kind, playlistId, source]);
 
   useEffect(() => {
     loadTracks();
     return () => {
+      controllerRef.current?.abort();
       loadTokenRef.current += 1;
     };
   }, [loadTracks]);
+
+  // Playlist endpoints cannot sort or search; finish loading only when the user requests either.
+  useEffect(() => {
+    if (
+      !favoritePages.isLoadingMore &&
+      !favoritePages.error &&
+      isPagedJellyfinPlaylist &&
+      (searchQuery.trim() || hasSelectedSort) &&
+      favoritePages.hasMore
+    )
+      favoritePages.loadMore();
+  }, [
+    favoritePages.error,
+    favoritePages.hasMore,
+    favoritePages.isLoadingMore,
+    favoritePages.loadMore,
+    hasSelectedSort,
+    isPagedJellyfinPlaylist,
+    searchQuery,
+  ]);
 
   const downloadActions = useMemo<TrackDownloadActions>(
     () => ({
@@ -158,8 +204,8 @@ export function PlaylistCollectionScreen({
           removed = await collections.removeTrack(playlistId, track.playlistEntryId);
         }
         if (removed) {
-          if (isPagedJellyfinFavorites) {
-            favoritePages.removeTrack(track.id);
+          if (isPagedCollection) {
+            favoritePages.removeTrack(entryId ?? track.id);
           } else {
             setTracks((current) =>
               current.filter((currentTrack) =>
@@ -179,7 +225,7 @@ export function PlaylistCollectionScreen({
       collections.removeTrack,
       collections.setFavorite,
       favoritePages.removeTrack,
-      isPagedJellyfinFavorites,
+      isPagedCollection,
       kind,
       playlistId,
       source,
@@ -220,8 +266,8 @@ export function PlaylistCollectionScreen({
           onDownload: () => downloads.download(currentTrack),
         }
       : undefined;
-  const collectionError = isPagedJellyfinFavorites ? favoritePages.error : error;
-  const collectionLoading = isPagedJellyfinFavorites ? favoritePages.isLoading : isLoading;
+  const collectionError = isPagedCollection ? favoritePages.error : error;
+  const collectionLoading = isPagedCollection ? favoritePages.isLoading : isLoading;
 
   return (
     <ThemedView style={styles.container}>
@@ -234,7 +280,7 @@ export function PlaylistCollectionScreen({
           </ThemedText>
           <Pressable
             accessibilityRole="button"
-            onPress={isPagedJellyfinFavorites ? favoritePages.retry : loadTracks}
+            onPress={isPagedCollection ? favoritePages.retry : loadTracks}
           >
             <ThemedText type="smallBold">Try again</ThemedText>
           </Pressable>
@@ -243,10 +289,10 @@ export function PlaylistCollectionScreen({
         <TrackList
           tracks={visibleTracks}
           currentTrackId={currentTrack?.id ?? null}
-          isLoadingMore={isPagedJellyfinFavorites && favoritePages.isLoadingMore}
-          hasMore={isPagedJellyfinFavorites && favoritePages.hasMore}
+          isLoadingMore={isPagedCollection && favoritePages.isLoadingMore}
+          hasMore={isPagedCollection && favoritePages.hasMore}
           contentPaddingTop={contentPaddingTop}
-          onLoadMore={isPagedJellyfinFavorites ? favoritePages.loadMore : undefined}
+          onLoadMore={isPagedCollection ? favoritePages.loadMore : undefined}
           onTrackPress={toggleTrack}
           onPlayNext={playTrackNext}
           downloadActions={downloadActions}
@@ -270,7 +316,10 @@ export function PlaylistCollectionScreen({
           options={isPagedJellyfinFavorites ? JELLYFIN_SORT_OPTIONS : COLLECTION_SORT_OPTIONS}
           selection={sortSelection}
           dateLabel={isPagedJellyfinFavorites ? 'Added' : 'Downloaded'}
-          onSelect={setSortSelection}
+          onSelect={(selection) => {
+            setHasSelectedSort(true);
+            setSortSelection(selection);
+          }}
         />
       </View>
 

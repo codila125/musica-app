@@ -65,3 +65,71 @@ describe('tracksToPrefetch', () => {
     expect(ahead.map((track) => track.id)).toEqual(['c']);
   });
 });
+
+describe('prefetch resource policy', () => {
+  it('avoids fetching upcoming audio while repeating the current track', () => {
+    // Given a remote queue in repeat mode
+    const queue = makeQueue(['current', 'next'], 'https://host/');
+
+    // When lookahead is planned
+    const ahead = tracksToPrefetch(queue, 'current', {
+      count: 1,
+      playbackMode: 'repeat',
+      isAllowed: true,
+    });
+
+    // Then no speculative download is requested
+    expect(ahead).toEqual([]);
+  });
+
+  it('avoids downloads on disallowed networks', () => {
+    // Given remote audio and a cellular or disabled prefetch policy
+    const queue = makeQueue(['current', 'next'], 'https://host/');
+
+    // When lookahead is planned
+    const ahead = tracksToPrefetch(queue, 'current', {
+      count: 1,
+      playbackMode: 'normal',
+      isAllowed: false,
+    });
+
+    // Then playback can stream without downloading extra songs
+    expect(ahead).toEqual([]);
+  });
+
+  it('skips lossless and oversized speculative audio', () => {
+    // Given expensive upcoming tracks
+    const queue = [
+      makeQueue(['current'], 'https://host/')[0],
+      { ...makeQueue(['lossless'], 'https://host/')[0], format: 'FLAC' },
+      { ...makeQueue(['long'], 'https://host/')[0], durationMs: 3_600_000 },
+    ];
+
+    // When lookahead is planned
+    const ahead = tracksToPrefetch(queue, 'current', {
+      count: 2,
+      playbackMode: 'normal',
+      isAllowed: true,
+    });
+
+    // Then neither exceeds the speculative transfer policy
+    expect(ahead).toEqual([]);
+  });
+});
+
+describe('allowed prefetch', () => {
+  it('fetches one affordable upcoming track when allowed', () => {
+    // Given a normal queue on an allowed network
+    const queue = makeQueue(['current', 'next'], 'https://host/');
+
+    // When the policy permits lookahead
+    const ahead = tracksToPrefetch(queue, 'current', {
+      count: 1,
+      playbackMode: 'normal',
+      isAllowed: true,
+    });
+
+    // Then it includes the next track
+    expect(ahead.map((track) => track.id)).toEqual(['next']);
+  });
+});

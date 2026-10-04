@@ -51,16 +51,19 @@ async function fetchAllPages<T>(
   path: string,
   query: Readonly<Record<string, string>>,
   parse: (payload: unknown) => ParseResult<readonly T[]>,
+  options: { readonly page?: TrackPage; readonly signal?: AbortSignal } = {},
 ): Promise<ParseResult<readonly T[]>> {
+  const page = options.page;
   const items: T[] = [];
   try {
-    for (let startIndex = 0; ; startIndex += COLLECTION_PAGE_SIZE) {
+    for (let startIndex = page?.offset ?? 0; ; startIndex += COLLECTION_PAGE_SIZE) {
       const params = new URLSearchParams({
         ...query,
         startIndex: String(startIndex),
-        limit: String(COLLECTION_PAGE_SIZE),
+        limit: String(page?.limit ?? COLLECTION_PAGE_SIZE),
       });
       const response = await fetch(`${connection.serverUrl}${path}?${params.toString()}`, {
+        signal: options.signal ?? page?.signal,
         headers: {
           Authorization: buildAuthHeader({
             deviceId: connection.deviceId,
@@ -69,10 +72,11 @@ async function fetchAllPages<T>(
         },
       });
       if (!response.ok) return { ok: false, error: RemoteSourceMessage.invalidSession };
-      const page = parse(await readJson(response));
-      if (!page.ok) return page;
-      items.push(...page.value);
-      if (page.value.length < COLLECTION_PAGE_SIZE) return { ok: true, value: items };
+      const result = parse(await readJson(response));
+      if (!result.ok) return result;
+      items.push(...result.value);
+      if (page !== undefined || result.value.length < COLLECTION_PAGE_SIZE)
+        return { ok: true, value: items };
     }
   } catch {
     return { ok: false, error: RemoteSourceMessage.unreachable };
@@ -187,6 +191,7 @@ async function fetchTrackPage(
   });
   try {
     const response = await fetch(`${connection.serverUrl}/Items?${params.toString()}`, {
+      signal: page.signal,
       headers: {
         Authorization: buildAuthHeader({ deviceId: connection.deviceId, token: connection.token }),
       },
@@ -202,38 +207,50 @@ async function fetchTrackPage(
 
 export function fetchPlaylists(
   connection: JellyfinConnection,
+  signal?: AbortSignal,
 ): Promise<ParseResult<readonly PlaylistSummary[]>> {
   return fetchAllPages(
     connection,
     '/Items',
     { includeItemTypes: 'Playlist', recursive: 'true', userId: connection.userId },
     parsePlaylistsResponse,
+    { signal },
   );
 }
 
 export function fetchFavoriteTracks(
   connection: JellyfinConnection,
+  signal?: AbortSignal,
 ): Promise<ParseResult<readonly Track[]>> {
-  return fetchAllPages(connection, '/Items', favoriteItemsQuery(connection), (payload) =>
-    parseItemsResponse(payload, connection),
+  return fetchAllPages(
+    connection,
+    '/Items',
+    favoriteItemsQuery(connection),
+    (payload) => parseItemsResponse(payload, connection),
+    { signal },
   );
 }
 
 export function fetchFavoriteTrackIds(
   connection: JellyfinConnection,
+  signal?: AbortSignal,
 ): Promise<ParseResult<readonly string[]>> {
-  return fetchAllPages(connection, '/Items', favoriteItemsQuery(connection), parseItemIdsResponse);
+  return fetchAllPages(connection, '/Items', favoriteItemsQuery(connection), parseItemIdsResponse, {
+    signal,
+  });
 }
 
 export function fetchPlaylistTracks(
   connection: JellyfinConnection,
   playlistId: string,
+  page?: TrackPage,
 ): Promise<ParseResult<readonly Track[]>> {
   return fetchAllPages(
     connection,
     `/Playlists/${encodeURIComponent(playlistId)}/Items`,
     { userId: connection.userId },
     (payload) => parseItemsResponse(payload, connection),
+    { page },
   );
 }
 

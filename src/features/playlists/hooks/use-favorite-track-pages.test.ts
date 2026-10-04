@@ -54,8 +54,8 @@ describe('useFavoriteTrackPages', () => {
     // Then pages carry the same search and sort, append, and stop after a short page
     await waitFor(() => expect(result.current.tracks).toHaveLength(51));
     expect(requests).toEqual([
-      { offset: 0, limit: 50, query: 'night drive', sort: sortSelection },
-      { offset: 50, limit: 50, query: 'night drive', sort: sortSelection },
+      expect.objectContaining({ offset: 0, limit: 50, query: 'night drive', sort: sortSelection }),
+      expect.objectContaining({ offset: 50, limit: 50, query: 'night drive', sort: sortSelection }),
     ]);
     expect(result.current.hasMore).toBe(false);
   });
@@ -83,5 +83,41 @@ describe('useFavoriteTrackPages', () => {
     // Then the next request fills the gap left by the removed server item
     expect(requests[1]).toMatchObject({ offset: 49, limit: 50 });
     expect(result.current.tracks).toHaveLength(50);
+  });
+});
+
+describe('incremental Jellyfin playlist loading', () => {
+  it('loads another playlist page only when requested', async () => {
+    // Given a full first playlist page
+    const fetchPlaylistSpy = spyOn(
+      remotePlaylistsService,
+      'fetchPlaylistTracks',
+    ).mockImplementation(async (_source, _id, page) =>
+      page?.offset === 0 ? makeTracks(50) : [FIRST_PAGE_TRACK],
+    );
+    const { result, unmount } = renderHook(() =>
+      useFavoriteTrackPages({
+        playlistId: 'large',
+        isFocused: true,
+        query: '',
+        sortSelection: { sort: TrackSort.Alphabetical, direction: SortDirection.Ascending },
+      }),
+    );
+    await waitFor(() => expect(result.current.tracks).toHaveLength(50));
+    const initialRequests = fetchPlaylistSpy.mock.calls.length;
+
+    // When the user requests more tracks
+    await act(async () => result.current.loadMore());
+    await waitFor(() => expect(result.current.tracks).toHaveLength(51));
+    unmount();
+
+    // Then opening fetched one page and scrolling appended the second
+    expect(initialRequests).toBe(1);
+    expect(fetchPlaylistSpy).toHaveBeenLastCalledWith(
+      'jellyfin',
+      'large',
+      expect.objectContaining({ offset: 50, limit: 50 }),
+    );
+    fetchPlaylistSpy.mockRestore();
   });
 });

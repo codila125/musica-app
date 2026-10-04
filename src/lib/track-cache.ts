@@ -3,12 +3,16 @@ import { AppState } from 'react-native';
 import type { Track } from '@/shared/types/track';
 import { fetchLyricsForTrack } from './lyrics';
 import { trackStorageKey } from './track-storage-key';
+import { scheduleTrackTransfer } from './track-transfers';
 
 const CACHE_DIRECTORY_NAME = 'tracks';
 const DOWNLOAD_DIRECTORY_NAME = 'downloads';
 const DOWNLOAD_MANIFEST_NAME = 'downloads.json';
 const FALLBACK_EXTENSION = 'mp3';
+const MAX_CACHE_BYTES = 64 * 1024 * 1024;
+const cacheAccessTimes = new Map<string, number>();
 const inFlightCacheDownloads = new Map<string, Promise<string | null>>();
+const adoptedCacheDownloads = new Set<string>();
 const inFlightSavedDownloads = new Map<string, Promise<string | null>>();
 const cacheListeners = new Set<() => void>();
 const downloadedTrackListeners = new Set<() => void>();
@@ -194,7 +198,9 @@ export function cachedUri(track: Track): string | null {
   const downloaded = downloadedUri(track);
   if (downloaded) return downloaded;
   const file = cacheFileFor(track);
-  return file.exists ? file.uri : null;
+  if (!file.exists) return null;
+  cacheAccessTimes.set(file.name, Date.now());
+  return file.uri;
 }
 
 /** The private on-disk URI for a user-downloaded track, or null when absent. */
@@ -232,9 +238,13 @@ export function clearTrackCache(): void {
   const keepFileNames = new Set<string>();
   if (activeCachedFileName) keepFileNames.add(activeCachedFileName);
   for (const key of inFlightCacheDownloads.keys()) keepFileNames.add(`${key}.part`);
+  for (const key of adoptedCacheDownloads) keepFileNames.add(key);
 
   for (const entry of cacheDirectory().list()) {
-    if (entry instanceof File && !keepFileNames.has(entry.name)) entry.delete();
+    if (entry instanceof File && !keepFileNames.has(entry.name)) {
+      entry.delete();
+      cacheAccessTimes.delete(entry.name);
+    }
   }
   notifyTrackCacheChanged();
 }
@@ -257,10 +267,13 @@ async function downloadFile(
       await new File(track.uri).copy(partial, { overwrite: true });
     } else {
       // Android can leave a truncated file on failure; publish the sibling only after success.
-      await File.downloadFileAsync(track.uri, partial, {
-        idempotent: true,
-        signal,
-      });
+      await scheduleTrackTransfer(
+        async () => {
+          await File.downloadFileAsync(track.uri, partial, { idempotent: true, signal });
+          return partial.uri;
+        },
+        { signal, isOfflineSave: destination.uri.startsWith(downloadDirectory().uri) },
+      );
     }
     if (signal?.aborted) {
       if (partial.exists) partial.delete();
@@ -286,12 +299,21 @@ export function cacheTrack(
   if (existing) return Promise.resolve(existing);
 
   const key = fileNameFor(track);
+  const saved = inFlightSavedDownloads.get(key);
+  if (saved) return saved;
   return startSharedDownload(inFlightCacheDownloads, key, async () => {
+    const controller = new AbortController();
+    const cancel = (): void => {
+      if (!adoptedCacheDownloads.has(key)) controller.abort();
+    };
+    if (options.signal?.aborted) cancel();
+    options.signal?.addEventListener('abort', cancel, { once: true });
     const uri = await downloadFile(track, {
       partial: cachePartialFileFor(track),
       destination: cacheFileFor(track),
-      signal: options.signal,
+      signal: controller.signal,
     });
+    options.signal?.removeEventListener('abort', cancel);
     if (uri !== null) notifyTrackCacheChanged();
     return uri;
   });
@@ -315,10 +337,14 @@ export function downloadTrack(track: Track): Promise<string | null> {
 
   const key = fileNameFor(track);
   return startSharedDownload(inFlightSavedDownloads, key, async () => {
+    const pendingCache = inFlightCacheDownloads.get(key);
+    adoptedCacheDownloads.add(key);
+    const prefetchedUri = pendingCache ? await pendingCache : null;
     const uri = await downloadFile(
-      { ...track, uri: cachedUri(track) ?? track.uri },
+      { ...track, uri: prefetchedUri ?? cachedUri(track) ?? track.uri },
       { partial: downloadedPartialFileFor(track), destination: downloadedFileFor(track) },
     );
+    adoptedCacheDownloads.delete(key);
     if (uri !== null) {
       if (rememberDownloadedTrack(await trackWithLyrics(track))) {
         notifyDownloadedTracksChanged();
@@ -342,22 +368,41 @@ export function removeDownloadedTrack(track: Track): void {
   if (wasDownloaded || remaining.length !== tracks.length) notifyDownloadedTracksChanged();
 }
 
-/** Drops every cached track outside `keepTracks`, keeping the cache bounded. */
+/** Retains recent audio up to the byte budget, protecting active files and transfers. */
 export function pruneCache(keepTracks: readonly Track[]): void {
-  // Keep in-flight downloads too, so pruning cannot delete a `.part` file out
-  // from under a prefetch that is still running.
-  const keepFileNames = new Set(
-    keepTracks.flatMap((track) => [fileNameFor(track), `${fileNameFor(track)}.part`]),
+  const now = Date.now();
+  for (const track of keepTracks) cacheAccessTimes.set(fileNameFor(track), now);
+  const protectedNames = new Set<string>();
+  if (activeCachedFileName) protectedNames.add(activeCachedFileName);
+  for (const key of inFlightCacheDownloads.keys()) protectedNames.add(`${key}.part`);
+  for (const key of adoptedCacheDownloads) protectedNames.add(key);
+  const files = cacheDirectory()
+    .list()
+    .filter((entry): entry is File => entry instanceof File);
+  const presentNames = new Set(files.map((file) => file.name));
+  for (const name of cacheAccessTimes.keys()) {
+    if (!presentNames.has(name)) cacheAccessTimes.delete(name);
+  }
+  const complete = files.filter((file) => !file.name.endsWith('.part'));
+  let totalBytes = complete.reduce((total, file) => total + (file.size ?? 0), 0);
+  complete.sort(
+    (left, right) =>
+      (cacheAccessTimes.get(left.name) ?? left.modificationTime ?? 0) -
+      (cacheAccessTimes.get(right.name) ?? right.modificationTime ?? 0),
   );
-  if (activeCachedFileName) keepFileNames.add(activeCachedFileName);
-  for (const key of inFlightCacheDownloads.keys()) keepFileNames.add(`${key}.part`);
-
   let didDelete = false;
-  for (const entry of cacheDirectory().list()) {
-    if (entry instanceof File && !keepFileNames.has(entry.name)) {
-      entry.delete();
-      didDelete = true;
-    }
+  for (const file of files.filter((file) => file.name.endsWith('.part'))) {
+    if (protectedNames.has(file.name)) continue;
+    file.delete();
+    didDelete = true;
+  }
+  for (const file of complete) {
+    if (totalBytes <= MAX_CACHE_BYTES) break;
+    if (protectedNames.has(file.name)) continue;
+    totalBytes -= file.size ?? 0;
+    file.delete();
+    cacheAccessTimes.delete(file.name);
+    didDelete = true;
   }
   if (didDelete) notifyTrackCacheChanged();
 }

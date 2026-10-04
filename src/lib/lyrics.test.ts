@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
 import type { Track } from '@/shared/types/track';
-
 import { fetchLyrics, fetchLyricsForTrack, parseLyricsResponse } from './lyrics';
+
+beforeEach(() => notifySourceAvailabilityChanged());
 
 const originalFetch = globalThis.fetch;
 

@@ -53,23 +53,31 @@ export async function fetchAudioAssets(
 export async function fetchAudioAssetsByIds(
   assetIds: readonly string[],
 ): Promise<readonly AudioAssetRecord[]> {
-  try {
-    const results = await Promise.all(
-      assetIds.map(async (id) => {
-        const asset = new Asset(id);
-        const info = await asset.getInfo();
-        if (info.mediaType !== MediaType.AUDIO) return null;
-        return toAudioAssetRecord(asset.id, info);
-      }),
-    );
-
-    return results.flatMap((record) => (record ? [record] : []));
-  } catch {
-    // Saved favorites can outlive assets deleted outside the app; the query omits stale ids.
-    const recordsById = new Map((await fetchAudioAssets()).map((record) => [record.id, record]));
-    return assetIds.flatMap((id) => {
-      const record = recordsById.get(id);
-      return record ? [record] : [];
-    });
+  const results = await Promise.allSettled(
+    assetIds.map(async (id) => {
+      const info = await new Asset(id).getInfo();
+      return info.mediaType === MediaType.AUDIO ? toAudioAssetRecord(id, info) : null;
+    }),
+  );
+  for (const result of results) {
+    if (result.status === 'rejected')
+      console.warn('Could not resolve a saved audio asset', result.reason);
   }
+  return results.flatMap((result) =>
+    result.status === 'fulfilled' && result.value ? [result.value] : [],
+  );
+}
+
+export async function fetchAudioAssetMetadata(
+  page: AudioAssetPage = {},
+): Promise<readonly Omit<AudioAssetRecord, 'uri'>[]> {
+  const query = new Query().eq(AssetField.MEDIA_TYPE, MediaType.AUDIO);
+  if (page.offset !== undefined) query.offset(page.offset);
+  if (page.limit !== undefined) query.limit(page.limit);
+  const metadata = await query.exeForMetadata();
+  return metadata.map((asset) => ({
+    id: asset.id,
+    filename: asset.filename ?? '',
+    durationMs: asset.duration ?? undefined,
+  }));
 }

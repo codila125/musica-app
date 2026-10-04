@@ -30,6 +30,7 @@ export type RemoteSourceAdapter<C extends RemoteConnectionBase> = {
 
 /** A slice of a track listing, for lazy scroll paging. */
 export type TrackPage = {
+  readonly signal?: AbortSignal;
   readonly offset: number;
   readonly limit: number;
   readonly query?: string;

@@ -4,12 +4,15 @@ import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
-import { fetchAudioAssets } from '@/lib/media-library';
+import {
+  fetchAudioAssetMetadata,
+  fetchAudioAssets,
+  fetchAudioAssetsByIds,
+} from '@/lib/media-library';
 import { loadConnection } from '@/lib/secure-credentials';
 import { TRACK_PAGE_SIZE, type TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
-import { filterTracksByQuery } from '@/shared/utils/filter-tracks-by-query';
 
 import { toTracks } from '../library.service';
 import type { MusicSource } from '../library.types';
@@ -68,6 +71,7 @@ export function useTrackPages(
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
 
+  const requestControllerRef = useRef<AbortController | null>(null);
   const offsetRef = useRef(0);
   const loadingRef = useRef(false);
   // Identifies the current source load; a page that resolves after the source
@@ -99,12 +103,17 @@ export function useTrackPages(
 
           const endOffset = page.offset + page.limit;
           while (searchCache.matchingTracks.length < endOffset && searchCache.hasMoreSource) {
-            const assets = await fetchAudioAssets({
+            const assets = await fetchAudioAssetMetadata({
               offset: searchCache.sourceOffset,
               limit: TRACK_PAGE_SIZE,
             });
             if (localSearchCacheRef.current !== searchCache) return { ok: true, tracks: [] };
-            searchCache.matchingTracks.push(...filterTracksByQuery(toTracks(assets), query));
+            const matchingIds = assets
+              .filter((asset) => asset.filename.toLowerCase().includes(query))
+              .map((asset) => asset.id);
+            const matches = await fetchAudioAssetsByIds(matchingIds);
+            if (localSearchCacheRef.current !== searchCache) return { ok: true, tracks: [] };
+            searchCache.matchingTracks.push(...toTracks(matches));
             searchCache.sourceOffset += assets.length;
             searchCache.hasMoreSource = assets.length === TRACK_PAGE_SIZE;
           }
@@ -116,6 +125,7 @@ export function useTrackPages(
         }
         return { ok: true, tracks: await fetchRemotePage(source, page) };
       } catch (error) {
+        if (page.signal?.aborted) return { ok: true, tracks: [] };
         console.warn('Track page load failed', error);
         return { ok: false, message: PAGE_LOAD_ERROR };
       }
@@ -144,6 +154,8 @@ export function useTrackPages(
   );
 
   useEffect(() => {
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
     const token = `${++loadSequenceRef.current}:${reloadToken}`;
     loadTokenRef.current = token;
     localSearchCacheRef.current = null;
@@ -159,7 +171,10 @@ export function useTrackPages(
         loadingRef.current = false;
         return;
       }
-      const result = await fetchPage(activeSource, buildPage(activeSource, 0));
+      const result = await fetchPage(activeSource, {
+        ...buildPage(activeSource, 0),
+        signal: controller.signal,
+      });
       if (loadTokenRef.current !== token) {
         return;
       }
@@ -177,6 +192,7 @@ export function useTrackPages(
       loadingRef.current = false;
     })();
     return () => {
+      controller.abort();
       loadTokenRef.current = '';
       localSearchCacheRef.current = null;
     };
@@ -190,7 +206,10 @@ export function useTrackPages(
     const token = loadTokenRef.current;
     setIsLoadingMore(true);
     void (async () => {
-      const result = await fetchPage(activeSource, buildPage(activeSource, offsetRef.current));
+      const result = await fetchPage(activeSource, {
+        ...buildPage(activeSource, offsetRef.current),
+        signal: requestControllerRef.current?.signal,
+      });
       if (loadTokenRef.current !== token) {
         return;
       }

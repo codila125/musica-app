@@ -9,19 +9,25 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
 import { cachedUri, markCachedTrackActive } from '@/lib/track-cache';
 import { createTrackPrefetcher } from '@/lib/track-prefetch';
+import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
-
 import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
 import { tracksToPrefetch } from './prefetch.service';
+import {
+  getPrefetchEnabled,
+  loadPrefetchEnabled,
+  subscribeToPrefetchPreference,
+} from './prefetch-preferences';
 import { moveTrackNext, moveUpcomingTrack, removeUpcomingTrack, stepQueue } from './queue.service';
 import { shuffleTracks } from './shuffle.service';
 
 /** How many tracks ahead of the current one are downloaded in the background. */
-const PREFETCH_COUNT = 2;
+const PREFETCH_COUNT = 1;
 const EMPTY_TRACKS: readonly Track[] = [];
 
 export type PlayerSourceKey = string | null;
@@ -89,6 +95,17 @@ function tracksMatch(left: readonly Track[], right: readonly Track[]): boolean {
 }
 
 export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
+  const isPrefetchNetwork = usePrefetchNetwork();
+  const isPrefetchEnabled = useSyncExternalStore(
+    subscribeToPrefetchPreference,
+    getPrefetchEnabled,
+    getPrefetchEnabled,
+  );
+  useEffect(() => {
+    void loadPrefetchEnabled().catch((error: unknown) =>
+      console.warn('Failed to load prefetch preference', error),
+    );
+  }, []);
   const player = useAudioPlayer(null, { updateInterval: 500 });
   const status = useAudioPlayerStatus(player);
   const prefetcher = useMemo(() => createTrackPrefetcher(), []);
@@ -350,10 +367,21 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
 
   useEffect(() => {
     const ahead = currentTrack
-      ? tracksToPrefetch(activeQueue, currentTrack.id, PREFETCH_COUNT)
+      ? tracksToPrefetch(activeQueue, currentTrack.id, {
+          count: PREFETCH_COUNT,
+          playbackMode: activePlaybackMode,
+          isAllowed: isPrefetchEnabled && isPrefetchNetwork,
+        })
       : EMPTY_TRACKS;
     prefetcher.update(currentTrack, ahead);
-  }, [activeQueue, currentTrack, prefetcher]);
+  }, [
+    activePlaybackMode,
+    activeQueue,
+    currentTrack,
+    isPrefetchEnabled,
+    isPrefetchNetwork,
+    prefetcher,
+  ]);
 
   useEffect(() => () => prefetcher.stop(), [prefetcher]);
 

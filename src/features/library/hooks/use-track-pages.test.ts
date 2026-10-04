@@ -19,6 +19,19 @@ type AudioPageOptions = {
 };
 
 mock.module('@/lib/media-library', () => ({
+  fetchAudioAssetsByIds: async (ids: readonly string[]) =>
+    audioAssets.filter((asset) => ids.includes(asset.id)),
+  fetchAudioAssetMetadata: async (options: AudioPageOptions = {}) => {
+    requestedAudioPages.push(options);
+    if (options.offset === pendingAudioPageOffset)
+      await new Promise<void>((resolve) => {
+        releasePendingAudioPage = resolve;
+      });
+    return audioAssets.slice(
+      options.offset ?? 0,
+      (options.offset ?? 0) + (options.limit ?? audioAssets.length),
+    );
+  },
   fetchAudioAssets: async (
     options: AudioPageOptions = {},
   ): Promise<readonly AudioAssetRecord[]> => {
@@ -428,5 +441,33 @@ describe('useTrackPages', () => {
 
     // Then the remote request contains the search term
     expect(new URL(requestedUrl).searchParams.get('SearchTerm')).toBe('night drive');
+  });
+});
+
+describe('remote request cancellation', () => {
+  it('aborts the previous HTTP request when the search changes', async () => {
+    // Given a pending Jellyfin search
+    savedConnection = makeJellyfinConnection();
+    let firstSignal: AbortSignal | null | undefined;
+    globalThis.fetch = Object.assign(
+      async (_input: RequestInfo | URL, options?: RequestInit) => {
+        firstSignal ??= options?.signal;
+        return new Promise<Response>(() => {});
+      },
+      { preconnect: originalFetch.preconnect },
+    );
+    const { rerender, unmount } = renderHook(
+      ({ query }) => useTrackPages('jellyfin', undefined, query),
+      { initialProps: { query: 'first' } },
+    );
+    await waitFor(() => expect(firstSignal).toBeDefined());
+
+    // When a new search replaces it
+    rerender({ query: 'second' });
+    const wasAborted = firstSignal?.aborted;
+    unmount();
+
+    // Then the old request stops consuming server resources
+    expect(wasAborted).toBe(true);
   });
 });

@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { TRACK_PAGE_SIZE, type TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
-import { fetchFavoriteTracksPage } from '../remote-playlists.service';
+import { fetchFavoriteTracksPage, fetchPlaylistTracks } from '../remote-playlists.service';
 
 type FavoriteTrackPagesOptions = {
+  readonly playlistId?: string;
   readonly isFocused: boolean;
   readonly query: string;
   readonly sortSelection: SortSelection;
@@ -27,6 +28,7 @@ function errorMessage(error: unknown): string {
 }
 
 export function useFavoriteTrackPages({
+  playlistId,
   isFocused,
   query,
   sortSelection,
@@ -37,6 +39,7 @@ export function useFavoriteTrackPages({
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const controllerRef = useRef<AbortController | null>(null);
   const tracksRef = useRef<readonly Track[]>([]);
   const offsetRef = useRef(0);
   const loadingRef = useRef(false);
@@ -53,7 +56,17 @@ export function useFavoriteTrackPages({
     [normalizedQuery, sortSelection.direction, sortSelection.sort],
   );
 
+  const fetchPage = useCallback(
+    (page: TrackPage): Promise<readonly Track[]> =>
+      playlistId === undefined
+        ? fetchFavoriteTracksPage(page)
+        : fetchPlaylistTracks('jellyfin', playlistId, page),
+    [playlistId],
+  );
+
   useEffect(() => {
+    const controller = new AbortController();
+    controllerRef.current = controller;
     const token = `${++loadSequenceRef.current}:${reloadToken}`;
     loadTokenRef.current = token;
     tracksRef.current = [];
@@ -69,7 +82,7 @@ export function useFavoriteTrackPages({
       return;
     }
 
-    void fetchFavoriteTracksPage(buildPage(0))
+    void fetchPage({ ...buildPage(0), signal: controller.signal })
       .then((page) => {
         if (loadTokenRef.current !== token) return;
         tracksRef.current = page;
@@ -87,16 +100,17 @@ export function useFavoriteTrackPages({
         }
       });
     return () => {
+      controller.abort();
       loadTokenRef.current = '';
     };
-  }, [buildPage, isFocused, reloadToken]);
+  }, [buildPage, fetchPage, isFocused, reloadToken]);
 
   const loadMore = useCallback((): void => {
     if (!isFocused || !hasMore || loadingRef.current) return;
     const token = loadTokenRef.current;
     loadingRef.current = true;
     setIsLoadingMore(true);
-    void fetchFavoriteTracksPage(buildPage(offsetRef.current))
+    void fetchPage({ ...buildPage(offsetRef.current), signal: controllerRef.current?.signal })
       .then((page) => {
         if (loadTokenRef.current !== token) return;
         tracksRef.current = [...tracksRef.current, ...page];
@@ -113,17 +127,22 @@ export function useFavoriteTrackPages({
           setIsLoadingMore(false);
         }
       });
-  }, [buildPage, hasMore, isFocused]);
+  }, [buildPage, fetchPage, hasMore, isFocused]);
 
   const retry = useCallback((): void => setReloadToken((current) => current + 1), []);
-  const removeTrack = useCallback((trackId: string): void => {
-    const nextTracks = tracksRef.current.filter((track) => track.id !== trackId);
-    const removedCount = tracksRef.current.length - nextTracks.length;
-    if (removedCount === 0) return;
-    tracksRef.current = nextTracks;
-    offsetRef.current = Math.max(0, offsetRef.current - removedCount);
-    setTracks(nextTracks);
-  }, []);
+  const removeTrack = useCallback(
+    (trackId: string): void => {
+      const nextTracks = tracksRef.current.filter(
+        (track) => (playlistId ? track.playlistEntryId : track.id) !== trackId,
+      );
+      const removedCount = tracksRef.current.length - nextTracks.length;
+      if (removedCount === 0) return;
+      tracksRef.current = nextTracks;
+      offsetRef.current = Math.max(0, offsetRef.current - removedCount);
+      setTracks(nextTracks);
+    },
+    [playlistId],
+  );
 
   return { tracks, isLoading, isLoadingMore, hasMore, error, retry, loadMore, removeTrack };
 }

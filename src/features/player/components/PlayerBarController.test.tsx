@@ -112,6 +112,6 @@ describe('PlayerBarController', () => {
 
     // Then the progress updates while the static queue rows do not rerender
     expect(screen.getByText('0:13')).toBeTruthy();
-    expect(artworkSpy.mock.calls.length).toBe(initialArtworkRenderCount + 1);
+    expect(artworkSpy.mock.calls.length).toBe(initialArtworkRenderCount);
   });
 });

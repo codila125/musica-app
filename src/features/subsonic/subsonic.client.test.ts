@@ -389,3 +389,27 @@ describe('playlist mutations', () => {
     expect(new URL(requestedUrl).searchParams.get('id')).toBe('song-1');
   });
 });
+
+describe('collection cancellation', () => {
+  it('forwards cancellation to a playlist request', async () => {
+    // Given a collection request with a cancellation signal
+    const controller = new AbortController();
+    let requestSignal: AbortSignal | null | undefined;
+    globalThis.fetch = Object.assign(
+      async (_input: RequestInfo | URL, options?: RequestInit) => {
+        requestSignal = options?.signal;
+        return new Response(
+          JSON.stringify({ 'subsonic-response': { status: 'ok', playlist: { entry: [] } } }),
+        );
+      },
+      { preconnect: originalFetch.preconnect },
+    );
+
+    // When the playlist is fetched
+    await fetchPlaylistTracks(makeConnection(), 'playlist', controller.signal);
+    controller.abort();
+
+    // Then the native request carries the signal
+    expect(requestSignal?.aborted).toBe(true);
+  });
+});

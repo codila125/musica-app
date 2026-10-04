@@ -35,11 +35,14 @@ async function requestSubsonic<T>(
   auth: { readonly username: string; readonly token: string; readonly salt: string },
   query: Readonly<Record<string, string>>,
   parse: (payload: unknown) => ParseResult<T>,
+  signal?: AbortSignal,
 ): Promise<ParseResult<T>> {
   const params = new URLSearchParams(buildAuthParams(auth));
   for (const [key, value] of Object.entries(query)) params.set(key, value);
   try {
-    const response = await fetch(`${serverUrl}/rest/${method}.view?${params.toString()}`);
+    const response = await fetch(`${serverUrl}/rest/${method}.view?${params.toString()}`, {
+      signal,
+    });
     if (!response.ok) return { ok: false, error: RemoteSourceMessage.invalidSession };
     return parse(await readJson(response));
   } catch {
@@ -96,11 +99,13 @@ export async function fetchSongs(
       albumCount: '0',
     },
     (payload) => parseSongsResponse(payload, connection),
+    page.signal,
   );
 }
 
 export function fetchPlaylists(
   connection: SubsonicConnection,
+  signal?: AbortSignal,
 ): Promise<ParseResult<readonly PlaylistSummary[]>> {
   return requestSubsonic(
     connection.serverUrl,
@@ -108,12 +113,14 @@ export function fetchPlaylists(
     connectionAuth(connection),
     {},
     parsePlaylistsResponse,
+    signal,
   );
 }
 
 export function fetchPlaylistTracks(
   connection: SubsonicConnection,
   playlistId: string,
+  signal?: AbortSignal,
 ): Promise<ParseResult<readonly Track[]>> {
   return requestSubsonic(
     connection.serverUrl,
@@ -121,11 +128,13 @@ export function fetchPlaylistTracks(
     connectionAuth(connection),
     { id: playlistId },
     (payload) => parsePlaylistResponse(payload, connection),
+    signal,
   );
 }
 
 export function fetchFavoriteTracks(
   connection: SubsonicConnection,
+  signal?: AbortSignal,
 ): Promise<ParseResult<readonly Track[]>> {
   return requestSubsonic(
     connection.serverUrl,
@@ -133,11 +142,13 @@ export function fetchFavoriteTracks(
     connectionAuth(connection),
     {},
     (payload) => parseStarredTracksResponse(payload, connection),
+    signal,
   );
 }
 
 export function fetchFavoriteTrackIds(
   connection: SubsonicConnection,
+  signal?: AbortSignal,
 ): Promise<ParseResult<readonly string[]>> {
   return requestSubsonic(
     connection.serverUrl,
@@ -145,6 +156,7 @@ export function fetchFavoriteTrackIds(
     connectionAuth(connection),
     {},
     parseStarredTrackIdsResponse,
+    signal,
   );
 }
 

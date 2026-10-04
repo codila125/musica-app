@@ -39,6 +39,7 @@ function errorMessage(error: unknown): string {
 async function loadCollectionData(
   source: MusicSource | null,
   options: UsePlaylistCollectionsOptions,
+  signal?: AbortSignal,
 ): Promise<CollectionData> {
   if (source === null) return { playlists: [], favoriteIds: [] };
   if (source === 'local') {
@@ -48,8 +49,10 @@ async function loadCollectionData(
     };
   }
   const [playlists, favoriteIds] = await Promise.all([
-    options.includePlaylists === false ? Promise.resolve([]) : fetchPlaylists(source),
-    options.includeFavoriteIds === false ? Promise.resolve([]) : fetchFavoriteTrackIds(source),
+    options.includePlaylists === false ? Promise.resolve([]) : fetchPlaylists(source, signal),
+    options.includeFavoriteIds === false
+      ? Promise.resolve([])
+      : fetchFavoriteTrackIds(source, signal),
   ]);
   return { playlists, favoriteIds };
 }
@@ -66,10 +69,14 @@ export function usePlaylistCollections(
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const loadTokenRef = useRef(0);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const refresh = useCallback(
     (refreshOptions: UsePlaylistCollectionsOptions = {}): void => {
       if (!isFocused) return;
+      controllerRef.current?.abort();
+      const controller = new AbortController();
+      controllerRef.current = controller;
       const loadToken = ++loadTokenRef.current;
       const loadPlaylists = refreshOptions.includePlaylists ?? includePlaylists;
       const loadFavoriteIds = refreshOptions.includeFavoriteIds ?? includeFavoriteIds;
@@ -79,10 +86,14 @@ export function usePlaylistCollections(
       }
       setError(null);
       setIsLoading(source !== null && source !== 'local' && (loadPlaylists || loadFavoriteIds));
-      void loadCollectionData(source, {
-        includePlaylists: loadPlaylists,
-        includeFavoriteIds: loadFavoriteIds,
-      })
+      void loadCollectionData(
+        source,
+        {
+          includePlaylists: loadPlaylists,
+          includeFavoriteIds: loadFavoriteIds,
+        },
+        controller.signal,
+      )
         .then((data) => {
           if (loadTokenRef.current !== loadToken) return;
           if (loadPlaylists) setPlaylists(data.playlists);
@@ -101,6 +112,7 @@ export function usePlaylistCollections(
   useEffect(() => {
     refresh();
     return () => {
+      controllerRef.current?.abort();
       loadTokenRef.current += 1;
     };
   }, [refresh]);

@@ -349,16 +349,17 @@ describe('track cache subscriptions', () => {
 });
 
 describe('pruneCache', () => {
-  it('notifies subscribers when pruning removes an unused cached track', async () => {
+  it('notifies subscribers when pruning removes an oversized cached track', async () => {
     // Given an audio file in cache and a subscriber
     resetFileSystem();
     await cacheTrack(TRACK);
+    Object.defineProperty([...fakeFiles.values()][0], 'size', { value: 70 * 1024 * 1024 });
     let changeCount = 0;
     const unsubscribe = subscribeToTrackCache(() => {
       changeCount += 1;
     });
 
-    // When the cache removes tracks outside the playback queue
+    // When the cache evicts audio above its byte budget
     pruneCache([]);
     unsubscribe();
 

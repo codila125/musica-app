@@ -1,6 +1,6 @@
 import { GlassView } from 'expo-glass-effect';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DownloadButton } from '@/features/offline/components/DownloadButton';
 import type { TrackDownloadAction } from '@/features/offline/offline.types';
@@ -10,10 +10,9 @@ import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
-import { formatDuration } from '@/shared/utils/format-duration';
 import type { PlaybackMode } from '../player.service';
 import { LyricsPanel } from './LyricsPanel';
-import { PlayerProgress } from './PlayerProgress';
+import { PlaybackProgress } from './PlaybackProgress';
 import { ShuffleButton } from './ShuffleButton';
 import { SHUFFLE_BUTTON_SIZE } from './shuffle-button.types';
 import { UpNextPanel } from './UpNextPanel';
@@ -21,8 +20,9 @@ import { UpNextPanel } from './UpNextPanel';
 export type PlayerBarProps = {
   readonly track: Track;
   readonly isPlaying: boolean;
-  readonly currentTime: number;
-  readonly duration: number;
+  readonly currentTime?: number;
+  readonly duration?: number;
+  readonly progress?: ReactElement;
   readonly hasNext: boolean;
   readonly hasPrevious: boolean;
   readonly isLiked?: boolean;
@@ -43,8 +43,9 @@ export type PlayerBarProps = {
 export function PlayerBar({
   track,
   isPlaying,
-  currentTime,
-  duration,
+  currentTime = 0,
+  duration = 0,
+  progress,
   hasNext,
   hasPrevious,
   isLiked,
@@ -62,14 +63,12 @@ export function PlayerBar({
   downloadAction,
 }: PlayerBarProps) {
   const theme = useTheme();
-  const [pendingSeek, setPendingSeek] = useState<number | null>(null);
   const [expandedPanel, setExpandedPanel] = useState<'lyrics' | 'queue' | null>(null);
   const [isQueueDragging, setIsQueueDragging] = useState(false);
   const [queueDragPositionY, setQueueDragPositionY] = useState<number | null>(null);
   const [queueAutoScrollOffset, setQueueAutoScrollOffset] = useState(0);
   const [lyrics, setLyrics] = useState<string | null | undefined>(track.lyrics);
   const [isLoadingLyrics, setIsLoadingLyrics] = useState(false);
-  const pendingSeekRef = useRef<number | null>(null);
   const trackIdRef = useRef(track.id);
   const isLyricsExpanded = expandedPanel === 'lyrics';
   const isPanelExpanded = expandedPanel !== null;
@@ -77,8 +76,6 @@ export function PlayerBar({
   useEffect(() => {
     if (trackIdRef.current === track.id) return;
     trackIdRef.current = track.id;
-    pendingSeekRef.current = null;
-    setPendingSeek(null);
     setExpandedPanel(null);
     setIsQueueDragging(false);
     setQueueDragPositionY(null);
@@ -91,8 +88,9 @@ export function PlayerBar({
     if (expandedPanel !== 'lyrics' || lyrics !== undefined) return;
 
     let isActive = true;
+    const controller = new AbortController();
     setIsLoadingLyrics(true);
-    void fetchLyricsForTrack(track).then((loadedLyrics) => {
+    void fetchLyricsForTrack(track, { signal: controller.signal }).then((loadedLyrics) => {
       if (!isActive) return;
       setLyrics(loadedLyrics);
       setIsLoadingLyrics(false);
@@ -100,20 +98,9 @@ export function PlayerBar({
 
     return () => {
       isActive = false;
+      controller.abort();
     };
   }, [expandedPanel, lyrics, track]);
-
-  function handleProgressChange(seconds: number): void {
-    pendingSeekRef.current = seconds;
-    setPendingSeek(seconds);
-  }
-
-  function handleProgressChangeFinished(): void {
-    const seconds = pendingSeekRef.current;
-    pendingSeekRef.current = null;
-    setPendingSeek(null);
-    if (seconds !== null) onSeek(seconds);
-  }
 
   const handleQueueDragStateChange = useCallback((isDragging: boolean): void => {
     setIsQueueDragging(isDragging);
@@ -139,7 +126,6 @@ export function PlayerBar({
     [onSelectQueueTrack],
   );
 
-  const displayedCurrentTime = pendingSeek ?? currentTime;
   const upcomingTracks = useMemo(() => {
     const currentTrackIndex = queueTracks?.findIndex((queuedTrack) => queuedTrack.id === track.id);
     return !queueTracks || currentTrackIndex === undefined || currentTrackIndex === -1
@@ -312,23 +298,14 @@ export function PlayerBar({
             </Pressable>
           </View>
         ) : null}
-        <ThemedText testID="playback-start-time" type="small" themeColor="textSecondary">
-          {formatDuration(displayedCurrentTime * 1000)}
-        </ThemedText>
-        <PlayerProgress
-          value={currentTime}
-          maximumValue={Math.max(duration, 1)}
-          disabled={duration <= 0}
-          minimumTrackTintColor={theme.text}
-          maximumTrackTintColor={theme.textSecondary}
-          thumbTintColor={theme.text}
-          onValueChange={handleProgressChange}
-          onValueChangeFinished={handleProgressChangeFinished}
-          style={styles.slider}
-        />
-        <ThemedText type="small" themeColor="textSecondary">
-          {formatDuration(duration * 1000)}
-        </ThemedText>
+        {progress ?? (
+          <PlaybackProgress
+            currentTime={currentTime}
+            duration={duration}
+            trackId={track.id}
+            onSeek={onSeek}
+          />
+        )}
         {downloadAction ? (
           <View testID="download-control" style={styles.downloadControl}>
             <DownloadButton {...downloadAction} />
@@ -396,10 +373,6 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     marginTop: Spacing.three,
     minHeight: 24,
-  },
-  slider: {
-    flex: 1,
-    height: 24,
   },
   queueControl: {
     marginRight: Spacing.two,

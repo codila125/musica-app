@@ -20,6 +20,7 @@ let constructedAssetIds: string[] = [];
 let queryLimit: number | null = null;
 let queryOffset: number | null = null;
 let queryExecutions = 0;
+let metadata = [{ id: 'lightweight', filename: 'lightweight.mp3', duration: 1000 }];
 
 class FakeExpoAsset {
   constructor(readonly id: string) {
@@ -48,6 +49,10 @@ class FakeQuery {
     return this;
   }
 
+  async exeForMetadata() {
+    return metadata;
+  }
+
   async exe(): Promise<readonly FakeAssetRecord[]> {
     queryExecutions += 1;
     return assets;
@@ -65,8 +70,13 @@ mock.module('expo-media-library', () => ({
   }),
 }));
 
-const { fetchAudioAssets, fetchAudioAssetsByIds, getAudioPermission, requestAudioPermission } =
-  await import('./media-library');
+const {
+  fetchAudioAssetMetadata,
+  fetchAudioAssets,
+  fetchAudioAssetsByIds,
+  getAudioPermission,
+  requestAudioPermission,
+} = await import('./media-library');
 
 beforeEach(() => {
   permissionGranted = false;
@@ -208,6 +218,8 @@ describe('media library', () => {
       },
     ];
 
+    assetInfoById = new Map([['asset-1', await assets[0].getInfo()]]);
+
     // When the saved favorite ids are resolved
     const records = await fetchAudioAssetsByIds(['asset-1', 'asset-deleted']);
 
@@ -220,6 +232,20 @@ describe('media library', () => {
         durationMs: 60_000,
       },
     ]);
-    expect(queryExecutions).toBe(1);
+    expect(queryExecutions).toBe(0);
+  });
+});
+
+describe('lightweight audio search', () => {
+  it('returns search metadata without resolving asset files', async () => {
+    // Given lightweight metadata available from the native query
+    metadata = [{ id: 'lightweight', filename: 'lightweight.mp3', duration: 1000 }];
+
+    // When search metadata is requested
+    const result = await fetchAudioAssetMetadata({ offset: 0, limit: 50 });
+
+    // Then it returns the searchable fields without running the full asset query
+    expect(result).toEqual([{ id: 'lightweight', filename: 'lightweight.mp3', durationMs: 1000 }]);
+    expect(queryExecutions).toBe(0);
   });
 });

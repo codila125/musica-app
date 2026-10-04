@@ -1,4 +1,5 @@
 import type { Track } from '@/shared/types/track';
+import { readCachedLyrics } from './lyrics-cache';
 
 const LRCLIB_ENDPOINT = 'https://lrclib.net/api/get';
 const LRCLIB_SEARCH_ENDPOINT = 'https://lrclib.net/api/search';
@@ -58,15 +59,17 @@ export function parseLyricsResponse(payload: unknown): string | null {
 async function fetchLyricsPayload(
   uri: string,
   headers?: Readonly<Record<string, string>>,
+  signal?: AbortSignal,
 ): Promise<unknown | null> {
+  if (signal?.aborted) return null;
   try {
-    const response = headers ? await fetch(uri, { headers }) : await fetch(uri);
+    const response = await fetch(uri, { headers, signal });
     if (!response.ok) return null;
 
     const contentType = response.headers.get('content-type') ?? '';
     return contentType.includes('json') ? await response.json() : await response.text();
   } catch (error) {
-    console.warn('Failed to fetch lyrics', error);
+    if (!signal?.aborted) console.warn('Failed to fetch lyrics', error);
     return null;
   }
 }
@@ -74,8 +77,9 @@ async function fetchLyricsPayload(
 async function fetchLyricsResponse(
   uri: string,
   headers?: Readonly<Record<string, string>>,
+  signal?: AbortSignal,
 ): Promise<string | null> {
-  const payload = await fetchLyricsPayload(uri, headers);
+  const payload = await fetchLyricsPayload(uri, headers, signal);
   return payload === null ? null : parseLyricsResponse(payload);
 }
 
@@ -94,8 +98,12 @@ function lrclibUri(track: Track): string {
   return `${LRCLIB_ENDPOINT}?${parameters.toString()}`;
 }
 
-async function fetchLrclibLyrics(track: Track): Promise<string | null> {
-  const payload = await fetchLyricsPayload(lrclibUri(track), { 'Lrclib-Client': LRCLIB_CLIENT });
+async function fetchLrclibLyrics(track: Track, signal?: AbortSignal): Promise<string | null> {
+  const payload = await fetchLyricsPayload(
+    lrclibUri(track),
+    { 'Lrclib-Client': LRCLIB_CLIENT },
+    signal,
+  );
   return hasMatchingArtist(payload, track) ? parseLyricsResponse(payload) : null;
 }
 
@@ -142,26 +150,46 @@ function parseLrclibSearchResponse(payload: unknown, track: Track): string | nul
   return parseLyricsResponse(match);
 }
 
-async function fetchLrclibSearchLyrics(track: Track): Promise<string | null> {
-  const payload = await fetchLyricsPayload(lrclibSearchUri(track), {
-    'Lrclib-Client': LRCLIB_CLIENT,
-  });
+async function fetchLrclibSearchLyrics(track: Track, signal?: AbortSignal): Promise<string | null> {
+  const payload = await fetchLyricsPayload(
+    lrclibSearchUri(track),
+    {
+      'Lrclib-Client': LRCLIB_CLIENT,
+    },
+    signal,
+  );
   return payload === null ? null : parseLrclibSearchResponse(payload, track);
 }
 
-export async function fetchLyricsForTrack(track: Track): Promise<string | null> {
+async function loadLyricsForTrack(track: Track, signal: AbortSignal): Promise<string | null> {
   const localLyrics = nonEmptyText(track.lyrics);
   if (localLyrics !== null) return localLyrics;
 
   if (track.lyricsUri) {
-    const serverLyrics = await fetchLyrics(track.lyricsUri);
+    const serverLyrics = await fetchLyricsResponse(track.lyricsUri, undefined, signal);
     if (serverLyrics !== null) return serverLyrics;
   }
 
   if (nonEmptyText(track.artist) !== null) {
-    const lyrics = await fetchLrclibLyrics(track);
+    const lyrics = await fetchLrclibLyrics(track, signal);
     if (lyrics !== null) return lyrics;
   }
   if (nonEmptyText(track.title) === null) return null;
-  return fetchLrclibSearchLyrics(track);
+  return fetchLrclibSearchLyrics(track, signal);
+}
+
+export function fetchLyricsForTrack(
+  track: Track,
+  options: { readonly signal?: AbortSignal } = {},
+): Promise<string | null> {
+  const local = nonEmptyText(track.lyrics);
+  if (local !== null) return Promise.resolve(local);
+  const key = JSON.stringify([
+    track.uri,
+    track.title,
+    track.artist,
+    track.durationMs,
+    track.lyricsUri,
+  ]);
+  return readCachedLyrics(key, (signal) => loadLyricsForTrack(track, signal), options.signal);
 }
