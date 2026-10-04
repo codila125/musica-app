@@ -103,6 +103,7 @@ export function useTrackPages(
               offset: searchCache.sourceOffset,
               limit: TRACK_PAGE_SIZE,
             });
+            if (localSearchCacheRef.current !== searchCache) return { ok: true, tracks: [] };
             searchCache.matchingTracks.push(...filterTracksByQuery(toTracks(assets), query));
             searchCache.sourceOffset += assets.length;
             searchCache.hasMoreSource = assets.length === TRACK_PAGE_SIZE;
@@ -175,6 +176,10 @@ export function useTrackPages(
       setIsLoading(false);
       loadingRef.current = false;
     })();
+    return () => {
+      loadTokenRef.current = '';
+      localSearchCacheRef.current = null;
+    };
   }, [activeSource, buildPage, fetchPage, reloadToken]);
 
   const loadMore = useCallback(() => {

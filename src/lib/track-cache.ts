@@ -272,7 +272,7 @@ export function downloadTrack(track: Track): Promise<string | null> {
   const key = fileNameFor(track);
   return startSharedDownload(inFlightSavedDownloads, key, async () => {
     const uri = await downloadFile(
-      track,
+      { ...track, uri: cachedUri(track) ?? track.uri },
       downloadedPartialFileFor(track),
       downloadedFileFor(track),
     );

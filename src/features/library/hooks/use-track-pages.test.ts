@@ -88,6 +88,42 @@ afterEach(() => {
 });
 
 describe('useTrackPages', () => {
+  it('stops scanning a local search when the screen unmounts', async () => {
+    // Given a delayed search through a large local library
+    audioAssets = makeAssets(151);
+    pendingAudioPageOffset = 0;
+    const { unmount } = renderHook(() => useTrackPages('local', undefined, 'missing'));
+
+    // When the screen closes before the native page finishes
+    unmount();
+    await act(async () => releasePendingAudioPage?.());
+
+    // Then no further pages are requested
+    expect(requestedAudioPages).toEqual([{ offset: 0, limit: 50 }]);
+  });
+
+  it('stops scanning an obsolete local search when the query changes', async () => {
+    // Given a large library and a delayed search with no matches
+    audioAssets = makeAssets(151);
+    pendingAudioPageOffset = 0;
+    let query = 'missing';
+    const { result, rerender } = renderHook(() => useTrackPages('local', undefined, query));
+
+    // When the user clears the query before the old scan finishes
+    pendingAudioPageOffset = null;
+    query = '';
+    rerender();
+    await waitFor(() => expect(result.current.tracks).toHaveLength(50));
+    await act(async () => releasePendingAudioPage?.());
+
+    // Then the abandoned search requests no additional native pages
+    expect(requestedAudioPages).toEqual([
+      { offset: 0, limit: 50 },
+      { offset: 0, limit: 50 },
+    ]);
+    expect(result.current.tracks).toHaveLength(50);
+  });
+
   it('loads local assets into tracks', async () => {
     // Given a local library with two assets
     audioAssets = [makeAsset('one'), makeAsset('two')];

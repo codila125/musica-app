@@ -100,6 +100,22 @@ describe('cacheTrack', () => {
 });
 
 describe('track cache management', () => {
+  it('reuses prefetched audio when saving a track offline', async () => {
+    // Given a remote track already downloaded by prefetch
+    resetFileSystem();
+    await cacheTrack(TRACK);
+
+    // When the user saves it offline and clears the temporary cache
+    const uri = await downloadTrack(TRACK);
+    clearTrackCache();
+
+    // Then an independent offline copy survives without another audio download
+    expect(trackCacheTestState.downloadCalls).toBe(1);
+    expect(uri).toBe('file:///cache/downloads/one.mp3');
+    expect(cachedUri(TRACK)).toBe(uri);
+    expect(getDownloadedTracks()).toMatchObject([TRACK]);
+  });
+
   it('copies local tracks into private offline storage', async () => {
     // Given a local track selected for offline storage
     resetFileSystem();
