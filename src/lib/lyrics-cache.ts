@@ -28,7 +28,6 @@ export function readCachedLyrics(
   let lookup = pending.get(key);
   if (!lookup) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30_000);
     const promise = load(controller.signal)
       .then((value) => {
         if (!controller.signal.aborted && value !== null) {
@@ -44,7 +43,6 @@ export function readCachedLyrics(
         return value;
       })
       .finally(() => {
-        clearTimeout(timeout);
         if (pending.get(key)?.controller === controller) pending.delete(key);
       });
     lookup = { controller, promise, consumers: 0 };
@@ -58,7 +56,7 @@ export function readCachedLyrics(
       if (isFinished) return false;
       isFinished = true;
       signal?.removeEventListener('abort', cancel);
-      shared.controller.signal.removeEventListener('abort', timedOut);
+      shared.controller.signal.removeEventListener('abort', stopped);
       shared.consumers -= 1;
       return true;
     };
@@ -70,11 +68,11 @@ export function readCachedLyrics(
         if (pending.get(key) === shared) pending.delete(key);
       }
     };
-    const timedOut = (): void => {
+    const stopped = (): void => {
       if (finish()) resolve(null);
     };
     signal?.addEventListener('abort', cancel, { once: true });
-    shared.controller.signal.addEventListener('abort', timedOut, { once: true });
+    shared.controller.signal.addEventListener('abort', stopped, { once: true });
     shared.promise.then(
       (value) => {
         if (finish()) resolve(value);

@@ -4,6 +4,15 @@ import { readCachedLyrics } from './lyrics-cache';
 const LRCLIB_ENDPOINT = 'https://lrclib.net/api/get';
 const LRCLIB_SEARCH_ENDPOINT = 'https://lrclib.net/api/search';
 const LRCLIB_CLIENT = 'Musica/1.0.0';
+// Each source gets its own budget so a stalled server never eats into LRCLIB's wait.
+const SERVER_TIMEOUT_MS = 10_000;
+const LRCLIB_TIMEOUT_MS = 30_000;
+
+type PayloadRequest = {
+  readonly timeoutMs: number;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly signal?: AbortSignal;
+};
 
 function nonEmptyText(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -58,33 +67,39 @@ export function parseLyricsResponse(payload: unknown): string | null {
 
 async function fetchLyricsPayload(
   uri: string,
-  headers?: Readonly<Record<string, string>>,
-  signal?: AbortSignal,
+  { timeoutMs, headers, signal }: PayloadRequest,
 ): Promise<unknown | null> {
   if (signal?.aborted) return null;
+  const controller = new AbortController();
+  const abort = (): void => controller.abort();
+  const timeout = setTimeout(abort, timeoutMs);
+  signal?.addEventListener('abort', abort, { once: true });
   try {
-    const response = await fetch(uri, { headers, signal });
+    const response = await fetch(uri, { headers, signal: controller.signal });
     if (!response.ok) return null;
 
     const contentType = response.headers.get('content-type') ?? '';
     return contentType.includes('json') ? await response.json() : await response.text();
   } catch (error) {
-    if (!signal?.aborted) console.warn('Failed to fetch lyrics', error);
+    if (!signal?.aborted) console.warn(`Failed to fetch lyrics from ${uri}`, error);
     return null;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
   }
 }
 
-async function fetchLyricsResponse(
-  uri: string,
-  headers?: Readonly<Record<string, string>>,
-  signal?: AbortSignal,
-): Promise<string | null> {
-  const payload = await fetchLyricsPayload(uri, headers, signal);
+async function fetchServerLyrics(uri: string, signal?: AbortSignal): Promise<string | null> {
+  const payload = await fetchLyricsPayload(uri, { timeoutMs: SERVER_TIMEOUT_MS, signal });
   return payload === null ? null : parseLyricsResponse(payload);
 }
 
 export async function fetchLyrics(uri: string): Promise<string | null> {
-  return fetchLyricsResponse(uri);
+  return fetchServerLyrics(uri);
+}
+
+function lrclibRequest(signal?: AbortSignal): PayloadRequest {
+  return { timeoutMs: LRCLIB_TIMEOUT_MS, headers: { 'Lrclib-Client': LRCLIB_CLIENT }, signal };
 }
 
 function lrclibUri(track: Track): string {
@@ -99,11 +114,7 @@ function lrclibUri(track: Track): string {
 }
 
 async function fetchLrclibLyrics(track: Track, signal?: AbortSignal): Promise<string | null> {
-  const payload = await fetchLyricsPayload(
-    lrclibUri(track),
-    { 'Lrclib-Client': LRCLIB_CLIENT },
-    signal,
-  );
+  const payload = await fetchLyricsPayload(lrclibUri(track), lrclibRequest(signal));
   return hasMatchingArtist(payload, track) ? parseLyricsResponse(payload) : null;
 }
 
@@ -151,13 +162,7 @@ function parseLrclibSearchResponse(payload: unknown, track: Track): string | nul
 }
 
 async function fetchLrclibSearchLyrics(track: Track, signal?: AbortSignal): Promise<string | null> {
-  const payload = await fetchLyricsPayload(
-    lrclibSearchUri(track),
-    {
-      'Lrclib-Client': LRCLIB_CLIENT,
-    },
-    signal,
-  );
+  const payload = await fetchLyricsPayload(lrclibSearchUri(track), lrclibRequest(signal));
   return payload === null ? null : parseLrclibSearchResponse(payload, track);
 }
 
@@ -166,7 +171,7 @@ async function loadLyricsForTrack(track: Track, signal: AbortSignal): Promise<st
   if (localLyrics !== null) return localLyrics;
 
   if (track.lyricsUri) {
-    const serverLyrics = await fetchLyricsResponse(track.lyricsUri, undefined, signal);
+    const serverLyrics = await fetchServerLyrics(track.lyricsUri, signal);
     if (serverLyrics !== null) return serverLyrics;
   }
 

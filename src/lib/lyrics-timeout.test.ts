@@ -1,79 +1,128 @@
-import { afterEach, describe, expect, it, spyOn } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
 import type { Track } from '@/shared/types/track';
 import { fetchLyricsForTrack } from './lyrics';
 
+type Timer = { readonly deadline: number; readonly callback: () => void };
+
+const SERVER_LYRICS_URI = 'https://host/stalled/lyrics';
 const originalFetch = globalThis.fetch;
 const originalSetTimeout = globalThis.setTimeout;
 let restoreTimers = () => {};
+
+beforeEach(() => notifySourceAvailabilityChanged());
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
   restoreTimers();
 });
 
-function makeSlowLookup(id: string) {
-  const track: Track = {
+function makeTrack(id: string): Track {
+  return {
     id,
     title: 'Slow lyrics',
+    artist: 'Slow Artist',
     uri: `https://host/${id}.mp3`,
     durationMs: 1000,
-    lyricsUri: `https://host/${id}/lyrics`,
+    lyricsUri: SERVER_LYRICS_URI,
   };
-  let deadline = 0;
-  let expire = () => {};
-  let complete: (response: Response) => void = () => {};
+}
+
+function makeFakeClock() {
+  let now = 0;
+  let timers = new Map<number, Timer>();
+  let nextId = 1;
   const timeoutSpy = spyOn(globalThis, 'setTimeout').mockImplementation(
     Object.assign(
       (callback: TimerHandler, delay?: number) => {
-        deadline = delay ?? 0;
-        expire = () => {
-          if (typeof callback === 'function') callback();
-        };
-        return originalSetTimeout(() => {}, 0);
+        const id = nextId++;
+        if (typeof callback === 'function') {
+          timers.set(id, { deadline: now + (delay ?? 0), callback: () => callback() });
+        }
+        return id;
       },
       { __promisify__: originalSetTimeout.__promisify__ },
     ) as unknown as typeof globalThis.setTimeout,
   );
-  restoreTimers = () => timeoutSpy.mockRestore();
-  globalThis.fetch = Object.assign(
-    async () =>
-      new Promise<Response>((resolve) => {
-        complete = resolve;
-      }),
-    { preconnect: originalFetch.preconnect },
-  );
+  const clearSpy = spyOn(globalThis, 'clearTimeout').mockImplementation(((id?: number) => {
+    if (id !== undefined) timers.delete(id);
+  }) as typeof globalThis.clearTimeout);
+  restoreTimers = () => {
+    timeoutSpy.mockRestore();
+    clearSpy.mockRestore();
+  };
   return {
-    track,
-    advanceTo(milliseconds: number) {
-      if (milliseconds >= deadline) expire();
-    },
-    respond() {
-      complete(new Response('Slow lyric'));
+    async advanceBy(milliseconds: number) {
+      now += milliseconds;
+      const due = [...timers].filter(([, timer]) => timer.deadline <= now);
+      timers = new Map([...timers].filter(([, timer]) => timer.deadline > now));
+      for (const [, timer] of due) timer.callback();
+      await new Promise((resolve) => originalSetTimeout(resolve, 0));
     },
   };
 }
 
-describe('lyrics lookup timeout', () => {
-  it('loads lyrics that arrive just before thirty seconds', async () => {
-    // Given a lyrics source that takes nearly thirty seconds to respond
-    const lookup = makeSlowLookup('slow-success');
-    const request = fetchLyricsForTrack(lookup.track);
+function makeSources() {
+  const lrclibResponders: ((response: Response) => void)[] = [];
+  globalThis.fetch = Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')), {
+          once: true,
+        });
+        if (String(input) !== SERVER_LYRICS_URI) lrclibResponders.push(resolve);
+      }),
+    { preconnect: originalFetch.preconnect },
+  );
+  return {
+    respondFromLrclib(body: unknown) {
+      lrclibResponders.shift()?.(
+        new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }),
+      );
+    },
+  };
+}
 
-    // When the source responds before the deadline
-    lookup.advanceTo(29_999);
-    lookup.respond();
+describe('lyrics source timeouts', () => {
+  it('falls back to LRCLIB when the server stalls', async () => {
+    // Given a server that never answers and an LRCLIB match
+    const clock = makeFakeClock();
+    const sources = makeSources();
+    const request = fetchLyricsForTrack(makeTrack('stalled-server'));
 
-    // Then the lyrics are returned instead of timing out
-    expect(await request).toBe('Slow lyric');
+    // When the server's budget runs out and LRCLIB then responds
+    await clock.advanceBy(10_000);
+    sources.respondFromLrclib({ artistName: 'Slow Artist', plainLyrics: 'Fallback lyric' });
+
+    // Then the LRCLIB lyrics are returned
+    expect(await request).toBe('Fallback lyric');
   });
 
-  it('finishes a stalled lookup after thirty seconds', async () => {
-    // Given a lyrics source that never responds
-    const lookup = makeSlowLookup('slow-timeout');
-    const request = fetchLyricsForTrack(lookup.track);
+  it('gives LRCLIB its own full wait after a stalled server', async () => {
+    // Given a server that never answers
+    const clock = makeFakeClock();
+    const sources = makeSources();
+    const request = fetchLyricsForTrack(makeTrack('slow-lrclib'));
 
-    // When thirty seconds have elapsed
-    lookup.advanceTo(30_000);
+    // When LRCLIB answers just before its own thirty seconds elapse
+    await clock.advanceBy(10_000);
+    await clock.advanceBy(29_999);
+    sources.respondFromLrclib({ artistName: 'Slow Artist', plainLyrics: 'Late lyric' });
+
+    // Then the late LRCLIB lyrics still arrive
+    expect(await request).toBe('Late lyric');
+  });
+
+  it('finishes when every source stalls', async () => {
+    // Given a server and LRCLIB that never answer
+    const clock = makeFakeClock();
+    makeSources();
+    const request = fetchLyricsForTrack(makeTrack('all-stalled'));
+
+    // When each source's budget runs out in turn
+    await clock.advanceBy(10_000);
+    await clock.advanceBy(30_000);
+    await clock.advanceBy(30_000);
 
     // Then the caller completes with no lyrics
     expect(await request).toBeNull();
