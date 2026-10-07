@@ -58,7 +58,8 @@ function toTrack(item: Record<string, unknown>, connection: JellyfinConnection):
     title: name,
     durationMs: typeof ticks === 'number' ? Math.round(ticks / TICKS_PER_MS) : 0,
     uri: streamUrl(connection, id),
-    lyricsUri: lyricsUrl(connection, id),
+    // Servers that predate HasLyrics omit it, so only an explicit false skips the request.
+    ...(item.HasLyrics === false ? {} : { lyricsUri: lyricsUrl(connection, id) }),
     ...(artist ? { artist } : {}),
     ...(hasPrimaryImage(item) ? { artworkUrl: artworkUrl(connection, id) } : {}),
     ...(typeof container === 'string' && container.length > 0

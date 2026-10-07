@@ -139,6 +139,19 @@ describe('parseItemsResponse', () => {
     expect(result.value[0]?.artworkUrl).toBeUndefined();
   });
 
+  it('skips the lyrics endpoint when Jellyfin reports the item has none', () => {
+    // Given an item flagged as having no lyrics
+    const payload = { Items: [{ Id: 'a1', Name: 'Song One', RunTimeTicks: 0, HasLyrics: false }] };
+
+    // When parsed
+    const result = parseItemsResponse(payload, makeConnection());
+
+    // Then the track carries no lyrics url
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value[0]?.lyricsUri).toBeUndefined();
+  });
+
   it('skips items missing an id or name', () => {
     // Given a payload with one valid and two malformed items
     const payload = {
