@@ -118,11 +118,11 @@ describe('parseItemsResponse', () => {
     expect(track.artist).toBe('Artist One, Artist Two');
     expect(track.durationMs).toBe(240_000);
     expect(track.uri).toContain('/Audio/a1/stream');
-    expect(track.uri).toContain('api_key=tok-1');
+    expect(track.uri).toContain('ApiKey=tok-1');
     expect(track.lyricsUri).toContain('/Audio/a1/Lyrics');
-    expect(track.lyricsUri).toContain('api_key=tok-1');
+    expect(track.lyricsUri).toContain('ApiKey=tok-1');
     expect(track.artworkUrl).toContain('/Items/a1/Images/Primary');
-    expect(track.artworkUrl).toContain('api_key=tok-1');
+    expect(track.artworkUrl).toContain('ApiKey=tok-1');
     expect(track.format).toBe('FLAC');
   });
 

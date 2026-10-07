@@ -13,19 +13,19 @@ const COVER_ART_SIZE = 88;
 function streamUrl(connection: JellyfinConnection, itemId: string): string {
   const query = new URLSearchParams({
     static: 'true',
-    api_key: connection.token,
+    ApiKey: connection.token,
     deviceId: connection.deviceId,
   });
   return `${connection.serverUrl}/Audio/${itemId}/stream?${query.toString()}`;
 }
 
 function artworkUrl(connection: JellyfinConnection, itemId: string): string {
-  return `${connection.serverUrl}/Items/${itemId}/Images/Primary?fillHeight=${COVER_ART_SIZE}&fillWidth=${COVER_ART_SIZE}&api_key=${connection.token}`;
+  return `${connection.serverUrl}/Items/${itemId}/Images/Primary?fillHeight=${COVER_ART_SIZE}&fillWidth=${COVER_ART_SIZE}&ApiKey=${connection.token}`;
 }
 
 function lyricsUrl(connection: JellyfinConnection, itemId: string): string {
   const query = new URLSearchParams({
-    api_key: connection.token,
+    ApiKey: connection.token,
     deviceId: connection.deviceId,
   });
   return `${connection.serverUrl}/Audio/${itemId}/Lyrics?${query.toString()}`;
