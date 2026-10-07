@@ -9,7 +9,7 @@ import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import { moveTrackToIndex } from '../queue.service';
-import { LyricsPanel } from './LyricsPanel';
+import { ScrollPanel } from './ScrollPanel';
 
 const QUEUE_ROW_HEIGHT = 64;
 const getQueueTrackLayout: NonNullable<FlatListProps<Track>['getItemLayout']> = (_data, index) => ({
@@ -354,7 +354,7 @@ export const UpNextPanel = memo(function UpNextPanel({
   );
 
   return (
-    <LyricsPanel
+    <ScrollPanel
       scrollEnabled={scrollEnabled}
       dragPositionY={dragPositionY}
       onAutoScroll={onAutoScroll}

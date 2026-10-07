@@ -133,7 +133,6 @@ function rememberDownloadedTrack(track: Track): boolean {
 }
 
 async function trackWithLyrics(track: Track): Promise<Track> {
-  if (track.lyrics?.trim()) return track;
   const lyrics = await fetchLyricsForTrack(track);
   return lyrics ? { ...track, lyrics } : track;
 }

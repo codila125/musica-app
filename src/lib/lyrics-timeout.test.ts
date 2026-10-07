@@ -75,7 +75,10 @@ function makeSources() {
     { preconnect: originalFetch.preconnect },
   );
   return {
-    respondFromLrclib(body: unknown) {
+    respondFromLrclib(plainLyrics: string) {
+      const body = [
+        { trackName: 'Slow lyrics', artistName: 'Slow Artist', duration: 1, plainLyrics },
+      ];
       lrclibResponders.shift()?.(
         new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }),
       );
@@ -92,7 +95,7 @@ describe('lyrics source timeouts', () => {
 
     // When the server's budget runs out and LRCLIB then responds
     await clock.advanceBy(10_000);
-    sources.respondFromLrclib({ artistName: 'Slow Artist', plainLyrics: 'Fallback lyric' });
+    sources.respondFromLrclib('Fallback lyric');
 
     // Then the LRCLIB lyrics are returned
     expect(await request).toBe('Fallback lyric');
@@ -107,7 +110,7 @@ describe('lyrics source timeouts', () => {
     // When LRCLIB answers just before its own thirty seconds elapse
     await clock.advanceBy(10_000);
     await clock.advanceBy(29_999);
-    sources.respondFromLrclib({ artistName: 'Slow Artist', plainLyrics: 'Late lyric' });
+    sources.respondFromLrclib('Late lyric');
 
     // Then the late LRCLIB lyrics still arrive
     expect(await request).toBe('Late lyric');
@@ -121,7 +124,6 @@ describe('lyrics source timeouts', () => {
 
     // When each source's budget runs out in turn
     await clock.advanceBy(10_000);
-    await clock.advanceBy(30_000);
     await clock.advanceBy(30_000);
 
     // Then the caller completes with no lyrics

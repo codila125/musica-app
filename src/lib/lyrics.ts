@@ -1,12 +1,16 @@
 import type { Track } from '@/shared/types/track';
 import { readCachedLyrics } from './lyrics-cache';
 
-const LRCLIB_ENDPOINT = 'https://lrclib.net/api/get';
 const LRCLIB_SEARCH_ENDPOINT = 'https://lrclib.net/api/search';
 const LRCLIB_CLIENT = 'Musica/1.0.0';
 // Each source gets its own budget so a stalled server never eats into LRCLIB's wait.
 const SERVER_TIMEOUT_MS = 10_000;
 const LRCLIB_TIMEOUT_MS = 30_000;
+const DURATION_TOLERANCE_SECONDS = 2;
+const NOT_FOUND_STATUS = 404;
+const SUBSONIC_NOT_FOUND_CODE = 70;
+const ARTIST_SEPARATOR = /\s*(?:,|;|&|\b(?:feat\.?|ft\.?|featuring)\b)\s*/i;
+const LRC_TIMESTAMPS = /^(?:\[\d+:\d+(?:\.\d+)?\]\s*)+/;
 
 type PayloadRequest = {
   readonly timeoutMs: number;
@@ -20,49 +24,51 @@ function nonEmptyText(value: unknown): string | null {
   return text.length > 0 ? text : null;
 }
 
-function lyricLine(value: unknown): string | null {
-  const text = nonEmptyText(value);
-  if (text !== null) return text;
-  if (typeof value !== 'object' || value === null) return null;
-
-  const record = value as Record<string, unknown>;
-  return nonEmptyText(record.Text) ?? nonEmptyText(record.text);
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
 }
 
-function lyricLines(value: readonly unknown[]): string | null {
-  const lines = value.map(lyricLine).filter((line): line is string => line !== null);
-  return lines.length > 0 ? lines.join('\n') : null;
+function joinLines(lines: readonly string[]): string | null {
+  return nonEmptyText(lines.map((line) => line.trimEnd()).join('\n'));
 }
 
+/** Drops the query string, which carries the source's credentials. */
+function withoutQuery(uri: string): string {
+  return uri.split('?')[0] ?? uri;
+}
+
+function jellyfinLyrics(record: Record<string, unknown>): string | null {
+  if (!Array.isArray(record.Lyrics)) return null;
+  return joinLines(
+    record.Lyrics.map((line: unknown) => {
+      const text = asRecord(line)?.Text;
+      return typeof text === 'string' ? text : '';
+    }),
+  );
+}
+
+function subsonicResponse(payload: unknown): Record<string, unknown> | null {
+  return asRecord(asRecord(payload)?.['subsonic-response']);
+}
+
+function subsonicError(payload: unknown): string | null {
+  const response = subsonicResponse(payload);
+  if (response?.status !== 'failed') return null;
+  const error = asRecord(response.error);
+  if (error?.code === SUBSONIC_NOT_FOUND_CODE) return null;
+  return nonEmptyText(error?.message) ?? 'unknown error';
+}
+
+/** Reads lyrics from a Jellyfin, Subsonic or plain-text server response. */
 export function parseLyricsResponse(payload: unknown): string | null {
-  const text = nonEmptyText(payload);
-  if (text !== null) return text;
-  if (Array.isArray(payload)) return lyricLines(payload);
-  if (typeof payload !== 'object' || payload === null) return null;
+  const record = asRecord(payload);
+  if (record === null) return nonEmptyText(payload);
+  return jellyfinLyrics(record) ?? nonEmptyText(asRecord(subsonicResponse(record)?.lyrics)?.value);
+}
 
-  const record = payload as Record<string, unknown>;
-  const line = nonEmptyText(record.Text) ?? nonEmptyText(record.text);
-  if (line !== null) return line;
-
-  const subsonicResponse = record['subsonic-response'];
-  if (subsonicResponse !== undefined) {
-    const lyrics = parseLyricsResponse(subsonicResponse);
-    if (lyrics !== null) return lyrics;
-  }
-
-  for (const key of [
-    'plainLyrics',
-    'syncedLyrics',
-    'Lyrics',
-    'lyrics',
-    'value',
-    'Value',
-  ] as const) {
-    const lyrics = parseLyricsResponse(record[key]);
-    if (lyrics !== null) return lyrics;
-  }
-
-  return null;
+/** Lyrics the track already carries, such as tags or a previous download. */
+export function embeddedLyrics(track: Track): string | null {
+  return nonEmptyText(track.lyrics);
 }
 
 async function fetchLyricsPayload(
@@ -76,12 +82,19 @@ async function fetchLyricsPayload(
   signal?.addEventListener('abort', abort, { once: true });
   try {
     const response = await fetch(uri, { headers, signal: controller.signal });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      if (response.status !== NOT_FOUND_STATUS) {
+        console.warn(
+          `Lyrics request to ${withoutQuery(uri)} failed with status ${response.status}`,
+        );
+      }
+      return null;
+    }
 
     const contentType = response.headers.get('content-type') ?? '';
     return contentType.includes('json') ? await response.json() : await response.text();
   } catch (error) {
-    if (!signal?.aborted) console.warn(`Failed to fetch lyrics from ${uri}`, error);
+    if (!signal?.aborted) console.warn(`Failed to fetch lyrics from ${withoutQuery(uri)}`, error);
     return null;
   } finally {
     clearTimeout(timeout);
@@ -89,106 +102,90 @@ async function fetchLyricsPayload(
   }
 }
 
-async function fetchServerLyrics(uri: string, signal?: AbortSignal): Promise<string | null> {
+async function fetchServerLyrics(uri: string, signal: AbortSignal): Promise<string | null> {
   const payload = await fetchLyricsPayload(uri, { timeoutMs: SERVER_TIMEOUT_MS, signal });
-  return payload === null ? null : parseLyricsResponse(payload);
+  const error = subsonicError(payload);
+  if (error === null) return parseLyricsResponse(payload);
+
+  console.warn(`Lyrics request to ${withoutQuery(uri)} failed: ${error}`);
+  return null;
 }
 
-export async function fetchLyrics(uri: string): Promise<string | null> {
-  return fetchServerLyrics(uri);
+function splitArtists(value: string): readonly string[] {
+  return value
+    .split(ARTIST_SEPARATOR)
+    .map((artist) => artist.trim())
+    .filter((artist) => artist.length > 0);
 }
 
-function lrclibRequest(signal?: AbortSignal): PayloadRequest {
-  return { timeoutMs: LRCLIB_TIMEOUT_MS, headers: { 'Lrclib-Client': LRCLIB_CLIENT }, signal };
-}
-
-function lrclibUri(track: Track): string {
-  const parameters = new URLSearchParams({
-    track_name: track.title.trim(),
-    artist_name: track.artist?.trim() ?? '',
-  });
-  if (track.durationMs > 0) {
-    parameters.set('duration', String(Math.round(track.durationMs / 1000)));
-  }
-  return `${LRCLIB_ENDPOINT}?${parameters.toString()}`;
-}
-
-async function fetchLrclibLyrics(track: Track, signal?: AbortSignal): Promise<string | null> {
-  const payload = await fetchLyricsPayload(lrclibUri(track), lrclibRequest(signal));
-  return hasMatchingArtist(payload, track) ? parseLyricsResponse(payload) : null;
+function sharesArtist(trackArtist: string, recordArtist: string): boolean {
+  const recordArtists = splitArtists(recordArtist).map((artist) => artist.toLowerCase());
+  return splitArtists(trackArtist).some((artist) => recordArtists.includes(artist.toLowerCase()));
 }
 
 function lrclibSearchUri(track: Track): string {
   const parameters = new URLSearchParams({ track_name: track.title.trim() });
+  // Searching by the lead artist alone still finds songs LRCLIB credits to fewer artists.
+  const [leadArtist] = splitArtists(track.artist ?? '');
+  if (leadArtist !== undefined) parameters.set('artist_name', leadArtist);
   return `${LRCLIB_SEARCH_ENDPOINT}?${parameters.toString()}`;
 }
 
-function artistNames(value: string): readonly string[] {
-  return value
-    .split(/\s*(?:,|;|&|\b(?:feat\.?|ft\.?|featuring)\b)\s*/i)
-    .map((artist) => artist.trim().toLowerCase())
-    .filter((artist) => artist.length > 0);
-}
-
-function hasMatchingArtist(value: unknown, track: Track): boolean {
-  if (typeof value !== 'object' || value === null) return false;
+function isMatchingLrclibRecord(record: Record<string, unknown>, track: Track): boolean {
+  const title = nonEmptyText(record.trackName);
+  if (title?.toLowerCase() !== track.title.trim().toLowerCase()) return false;
 
   const trackArtist = nonEmptyText(track.artist);
-  const recordArtist = nonEmptyText((value as Record<string, unknown>).artistName);
-  if (trackArtist === null || recordArtist === null) return false;
-
-  const matchedArtists = artistNames(recordArtist);
-  return artistNames(trackArtist).some((artist) => matchedArtists.includes(artist));
-}
-
-function isMatchingLrclibRecord(value: unknown, track: Track): boolean {
-  if (typeof value !== 'object' || value === null) return false;
-
-  const record = value as Record<string, unknown>;
-  const title = nonEmptyText(record.trackName) ?? nonEmptyText(record.name);
-  if (title?.toLowerCase() !== track.title.trim().toLowerCase()) return false;
-  if (track.artist && !hasMatchingArtist(record, track)) return false;
+  if (trackArtist !== null) {
+    const recordArtist = nonEmptyText(record.artistName);
+    if (recordArtist === null || !sharesArtist(trackArtist, recordArtist)) return false;
+  }
   if (track.durationMs <= 0) return true;
 
   return (
-    typeof record.duration === 'number' && Math.abs(record.duration - track.durationMs / 1000) <= 2
+    typeof record.duration === 'number' &&
+    Math.abs(record.duration - track.durationMs / 1000) <= DURATION_TOLERANCE_SECONDS
   );
 }
 
-function parseLrclibSearchResponse(payload: unknown, track: Track): string | null {
-  if (!Array.isArray(payload)) return null;
-  const match = payload.find((entry) => isMatchingLrclibRecord(entry, track));
-  return parseLyricsResponse(match);
+function lrclibLyrics(record: Record<string, unknown>): string | null {
+  const plainLyrics = nonEmptyText(record.plainLyrics);
+  if (plainLyrics !== null) return plainLyrics;
+
+  const syncedLyrics = nonEmptyText(record.syncedLyrics);
+  if (syncedLyrics === null) return null;
+  return joinLines(syncedLyrics.split('\n').map((line) => line.replace(LRC_TIMESTAMPS, '')));
 }
 
-async function fetchLrclibSearchLyrics(track: Track, signal?: AbortSignal): Promise<string | null> {
-  const payload = await fetchLyricsPayload(lrclibSearchUri(track), lrclibRequest(signal));
-  return payload === null ? null : parseLrclibSearchResponse(payload, track);
+async function fetchLrclibLyrics(track: Track, signal: AbortSignal): Promise<string | null> {
+  const payload = await fetchLyricsPayload(lrclibSearchUri(track), {
+    timeoutMs: LRCLIB_TIMEOUT_MS,
+    headers: { 'Lrclib-Client': LRCLIB_CLIENT },
+    signal,
+  });
+  if (!Array.isArray(payload)) return null;
+
+  const match = payload
+    .map(asRecord)
+    .find((record) => record !== null && isMatchingLrclibRecord(record, track));
+  return match ? lrclibLyrics(match) : null;
 }
 
 async function loadLyricsForTrack(track: Track, signal: AbortSignal): Promise<string | null> {
-  const localLyrics = nonEmptyText(track.lyrics);
-  if (localLyrics !== null) return localLyrics;
-
   if (track.lyricsUri) {
     const serverLyrics = await fetchServerLyrics(track.lyricsUri, signal);
     if (serverLyrics !== null) return serverLyrics;
   }
-
-  if (nonEmptyText(track.artist) !== null) {
-    const lyrics = await fetchLrclibLyrics(track, signal);
-    if (lyrics !== null) return lyrics;
-  }
   if (nonEmptyText(track.title) === null) return null;
-  return fetchLrclibSearchLyrics(track, signal);
+  return fetchLrclibLyrics(track, signal);
 }
 
 export function fetchLyricsForTrack(
   track: Track,
   options: { readonly signal?: AbortSignal } = {},
 ): Promise<string | null> {
-  const local = nonEmptyText(track.lyrics);
-  if (local !== null) return Promise.resolve(local);
+  const lyrics = embeddedLyrics(track);
+  if (lyrics !== null) return Promise.resolve(lyrics);
   const key = JSON.stringify([
     track.uri,
     track.title,

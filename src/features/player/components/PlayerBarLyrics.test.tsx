@@ -48,12 +48,12 @@ describe('PlayerBar lyrics', () => {
     fireEvent.click(screen.getByLabelText('Show lyrics'));
 
     // Then the lyrics are visible above the player controls
-    expect(screen.getByTestId('lyrics-panel')).toBeTruthy();
-    expect(screen.getByTestId('lyrics-scroll').textContent).toContain('First line');
-    expect(screen.getByTestId('lyrics-scroll').textContent).toContain('Second line');
+    expect(screen.getByTestId('scroll-panel')).toBeTruthy();
+    expect(screen.getByTestId('scroll-panel-scroll').textContent).toContain('First line');
+    expect(screen.getByTestId('scroll-panel-scroll').textContent).toContain('Second line');
     expect(screen.getByLabelText('Hide lyrics')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Hide lyrics'));
-    expect(screen.queryByTestId('lyrics-panel')).toBeNull();
+    expect(screen.queryByTestId('scroll-panel')).toBeNull();
     expect(screen.getByLabelText('Play')).toBeTruthy();
   });
 
@@ -94,7 +94,7 @@ describe('PlayerBar lyrics', () => {
     );
 
     // Then the old panel closes and the new track's lyrics open on demand
-    expect(screen.queryByTestId('lyrics-panel')).toBeNull();
+    expect(screen.queryByTestId('scroll-panel')).toBeNull();
     fireEvent.click(screen.getByLabelText('Show lyrics'));
     expect(screen.getByText('Second track lyric')).toBeTruthy();
   });
@@ -133,10 +133,9 @@ describe('PlayerBar lyrics', () => {
 
   it('retries missing lyrics when the panel is reopened', async () => {
     // Given an open panel whose first lookup found no lyrics
-    globalThis.fetch = Object.assign(
-      async () => new Response('', { status: 404 }),
-      { preconnect: originalFetch.preconnect },
-    );
+    globalThis.fetch = Object.assign(async () => new Response('', { status: 404 }), {
+      preconnect: originalFetch.preconnect,
+    });
     const track = { ...TRACK, lyricsUri: 'https://example.com/retry-lyrics' };
     render(
       <PlayerBar
@@ -154,10 +153,9 @@ describe('PlayerBar lyrics', () => {
     await waitFor(() => expect(screen.getByText('No lyrics found')).toBeTruthy());
 
     // When lyrics become available and the user reopens the panel
-    globalThis.fetch = Object.assign(
-      async () => new Response('Newly available lyric'),
-      { preconnect: originalFetch.preconnect },
-    );
+    globalThis.fetch = Object.assign(async () => new Response('Newly available lyric'), {
+      preconnect: originalFetch.preconnect,
+    });
     fireEvent.click(screen.getByLabelText('Hide lyrics'));
     fireEvent.click(screen.getByLabelText('Show lyrics'));
 
@@ -202,10 +200,20 @@ describe('PlayerBar lyrics', () => {
     // Given a track with artist metadata but no server lyrics endpoint
     globalThis.fetch = Object.assign(
       async () =>
-        new Response(JSON.stringify({ artistName: 'Artist One', plainLyrics: 'Backup line' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
+        new Response(
+          JSON.stringify([
+            {
+              trackName: TRACK.title,
+              artistName: 'Artist One',
+              duration: 181,
+              plainLyrics: 'Backup line',
+            },
+          ]),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
       { preconnect: originalFetch.preconnect },
     );
     const track = { ...TRACK, artist: 'Artist One', durationMs: 181_000 };

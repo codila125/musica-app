@@ -192,7 +192,14 @@ describe('track cache management', () => {
     globalThis.fetch = Object.assign(
       async () =>
         new Response(
-          JSON.stringify({ artistName: 'Artist One', plainLyrics: 'Saved backup lyric' }),
+          JSON.stringify([
+            {
+              trackName: TRACK.title,
+              artistName: 'Artist One',
+              duration: 181,
+              plainLyrics: 'Saved backup lyric',
+            },
+          ]),
           {
             status: 200,
             headers: { 'Content-Type': 'application/json' },

@@ -94,7 +94,7 @@ describe('PlayerBar', () => {
     fireEvent.click(screen.getByLabelText('Open Up Next'));
 
     // Then the current and upcoming tracks are visible
-    expect(screen.getByTestId('lyrics-panel')).toBeTruthy();
+    expect(screen.getByTestId('scroll-panel')).toBeTruthy();
     expect(screen.queryByTestId('up-next-sheet')).toBeNull();
     expect(screen.getByText('Currently playing')).toBeTruthy();
     expect(screen.getByText('Next in queue')).toBeTruthy();
@@ -122,7 +122,7 @@ describe('PlayerBar', () => {
     );
     fireEvent.click(screen.getByLabelText('Open Up Next'));
     const dragHandle = screen.getByLabelText('Reorder Track Two');
-    const scrollView = screen.getByTestId('lyrics-scroll');
+    const scrollView = screen.getByTestId('scroll-panel-scroll');
     const touch = { identifier: 1, pageX: 0, pageY: 0, target: dragHandle };
 
     // When the user starts dragging from the queue handle
@@ -163,7 +163,7 @@ describe('PlayerBar', () => {
 
     // Then the player selects it and closes the panel
     expect(selectedTrackId).toBe(NEXT_TRACK.id);
-    expect(screen.queryByTestId('lyrics-panel')).toBeNull();
+    expect(screen.queryByTestId('scroll-panel')).toBeNull();
   });
 
   it('forwards an upcoming track removal and keeps the panel open', () => {
@@ -195,7 +195,7 @@ describe('PlayerBar', () => {
 
     // Then the track is removed and the player panel stays open
     expect(removedTrackId).toBe(NEXT_TRACK.id);
-    expect(screen.getByTestId('lyrics-panel')).toBeTruthy();
+    expect(screen.getByTestId('scroll-panel')).toBeTruthy();
   });
 
   it('places the queue button left of elapsed time and separates the progress row', () => {

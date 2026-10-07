@@ -4,15 +4,16 @@ import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DownloadButton } from '@/features/offline/components/DownloadButton';
 import type { TrackDownloadAction } from '@/features/offline/offline.types';
-import { fetchLyricsForTrack } from '@/lib/lyrics';
+import { useTrackLyrics } from '@/features/player/hooks/use-track-lyrics';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import type { PlaybackMode } from '../player.service';
-import { LyricsPanel } from './LyricsPanel';
+import { LyricsText } from './LyricsText';
 import { PlaybackProgress } from './PlaybackProgress';
+import { ScrollPanel } from './ScrollPanel';
 import { ShuffleButton } from './ShuffleButton';
 import { SHUFFLE_BUTTON_SIZE } from './shuffle-button.types';
 import { UpNextPanel } from './UpNextPanel';
@@ -67,10 +68,9 @@ export function PlayerBar({
   const [isQueueDragging, setIsQueueDragging] = useState(false);
   const [queueDragPositionY, setQueueDragPositionY] = useState<number | null>(null);
   const [queueAutoScrollOffset, setQueueAutoScrollOffset] = useState(0);
-  const [lyrics, setLyrics] = useState<string | null | undefined>(track.lyrics);
-  const [isLoadingLyrics, setIsLoadingLyrics] = useState(false);
   const trackIdRef = useRef(track.id);
   const isLyricsExpanded = expandedPanel === 'lyrics';
+  const lyrics = useTrackLyrics(track, { isEnabled: isLyricsExpanded });
   const isPanelExpanded = expandedPanel !== null;
 
   useEffect(() => {
@@ -80,31 +80,7 @@ export function PlayerBar({
     setIsQueueDragging(false);
     setQueueDragPositionY(null);
     setQueueAutoScrollOffset(0);
-    setLyrics(track.lyrics);
-    setIsLoadingLyrics(false);
-  }, [track.id, track.lyrics]);
-
-  useEffect(() => {
-    if (expandedPanel !== 'lyrics') {
-      if (lyrics === null) setLyrics(undefined);
-      return;
-    }
-    if (lyrics !== undefined) return;
-
-    let isActive = true;
-    const controller = new AbortController();
-    setIsLoadingLyrics(true);
-    void fetchLyricsForTrack(track, { signal: controller.signal }).then((loadedLyrics) => {
-      if (!isActive) return;
-      setLyrics(loadedLyrics);
-      setIsLoadingLyrics(false);
-    });
-
-    return () => {
-      isActive = false;
-      controller.abort();
-    };
-  }, [expandedPanel, lyrics, track]);
+  }, [track.id]);
 
   const handleQueueDragStateChange = useCallback((isDragging: boolean): void => {
     setIsQueueDragging(isDragging);
@@ -138,7 +114,9 @@ export function PlayerBar({
   }, [queueTracks, track.id]);
   const expandedContent =
     expandedPanel === 'lyrics' ? (
-      <LyricsPanel lyrics={lyrics} isLoading={isLoadingLyrics} />
+      <ScrollPanel>
+        <LyricsText lyrics={lyrics} />
+      </ScrollPanel>
     ) : expandedPanel === 'queue' && queueTracks && onSelectQueueTrack ? (
       <UpNextPanel
         currentTrack={track}

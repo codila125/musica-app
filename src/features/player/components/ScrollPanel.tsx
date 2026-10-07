@@ -11,24 +11,23 @@ import {
   View,
 } from 'react-native';
 
-import { ThemedText } from '@/shared/components/ThemedText';
 import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 
-const MIN_LYRICS_PANEL_HEIGHT = 72;
-const MAX_LYRICS_PANEL_HEIGHT = 400;
+const MIN_PANEL_HEIGHT = 72;
+const MAX_PANEL_HEIGHT = 400;
 const AUTO_SCROLL_EDGE_SIZE = 56;
 const MAX_AUTO_SCROLL_SPEED = 420;
 const MAX_AUTO_SCROLL_FRAME_MS = 32;
 
-export function lyricsPanelHeight(contentHeight: number): number {
+export function scrollPanelHeight(contentHeight: number): number {
   if (!Number.isFinite(contentHeight) || contentHeight <= 0) {
-    return MIN_LYRICS_PANEL_HEIGHT;
+    return MIN_PANEL_HEIGHT;
   }
-  return Math.min(contentHeight, MAX_LYRICS_PANEL_HEIGHT);
+  return Math.min(contentHeight, MAX_PANEL_HEIGHT);
 }
 
-export function lyricsPanelAutoScrollSpeed(
+export function scrollPanelAutoScrollSpeed(
   pageY: number,
   viewportTop: number,
   viewportHeight: number,
@@ -55,9 +54,7 @@ export function lyricsPanelAutoScrollSpeed(
   return 0;
 }
 
-type LyricsPanelProps = {
-  readonly lyrics?: string | null;
-  readonly isLoading?: boolean;
+type ScrollPanelProps = {
   readonly scrollEnabled?: boolean;
   readonly dragPositionY?: number | null;
   readonly onAutoScroll?: (offsetDelta: number) => void;
@@ -73,15 +70,13 @@ type LyricsPanelProps = {
   >;
 };
 
-export function LyricsPanel({
-  lyrics,
-  isLoading = false,
+export function ScrollPanel({
   scrollEnabled = true,
   dragPositionY = null,
   onAutoScroll,
   children,
   list,
-}: LyricsPanelProps) {
+}: ScrollPanelProps) {
   const [contentHeight, setContentHeight] = useState(0);
   const viewportRef = useRef<View>(null);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -94,7 +89,6 @@ export function LyricsPanel({
   const dragPositionYRef = useRef(dragPositionY);
   const isDragging = dragPositionY !== null;
   dragPositionYRef.current = dragPositionY;
-  const text = isLoading ? 'Loading lyrics…' : lyrics?.trim() || 'No lyrics found';
 
   const handleViewportLayout = useCallback((event: LayoutChangeEvent): void => {
     viewportHeightRef.current = event.nativeEvent.layout.height;
@@ -128,7 +122,7 @@ export function LyricsPanel({
       previousFrameTime = frameTime;
 
       if (pageY !== null && viewportHeight > 0 && frameDuration > 0) {
-        const speed = lyricsPanelAutoScrollSpeed(pageY, viewportTopRef.current, viewportHeight);
+        const speed = scrollPanelAutoScrollSpeed(pageY, viewportTopRef.current, viewportHeight);
         const currentOffset = scrollOffsetRef.current;
         const maximumOffset = Math.max(0, contentHeightRef.current - viewportHeight);
         const nextOffset = Math.max(
@@ -158,7 +152,7 @@ export function LyricsPanel({
   return (
     <View
       ref={viewportRef}
-      testID="lyrics-panel"
+      testID="scroll-panel"
       onLayout={handleViewportLayout}
       style={styles.panel}
     >
@@ -166,12 +160,12 @@ export function LyricsPanel({
         <FlatList
           {...list}
           ref={flatListRef}
-          testID="lyrics-scroll"
+          testID="scroll-panel-scroll"
           initialNumToRender={8}
           windowSize={11}
           scrollEnabled={scrollEnabled}
           showsVerticalScrollIndicator
-          style={{ height: lyricsPanelHeight(contentHeight) }}
+          style={{ height: scrollPanelHeight(contentHeight) }}
           contentContainerStyle={styles.content}
           onContentSizeChange={handleContentSizeChange}
           onScroll={handleScroll}
@@ -179,20 +173,16 @@ export function LyricsPanel({
       ) : (
         <ScrollView
           ref={scrollViewRef}
-          testID="lyrics-scroll"
+          testID="scroll-panel-scroll"
           nestedScrollEnabled
           scrollEnabled={scrollEnabled}
           showsVerticalScrollIndicator
-          style={{ height: lyricsPanelHeight(contentHeight) }}
+          style={{ height: scrollPanelHeight(contentHeight) }}
           contentContainerStyle={styles.content}
           onContentSizeChange={handleContentSizeChange}
           onScroll={handleScroll}
         >
-          {children ?? (
-            <ThemedText type="small" style={styles.text}>
-              {text}
-            </ThemedText>
-          )}
+          {children}
         </ScrollView>
       )}
     </View>
@@ -206,8 +196,5 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
-  },
-  text: {
-    textAlign: 'center',
   },
 });

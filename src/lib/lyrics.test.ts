@@ -1,15 +1,56 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
 import type { Track } from '@/shared/types/track';
-import { fetchLyrics, fetchLyricsForTrack, parseLyricsResponse } from './lyrics';
+import { fetchLyricsForTrack, parseLyricsResponse } from './lyrics';
 
 beforeEach(() => notifySourceAvailabilityChanged());
 
 const originalFetch = globalThis.fetch;
+let restoreWarn = () => {};
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  restoreWarn();
 });
+
+function makeTrack(overrides: Partial<Track> = {}): Track {
+  return {
+    id: 'track-1',
+    uri: 'https://example.com/track.mp3',
+    title: 'Track One',
+    artist: 'Artist One',
+    durationMs: 181_000,
+    ...overrides,
+  };
+}
+
+function jsonResponse(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function stubFetch(responses: Response[]): string[] {
+  const requestedUrls: string[] = [];
+  globalThis.fetch = Object.assign(
+    async (input: RequestInfo | URL) => {
+      requestedUrls.push(String(input));
+      return responses.shift() ?? new Response('', { status: 404 });
+    },
+    { preconnect: originalFetch.preconnect },
+  );
+  return requestedUrls;
+}
+
+function captureWarnings(): unknown[][] {
+  const warnings: unknown[][] = [];
+  const warnSpy = spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+    warnings.push(args);
+  });
+  restoreWarn = () => warnSpy.mockRestore();
+  return warnings;
+}
 
 describe('parseLyricsResponse', () => {
   it('turns Jellyfin lyric lines into plain text', () => {
@@ -23,6 +64,19 @@ describe('parseLyricsResponse', () => {
 
     // Then the lines are ready for the player text view
     expect(lyrics).toBe('First line\nSecond line');
+  });
+
+  it('keeps the blank lines between Jellyfin verses', () => {
+    // Given a Jellyfin lyrics response with an empty line between verses
+    const payload = {
+      Lyrics: [{ Text: 'Verse one' }, { Text: '' }, { Text: 'Verse two' }],
+    };
+
+    // When the lyrics response is parsed
+    const lyrics = parseLyricsResponse(payload);
+
+    // Then the verse break survives
+    expect(lyrics).toBe('Verse one\n\nVerse two');
   });
 
   it('reads the plain value from a Subsonic lyrics response', () => {
@@ -40,77 +94,125 @@ describe('parseLyricsResponse', () => {
     expect(lyrics).toBe('First line\nSecond line');
   });
 
-  it('reads plain lyrics from an LRCLIB response', () => {
-    // Given an LRCLIB response with plain and synced lyrics
-    const payload = {
-      plainLyrics: 'First line\nSecond line',
-      syncedLyrics: '[00:00.00]First line',
-    };
+  it('returns plain-text responses as they are', () => {
+    // Given a server that answers with plain text
 
     // When the lyrics response is parsed
-    const lyrics = parseLyricsResponse(payload);
+    const lyrics = parseLyricsResponse('  Plain line\n');
 
-    // Then plain lyrics are preferred for the player
-    expect(lyrics).toBe('First line\nSecond line');
-  });
-});
-
-describe('fetchLyrics', () => {
-  it('returns null when the lyrics endpoint is unavailable', async () => {
-    // Given a lyrics endpoint that returns not found
-    globalThis.fetch = Object.assign(async () => new Response('', { status: 404 }), {
-      preconnect: originalFetch.preconnect,
-    });
-
-    // When lyrics are fetched
-    const lyrics = await fetchLyrics('https://example.com/lyrics');
-
-    // Then the player can show its missing-lyrics state
-    expect(lyrics).toBeNull();
+    // Then the trimmed text is returned
+    expect(lyrics).toBe('Plain line');
   });
 });
 
 describe('fetchLyricsForTrack', () => {
-  it('keeps server lyrics when the source endpoint has them', async () => {
-    // Given a track whose server endpoint returns lyrics
-    const requestedUrls: string[] = [];
-    globalThis.fetch = Object.assign(
-      async (input: RequestInfo | URL) => {
-        requestedUrls.push(String(input));
-        return new Response(JSON.stringify({ Lyrics: [{ Text: 'Server line' }] }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      },
-      { preconnect: originalFetch.preconnect },
-    );
-    const track: Track = {
-      id: 'track-1',
-      uri: 'https://example.com/track.mp3',
-      title: 'Track One',
-      artist: 'Artist One',
-      durationMs: 181_000,
-      lyricsUri: 'https://example.com/lyrics',
-    };
+  it('returns null when no source has lyrics', async () => {
+    // Given a server and LRCLIB that both have nothing
+    stubFetch([new Response('', { status: 404 }), jsonResponse([])]);
 
     // When lyrics are fetched for the track
-    const lyrics = await fetchLyricsForTrack(track);
+    const lyrics = await fetchLyricsForTrack(
+      makeTrack({ lyricsUri: 'https://example.com/lyrics' }),
+    );
+
+    // Then the player can show its missing-lyrics state
+    expect(lyrics).toBeNull();
+  });
+
+  it('keeps server lyrics when the source endpoint has them', async () => {
+    // Given a track whose server endpoint returns lyrics
+    const requestedUrls = stubFetch([jsonResponse({ Lyrics: [{ Text: 'Server line' }] })]);
+
+    // When lyrics are fetched for the track
+    const lyrics = await fetchLyricsForTrack(
+      makeTrack({ lyricsUri: 'https://example.com/lyrics' }),
+    );
 
     // Then the server result is returned without a backup request
     expect(lyrics).toBe('Server line');
     expect(requestedUrls).toEqual(['https://example.com/lyrics']);
   });
 
-  it('uses LRCLIB when the source endpoint has no lyrics', async () => {
+  it('warns without leaking credentials when the server rejects the request', async () => {
+    // Given a server that rejects the lyrics request
+    const warnings = captureWarnings();
+    stubFetch([new Response('', { status: 401 }), jsonResponse([])]);
+
+    // When lyrics are fetched for the track
+    await fetchLyricsForTrack(
+      makeTrack({ lyricsUri: 'https://example.com/Audio/a1/Lyrics?ApiKey=secret' }),
+    );
+
+    // Then the failure is reported with its status and without the query string
+    expect(warnings).toEqual([
+      ['Lyrics request to https://example.com/Audio/a1/Lyrics failed with status 401'],
+    ]);
+  });
+
+  it('stays quiet when the server simply has no lyrics', async () => {
+    // Given a server that answers not found
+    const warnings = captureWarnings();
+    stubFetch([new Response('', { status: 404 }), jsonResponse([])]);
+
+    // When lyrics are fetched for the track
+    await fetchLyricsForTrack(makeTrack({ lyricsUri: 'https://example.com/lyrics' }));
+
+    // Then nothing is reported
+    expect(warnings).toEqual([]);
+  });
+
+  it('warns when a Subsonic server reports a failure', async () => {
+    // Given a Subsonic server that rejects the credentials
+    const warnings = captureWarnings();
+    stubFetch([
+      jsonResponse({
+        'subsonic-response': {
+          status: 'failed',
+          error: { code: 40, message: 'Wrong username or password' },
+        },
+      }),
+      jsonResponse([]),
+    ]);
+
+    // When lyrics are fetched for the track
+    await fetchLyricsForTrack(
+      makeTrack({ lyricsUri: 'https://example.com/rest/getLyrics.view?t=secret' }),
+    );
+
+    // Then the server's error is reported without the query string
+    expect(warnings).toEqual([
+      [
+        'Lyrics request to https://example.com/rest/getLyrics.view failed: Wrong username or password',
+      ],
+    ]);
+  });
+
+  it('stays quiet when a Subsonic server has no lyrics for the song', async () => {
+    // Given a Subsonic server answering with its data-not-found error
+    const warnings = captureWarnings();
+    stubFetch([
+      jsonResponse({
+        'subsonic-response': { status: 'failed', error: { code: 70, message: 'Not found' } },
+      }),
+      jsonResponse([]),
+    ]);
+
+    // When lyrics are fetched for the track
+    await fetchLyricsForTrack(makeTrack({ lyricsUri: 'https://example.com/rest/getLyrics.view' }));
+
+    // Then nothing is reported
+    expect(warnings).toEqual([]);
+  });
+
+  it('searches LRCLIB once by title and lead artist when the server has no lyrics', async () => {
     // Given a source endpoint with no result followed by an LRCLIB match
-    const requestedUrls: string[] = [];
     let lrclibClient = '';
+    const requestedUrls: string[] = [];
     const responses = [
       new Response('', { status: 404 }),
-      new Response(JSON.stringify({ artistName: 'Artist One', plainLyrics: 'Backup line' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+      jsonResponse([
+        { trackName: 'Track One', artistName: 'Artist One', duration: 181, plainLyrics: 'Backup' },
+      ]),
     ];
     globalThis.fetch = Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -120,136 +222,93 @@ describe('fetchLyricsForTrack', () => {
       },
       { preconnect: originalFetch.preconnect },
     );
-    const track: Track = {
-      id: 'track-1',
-      uri: 'https://example.com/track.mp3',
-      title: 'Track One',
-      artist: 'Artist One',
-      durationMs: 181_000,
-      lyricsUri: 'https://example.com/lyrics',
-    };
 
     // When lyrics are fetched for the track
-    const lyrics = await fetchLyricsForTrack(track);
+    const lyrics = await fetchLyricsForTrack(
+      makeTrack({ artist: 'Artist One, Guest', lyricsUri: 'https://example.com/lyrics' }),
+    );
 
-    // Then LRCLIB supplies the fallback lyrics with the required client identity
-    expect(lyrics).toBe('Backup line');
+    // Then a single LRCLIB search supplies the lyrics with the required client identity
+    expect(lyrics).toBe('Backup');
     expect(requestedUrls).toEqual([
       'https://example.com/lyrics',
-      'https://lrclib.net/api/get?track_name=Track+One&artist_name=Artist+One&duration=181',
+      'https://lrclib.net/api/search?track_name=Track+One&artist_name=Artist+One',
     ]);
     expect(lrclibClient).toBe('Musica/1.0.0');
   });
 
-  it('uses a search result when one LRCLIB artist matches', async () => {
-    // Given a server track with an extra artist not present in LRCLIB
-    const requestedUrls: string[] = [];
-    const responses = [
-      new Response('', { status: 404 }),
-      new Response('', { status: 404 }),
-      new Response(
-        JSON.stringify([
-          {
-            trackName: 'Paniyon Sa',
-            artistName: 'Atif Aslam, Tulsi Kumar',
-            duration: 236,
-            plainLyrics: 'Matched backup',
-          },
-        ]),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
-    ];
-    globalThis.fetch = Object.assign(
-      async (input: RequestInfo | URL) => {
-        requestedUrls.push(String(input));
-        return responses.shift() ?? new Response('', { status: 500 });
-      },
-      { preconnect: originalFetch.preconnect },
-    );
-    const track: Track = {
-      id: 'paniyon-sa',
-      uri: 'https://example.com/paniyon-sa.mp3',
-      title: 'Paniyon Sa',
-      artist: 'Atif Aslam, Tulsi Kumar, Extra Artist',
-      durationMs: 236_000,
-      lyricsUri: 'https://example.com/lyrics',
-    };
+  it('accepts an LRCLIB result that shares one artist with the track', async () => {
+    // Given a track with an extra artist not present in LRCLIB
+    stubFetch([
+      jsonResponse([
+        {
+          trackName: 'Paniyon Sa',
+          artistName: 'Atif Aslam, Tulsi Kumar',
+          duration: 236,
+          plainLyrics: 'Matched backup',
+        },
+      ]),
+    ]);
 
     // When lyrics are fetched for the track
-    const lyrics = await fetchLyricsForTrack(track);
+    const lyrics = await fetchLyricsForTrack(
+      makeTrack({
+        title: 'Paniyon Sa',
+        artist: 'Atif Aslam, Tulsi Kumar, Extra Artist',
+        durationMs: 236_000,
+      }),
+    );
 
     // Then one shared artist is enough to accept the LRCLIB lyrics
     expect(lyrics).toBe('Matched backup');
-    expect(requestedUrls).toEqual([
-      'https://example.com/lyrics',
-      'https://lrclib.net/api/get?track_name=Paniyon+Sa&artist_name=Atif+Aslam%2C+Tulsi+Kumar%2C+Extra+Artist&duration=236',
-      'https://lrclib.net/api/search?track_name=Paniyon+Sa',
-    ]);
   });
 
   it('rejects LRCLIB lyrics when no artist matches', async () => {
-    // Given a track and LRCLIB results for a different artist
-    const responses = [
-      new Response(JSON.stringify({ artistName: 'Other Artist', plainLyrics: 'Wrong lyrics' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-      new Response(
-        JSON.stringify([
-          {
-            trackName: 'Track One',
-            artistName: 'Other Artist',
-            duration: 181,
-            plainLyrics: 'Wrong lyrics',
-          },
-        ]),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
-    ];
-    globalThis.fetch = Object.assign(
-      async () => responses.shift() ?? new Response('', { status: 500 }),
-      { preconnect: originalFetch.preconnect },
-    );
-    const track: Track = {
-      id: 'track-1',
-      uri: 'https://example.com/track.mp3',
-      title: 'Track One',
-      artist: 'Artist One',
-      durationMs: 181_000,
-    };
+    // Given LRCLIB results for a different artist
+    stubFetch([
+      jsonResponse([
+        { trackName: 'Track One', artistName: 'Other', duration: 181, plainLyrics: 'Wrong' },
+      ]),
+    ]);
 
     // When lyrics are fetched for the track
-    const lyrics = await fetchLyricsForTrack(track);
+    const lyrics = await fetchLyricsForTrack(makeTrack());
 
     // Then lyrics for an unrelated artist are not accepted
     expect(lyrics).toBeNull();
   });
 
-  it('uses LRCLIB title search without artist metadata', async () => {
-    // Given a local track whose title-only LRCLIB search finds an exact match
-    const requestedUrls: string[] = [];
-    globalThis.fetch = Object.assign(
-      async (input: RequestInfo | URL) => {
-        requestedUrls.push(String(input));
-        return new Response(
-          JSON.stringify([{ trackName: 'Track One', duration: 181, plainLyrics: 'Local backup' }]),
-          {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          },
-        );
-      },
-      { preconnect: originalFetch.preconnect },
-    );
-    const track: Track = {
-      id: 'track-1',
-      uri: 'file:///music/track.mp3',
-      title: 'Track One',
-      durationMs: 181_000,
-    };
+  it('strips timestamps from LRCLIB lyrics that are only synced', async () => {
+    // Given an LRCLIB match with synced lyrics and no plain lyrics
+    stubFetch([
+      jsonResponse([
+        {
+          trackName: 'Track One',
+          artistName: 'Artist One',
+          duration: 181,
+          plainLyrics: null,
+          syncedLyrics: '[00:01.00] First line\n[00:02.50]\n[00:03.10][00:09.00] Chorus',
+        },
+      ]),
+    ]);
 
     // When lyrics are fetched for the track
-    const lyrics = await fetchLyricsForTrack(track);
+    const lyrics = await fetchLyricsForTrack(makeTrack());
+
+    // Then the player gets readable text without timing tags
+    expect(lyrics).toBe('First line\n\nChorus');
+  });
+
+  it('uses LRCLIB title search without artist metadata', async () => {
+    // Given a local track whose title-only LRCLIB search finds an exact match
+    const requestedUrls = stubFetch([
+      jsonResponse([{ trackName: 'Track One', duration: 181, plainLyrics: 'Local backup' }]),
+    ]);
+
+    // When lyrics are fetched for the track
+    const lyrics = await fetchLyricsForTrack(
+      makeTrack({ uri: 'file:///music/track.mp3', artist: undefined }),
+    );
 
     // Then the exact local match supplies the fallback lyrics
     expect(lyrics).toBe('Local backup');
