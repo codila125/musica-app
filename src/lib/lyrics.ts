@@ -160,7 +160,8 @@ function lrclibLyrics(record: Record<string, unknown>): string | null {
 async function fetchLrclibLyrics(track: Track, signal: AbortSignal): Promise<string | null> {
   const payload = await fetchLyricsPayload(lrclibSearchUri(track), {
     timeoutMs: LRCLIB_TIMEOUT_MS,
-    headers: { 'Lrclib-Client': LRCLIB_CLIENT },
+    // LRCLIB rejects OkHttp's default user agent (HTTP 520), so Android must name the app.
+    headers: { 'Lrclib-Client': LRCLIB_CLIENT, 'User-Agent': LRCLIB_CLIENT },
     signal,
   });
   if (!Array.isArray(payload)) return null;

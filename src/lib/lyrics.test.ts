@@ -237,6 +237,24 @@ describe('fetchLyricsForTrack', () => {
     expect(lrclibClient).toBe('Musica/1.0.0');
   });
 
+  it('identifies itself to LRCLIB with its own user agent', async () => {
+    // Given a fetch that records the user agent of each request
+    let userAgent = '';
+    globalThis.fetch = Object.assign(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        userAgent = new Headers(init?.headers).get('User-Agent') ?? '';
+        return jsonResponse([]);
+      },
+      { preconnect: originalFetch.preconnect },
+    );
+
+    // When lyrics are fetched for a track with no server lyrics
+    await fetchLyricsForTrack(makeTrack());
+
+    // Then LRCLIB sees the app instead of the platform's default HTTP client
+    expect(userAgent).toBe('Musica/1.0.0');
+  });
+
   it('accepts an LRCLIB result that shares one artist with the track', async () => {
     // Given a track with an extra artist not present in LRCLIB
     stubFetch([
