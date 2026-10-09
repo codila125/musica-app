@@ -47,6 +47,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "expo-audio@57.0.5": "patches/expo-audio@57.0.5.patch",
+  },
   "overrides": {
     "react-native-screens": "~4.26.2",
   },

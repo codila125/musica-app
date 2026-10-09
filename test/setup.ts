@@ -234,6 +234,7 @@ plugin({
     build.onLoad({ filter: /expo-audio\/build\/index\.js$/ }, () => ({
       contents: `
           const player = {
+            addListener() { return { remove() {} }; },
             play() {}, pause() {}, replace() {}, async seekTo() {},
             setActiveForLockScreen() {}, updateLockScreenMetadata() {},
             clearLockScreenControls() {},

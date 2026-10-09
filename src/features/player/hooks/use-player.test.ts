@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
-import type { AudioPlayer, AudioStatus } from 'expo-audio';
+import type { AudioEvents, AudioPlayer, AudioStatus } from 'expo-audio';
 
 import * as audio from 'expo-audio';
 import { createElement, useState } from 'react';
@@ -63,7 +63,20 @@ function makeAudioStatus(overrides: Partial<AudioStatus> = {}): AudioStatus {
 }
 
 let audioStatus = makeAudioStatus();
+let remoteListeners: Partial<AudioEvents> = {};
+function addListener<EventName extends keyof AudioEvents>(
+  eventName: EventName,
+  listener: AudioEvents[EventName],
+): ReturnType<AudioPlayer['addListener']> {
+  remoteListeners[eventName] = listener;
+  return {
+    remove: () => {
+      delete remoteListeners[eventName];
+    },
+  };
+}
 const player = {
+  addListener,
   play: () => {},
   pause: () => {},
   replace: (_source: { readonly uri: string }) => {},
@@ -75,6 +88,7 @@ const setAudioModeSpy = spyOn(audio, 'setAudioModeAsync');
 const useAudioPlayerSpy = spyOn(audio, 'useAudioPlayer');
 const useAudioPlayerStatusSpy = spyOn(audio, 'useAudioPlayerStatus');
 const replaceSpy = spyOn(player, 'replace');
+const setActiveForLockScreenSpy = spyOn(player, 'setActiveForLockScreen');
 const seekToSpy = spyOn(player, 'seekTo');
 
 useAudioPlayerSpy.mockReturnValue(player);
@@ -87,6 +101,7 @@ function makeTrack(id: string): Track {
 
 beforeEach(() => {
   audioStatus = makeAudioStatus();
+  remoteListeners = {};
   savedPlaybackModeByScope = new Map();
   savedPlaybackModeScope = '';
   savedPlaybackModeValue = 'normal';
@@ -98,6 +113,7 @@ beforeEach(() => {
   useAudioPlayerSpy.mockClear().mockReturnValue(player);
   useAudioPlayerStatusSpy.mockClear().mockImplementation(() => audioStatus);
   replaceSpy.mockClear();
+  setActiveForLockScreenSpy.mockClear();
   seekToSpy.mockClear().mockResolvedValue(undefined);
 });
 
@@ -106,6 +122,7 @@ afterAll(() => {
   useAudioPlayerSpy.mockRestore();
   useAudioPlayerStatusSpy.mockRestore();
   replaceSpy.mockRestore();
+  setActiveForLockScreenSpy.mockRestore();
   seekToSpy.mockRestore();
 });
 
@@ -365,6 +382,56 @@ describe('usePlayer', () => {
 
     // Then a next track is still available
     expect(result.current.hasNext).toBe(true);
+  });
+
+  it('shows next and previous track controls on the lock screen', () => {
+    // Given a track in the source
+    const first = makeTrack('first');
+    const { result } = renderHook(() => usePlayer([first], 'local'), {
+      wrapper: PlayerProvider,
+    });
+
+    // When the track starts
+    act(() => result.current.toggleTrack(first));
+
+    // Then the lock screen offers track navigation
+    expect(setActiveForLockScreenSpy).toHaveBeenLastCalledWith(
+      true,
+      { title: 'first' },
+      { showNextTrack: true, showPreviousTrack: true },
+    );
+  });
+
+  it('plays the next track when the lock screen asks for it', () => {
+    // Given the first of two tracks is playing
+    const first = makeTrack('first');
+    const second = makeTrack('second');
+    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
+      wrapper: PlayerProvider,
+    });
+    act(() => result.current.toggleTrack(first));
+
+    // When the lock screen next button is pressed
+    act(() => remoteListeners.remoteNextTrack?.());
+
+    // Then the next track starts
+    expect(result.current.currentTrack?.id).toBe('second');
+  });
+
+  it('plays the previous track when the lock screen asks for it', () => {
+    // Given the second of two tracks is playing
+    const first = makeTrack('first');
+    const second = makeTrack('second');
+    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
+      wrapper: PlayerProvider,
+    });
+    act(() => result.current.toggleTrack(second));
+
+    // When the lock screen previous button is pressed
+    act(() => remoteListeners.remotePreviousTrack?.());
+
+    // Then the previous track starts
+    expect(result.current.currentTrack?.id).toBe('first');
   });
 
   it('reports a seek failure without throwing', async () => {

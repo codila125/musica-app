@@ -213,7 +213,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
           title: track.title,
           ...(track.artworkUrl ? { artworkUrl: track.artworkUrl } : {}),
         },
-        { showSeekForward: true, showSeekBackward: true },
+        { showNextTrack: true, showPreviousTrack: true },
       );
       player.play();
     },
@@ -273,6 +273,19 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     },
     [continuedQueue, queues, replaceTrack],
   );
+
+  useEffect(() => {
+    const nextTrackSubscription = player.addListener('remoteNextTrack', () =>
+      playStep(currentSourceKeyRef.current, 1),
+    );
+    const previousTrackSubscription = player.addListener('remotePreviousTrack', () =>
+      playStep(currentSourceKeyRef.current, -1),
+    );
+    return () => {
+      nextTrackSubscription.remove();
+      previousTrackSubscription.remove();
+    };
+  }, [player, playStep]);
 
   const playTrackNext = useCallback(
     (track: Track, sourceKey: PlayerSourceKey): void => {

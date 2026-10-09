@@ -58,5 +58,8 @@
   "private": true,
   "overrides": {
     "react-native-screens": "$react-native-screens"
+  },
+  "patchedDependencies": {
+    "expo-audio@57.0.5": "patches/expo-audio@57.0.5.patch"
   }
 }

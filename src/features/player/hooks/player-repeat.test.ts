@@ -49,6 +49,7 @@ function makeAudioStatus(overrides: Partial<AudioStatus> = {}): AudioStatus {
 
 const player = {
   loop: false,
+  addListener: (_eventName: string, _listener: () => void) => ({ remove: () => {} }),
   play: () => {},
   pause: () => {},
   replace: (_source: { readonly uri: string }) => {},
