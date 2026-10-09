@@ -1,5 +1,7 @@
 import type { Track } from '@/shared/types/track';
 
+import { shuffleTracks } from './shuffle.service';
+
 /**
  * The track one step from `currentTrackId` in `queue`, or null at either end
  * (and when the current track is no longer in the queue).
@@ -13,6 +15,35 @@ export function stepQueue(
   if (index === -1) return null;
 
   return queue[index + step] ?? null;
+}
+
+/**
+ * Once `currentTrackId` is the last track in `queue`, a fresh shuffled round of
+ * the other `tracks` follows it so listening never runs dry. Otherwise `queue`
+ * is returned unchanged.
+ */
+export function continueQueue(
+  queue: readonly Track[],
+  tracks: readonly Track[],
+  currentTrackId: string,
+  random: () => number = Math.random,
+): readonly Track[] {
+  const currentTrack = queue.at(-1);
+  const roundTracks = nextRoundTracks(queue, tracks, currentTrackId);
+  if (!currentTrack || roundTracks.length === 0) return queue;
+
+  return [currentTrack, ...shuffleTracks(roundTracks, random)];
+}
+
+/** The source tracks a new round would play, or none while the queue still has tracks ahead. */
+export function nextRoundTracks(
+  queue: readonly Track[],
+  tracks: readonly Track[],
+  currentTrackId: string,
+): readonly Track[] {
+  if (queue.at(-1)?.id !== currentTrackId) return [];
+
+  return tracks.filter((track) => track.id !== currentTrackId);
 }
 
 export function moveTrackNext(

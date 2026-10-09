@@ -23,7 +23,14 @@ import {
   loadPrefetchEnabled,
   subscribeToPrefetchPreference,
 } from './prefetch-preferences';
-import { moveTrackNext, moveUpcomingTrack, removeUpcomingTrack, stepQueue } from './queue.service';
+import {
+  continueQueue,
+  moveTrackNext,
+  moveUpcomingTrack,
+  nextRoundTracks,
+  removeUpcomingTrack,
+  stepQueue,
+} from './queue.service';
 import { shuffleTracks } from './shuffle.service';
 
 /** How many tracks ahead of the current one are downloaded in the background. */
@@ -221,65 +228,13 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [playTrack],
   );
 
-  const playStep = useCallback(
-    (sourceKey: PlayerSourceKey, step: 1 | -1): void => {
-      const queue = queues.get(sourceKey)?.playbackTracks ?? EMPTY_TRACKS;
-      setActiveSourceKey(sourceKey);
-      const track = stepQueue(queue, currentTrackRef.current?.id ?? null, step);
-      if (track) replaceTrack(track, sourceKey);
-    },
-    [queues, replaceTrack],
-  );
-
-  const playTrackNext = useCallback((track: Track, sourceKey: PlayerSourceKey): void => {
-    const currentTrackId = currentTrackRef.current?.id;
-    if (!currentTrackId || currentTrackId === track.id) return;
-
-    setQueues((currentQueues) => {
-      const queue = currentQueues.get(sourceKey);
-      if (!queue) return currentQueues;
-
-      const playbackTracks = moveTrackNext(queue.playbackTracks, currentTrackId, track.id);
-      if (playbackTracks === queue.playbackTracks) return currentQueues;
-
-      const nextQueues = new Map(currentQueues);
-      nextQueues.set(sourceKey, { ...queue, playbackTracks });
-      return nextQueues;
-    });
-  }, []);
-
-  const removeQueueTrack = useCallback((track: Track, sourceKey: PlayerSourceKey): void => {
-    const currentTrackId = currentTrackRef.current?.id;
-    if (!currentTrackId) return;
-
-    setQueues((currentQueues) => {
-      const queue = currentQueues.get(sourceKey);
-      if (!queue) return currentQueues;
-
-      const playbackTracks = removeUpcomingTrack(queue.playbackTracks, currentTrackId, track.id);
-      if (playbackTracks === queue.playbackTracks) return currentQueues;
-
-      const nextQueues = new Map(currentQueues);
-      nextQueues.set(sourceKey, { ...queue, playbackTracks });
-      return nextQueues;
-    });
-  }, []);
-
-  const reorderQueueTrack = useCallback(
-    (track: Track, targetIndex: number, sourceKey: PlayerSourceKey): void => {
-      const currentTrackId = currentTrackRef.current?.id;
-      if (!currentTrackId) return;
-
+  const updatePlaybackTracks = useCallback(
+    (sourceKey: PlayerSourceKey, update: (queue: QueueState) => readonly Track[]): void => {
       setQueues((currentQueues) => {
         const queue = currentQueues.get(sourceKey);
         if (!queue) return currentQueues;
 
-        const playbackTracks = moveUpcomingTrack(
-          queue.playbackTracks,
-          currentTrackId,
-          track.id,
-          targetIndex,
-        );
+        const playbackTracks = update(queue);
         if (playbackTracks === queue.playbackTracks) return currentQueues;
 
         const nextQueues = new Map(currentQueues);
@@ -288,6 +243,71 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       });
     },
     [],
+  );
+
+  /** The playback queue of `sourceKey`, extended with a new round once the current track is its last. */
+  const continuedQueue = useCallback(
+    (sourceKey: PlayerSourceKey): readonly Track[] => {
+      const queue = queues.get(sourceKey);
+      const currentTrackId = currentTrackRef.current?.id;
+      if (!queue || !currentTrackId) return queue?.playbackTracks ?? EMPTY_TRACKS;
+
+      const playbackTracks = continueQueue(queue.playbackTracks, queue.tracks, currentTrackId);
+      if (playbackTracks !== queue.playbackTracks) {
+        updatePlaybackTracks(sourceKey, () => playbackTracks);
+      }
+      return playbackTracks;
+    },
+    [queues, updatePlaybackTracks],
+  );
+
+  const playStep = useCallback(
+    (sourceKey: PlayerSourceKey, step: 1 | -1): void => {
+      const queue =
+        step === 1
+          ? continuedQueue(sourceKey)
+          : (queues.get(sourceKey)?.playbackTracks ?? EMPTY_TRACKS);
+      setActiveSourceKey(sourceKey);
+      const track = stepQueue(queue, currentTrackRef.current?.id ?? null, step);
+      if (track) replaceTrack(track, sourceKey);
+    },
+    [continuedQueue, queues, replaceTrack],
+  );
+
+  const playTrackNext = useCallback(
+    (track: Track, sourceKey: PlayerSourceKey): void => {
+      const currentTrackId = currentTrackRef.current?.id;
+      if (!currentTrackId || currentTrackId === track.id) return;
+
+      updatePlaybackTracks(sourceKey, (queue) =>
+        moveTrackNext(queue.playbackTracks, currentTrackId, track.id),
+      );
+    },
+    [updatePlaybackTracks],
+  );
+
+  const removeQueueTrack = useCallback(
+    (track: Track, sourceKey: PlayerSourceKey): void => {
+      const currentTrackId = currentTrackRef.current?.id;
+      if (!currentTrackId) return;
+
+      updatePlaybackTracks(sourceKey, (queue) =>
+        removeUpcomingTrack(queue.playbackTracks, currentTrackId, track.id),
+      );
+    },
+    [updatePlaybackTracks],
+  );
+
+  const reorderQueueTrack = useCallback(
+    (track: Track, targetIndex: number, sourceKey: PlayerSourceKey): void => {
+      const currentTrackId = currentTrackRef.current?.id;
+      if (!currentTrackId) return;
+
+      updatePlaybackTracks(sourceKey, (queue) =>
+        moveUpcomingTrack(queue.playbackTracks, currentTrackId, track.id, targetIndex),
+      );
+    },
+    [updatePlaybackTracks],
   );
 
   const seekTo = useCallback(
@@ -333,6 +353,11 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const activeQueue = activeQueueState?.playbackTracks ?? EMPTY_TRACKS;
   const activePlaybackMode = activeQueueState?.playbackMode ?? 'normal';
   const currentTrackId = currentTrack?.id ?? null;
+  const hasNext =
+    stepQueue(activeQueue, currentTrackId, 1) !== null ||
+    (currentTrackId !== null &&
+      nextRoundTracks(activeQueue, activeQueueState?.tracks ?? EMPTY_TRACKS, currentTrackId)
+        .length > 0);
 
   useEffect(() => {
     if (!status.didJustFinish) {
@@ -352,13 +377,17 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       return;
     }
 
-    const transition = advanceFinishedTrack(activeQueue, currentTrackId, advancedFromRef.current);
+    const transition = advanceFinishedTrack(
+      continuedQueue(activeSourceKey),
+      currentTrackId,
+      advancedFromRef.current,
+    );
     advancedFromRef.current = transition.guardTrackId;
     if (transition.nextTrack) playTrack(transition.nextTrack, activeSourceKey);
   }, [
     activePlaybackMode,
-    activeQueue,
     activeSourceKey,
+    continuedQueue,
     currentTrackId,
     playTrack,
     player,
@@ -390,7 +419,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       currentTrack,
       isPlaying: status.playing,
       queueTracks: activeQueue,
-      hasNext: stepQueue(activeQueue, currentTrack?.id ?? null, 1) !== null,
+      hasNext,
       hasPrevious: stepQueue(activeQueue, currentTrack?.id ?? null, -1) !== null,
       registerQueue,
       releaseQueue,
@@ -409,6 +438,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       currentTrack,
       status.playing,
       activeQueue,
+      hasNext,
       registerQueue,
       releaseQueue,
       activateQueue,

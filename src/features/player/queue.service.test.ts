@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 
 import {
+  continueQueue,
   moveTrackNext,
   moveTrackToIndex,
   moveUpcomingTrack,
+  nextRoundTracks,
   removeUpcomingTrack,
   stepQueue,
 } from './queue.service';
@@ -192,5 +194,90 @@ describe('moveTrackToIndex', () => {
 
     // Then the original list is reused
     expect(nextTracks).toBe(tracks);
+  });
+});
+
+describe('continueQueue', () => {
+  // A random source that makes the Fisher-Yates shuffle keep the original order.
+  const keepOrder = (): number => 0.99;
+
+  it('starts a new round of the other source tracks after the last track', () => {
+    // Given the last track of the queue playing
+    const tracks = makeQueue(['a', 'b', 'c']);
+    const queue = makeQueue(['b', 'c']);
+
+    // When the queue is continued
+    const nextQueue = continueQueue(queue, tracks, 'c', keepOrder);
+
+    // Then the current track is followed by every other source track
+    expect(nextQueue.map((track) => track.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('shuffles the new round', () => {
+    // Given the last track of the queue playing
+    const tracks = makeQueue(['a', 'b', 'c']);
+
+    // When the queue is continued with a random source that swaps tracks
+    const nextQueue = continueQueue(tracks, tracks, 'c', () => 0);
+
+    // Then the new round follows the shuffled order
+    expect(nextQueue.map((track) => track.id)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('keeps the queue while upcoming tracks remain', () => {
+    // Given a queue with a track after the current one
+    const queue = makeQueue(['a', 'b']);
+
+    // When the queue is continued
+    const nextQueue = continueQueue(queue, queue, 'a', keepOrder);
+
+    // Then the original queue is reused
+    expect(nextQueue).toBe(queue);
+  });
+
+  it('keeps the queue when the source has no other tracks', () => {
+    // Given a single-track source on its only track
+    const queue = makeQueue(['a']);
+
+    // When the queue is continued
+    const nextQueue = continueQueue(queue, queue, 'a', keepOrder);
+
+    // Then the original queue is reused
+    expect(nextQueue).toBe(queue);
+  });
+
+  it('keeps the queue when the current track left it', () => {
+    // Given a current track absent from the queue
+    const queue = makeQueue(['a', 'b']);
+
+    // When the queue is continued
+    const nextQueue = continueQueue(queue, queue, 'gone', keepOrder);
+
+    // Then the original queue is reused
+    expect(nextQueue).toBe(queue);
+  });
+});
+
+describe('nextRoundTracks', () => {
+  it('offers the other source tracks on the last track', () => {
+    // Given the last track of the queue playing
+    const tracks = makeQueue(['a', 'b', 'c']);
+
+    // When asking what a new round would play
+    const roundTracks = nextRoundTracks(tracks, tracks, 'c');
+
+    // Then every other source track is offered
+    expect(roundTracks.map((track) => track.id)).toEqual(['a', 'b']);
+  });
+
+  it('offers nothing while upcoming tracks remain', () => {
+    // Given a queue with a track after the current one
+    const queue = makeQueue(['a', 'b']);
+
+    // When asking what a new round would play
+    const roundTracks = nextRoundTracks(queue, queue, 'a');
+
+    // Then no new round is needed yet
+    expect(roundTracks).toEqual([]);
   });
 });

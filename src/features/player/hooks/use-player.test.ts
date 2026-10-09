@@ -318,6 +318,55 @@ describe('usePlayer', () => {
     expect(result.current.currentTrack?.id).toBe('second');
   });
 
+  it('keeps playing a new round when the last track finishes', () => {
+    // Given the last of two tracks is playing
+    const first = makeTrack('first');
+    const second = makeTrack('second');
+    const { result, rerender } = renderHook(() => usePlayer([first, second], 'local'), {
+      wrapper: PlayerProvider,
+    });
+    act(() => result.current.toggleTrack(second));
+
+    // When the audio boundary reports that the track finished
+    audioStatus = { ...audioStatus, didJustFinish: true, currentTime: 1, duration: 1 };
+    rerender();
+
+    // Then playback continues with the other track instead of stopping
+    expect(result.current.currentTrack?.id).toBe('first');
+  });
+
+  it('starts a new round when next is pressed on the last track', () => {
+    // Given the last of two tracks is playing
+    const first = makeTrack('first');
+    const second = makeTrack('second');
+    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
+      wrapper: PlayerProvider,
+    });
+    act(() => result.current.toggleTrack(second));
+
+    // When next is pressed
+    act(() => result.current.playNext());
+
+    // Then playback continues with the other track and can step back
+    expect(result.current.currentTrack?.id).toBe('first');
+    expect(result.current.hasPrevious).toBe(true);
+  });
+
+  it('offers a next track on the last track of a multi-track source', () => {
+    // Given two tracks in the source
+    const first = makeTrack('first');
+    const second = makeTrack('second');
+    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
+      wrapper: PlayerProvider,
+    });
+
+    // When the last track plays
+    act(() => result.current.toggleTrack(second));
+
+    // Then a next track is still available
+    expect(result.current.hasNext).toBe(true);
+  });
+
   it('reports a seek failure without throwing', async () => {
     // Given the audio player rejects a seek
     seekToSpy.mockRejectedValue(new Error('seek failed'));
