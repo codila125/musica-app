@@ -1,6 +1,6 @@
 import { useIsFocused } from 'expo-router';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import { MusicSourceSetting } from '@/features/library/components/MusicSourceSetting';
 import { useActiveMusicSource } from '@/features/library/hooks/use-active-music-source';
@@ -17,6 +17,7 @@ import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 
 export default function SettingsScreen() {
   const isFocused = useIsFocused();
+  const insets = useSafeAreaInsets();
   const { available, activeSource, selectSource } = useActiveMusicSource(isFocused);
 
   function sourceSelection(source: MusicSource): SourceRadioSelection {
@@ -29,11 +30,15 @@ export default function SettingsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <ScrollView
           testID="settings-scroll-view"
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            // Scrolls under the floating tab bar; the last card still clears it.
+            { paddingBottom: insets.bottom + TabBarHeight + Spacing.four },
+          ]}
         >
           <ThemedText type="title">Settings</ThemedText>
           <ThemeSetting />
@@ -74,7 +79,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.four,
     gap: Spacing.four,
-    paddingBottom: TabBarHeight + Spacing.three,
     maxWidth: MaxContentWidth,
   },
   scroll: {

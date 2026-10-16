@@ -8,6 +8,7 @@ mock.module('expo-router', () => ({
 }));
 
 const { default: SettingsScreen } = await import('@/app/settings');
+const { Spacing, TabBarHeight } = await import('@/shared/theme');
 
 describe('SettingsScreen', () => {
   it('renders settings content in a vertical scroll view', async () => {
@@ -79,5 +80,21 @@ describe('SettingsScreen', () => {
     expect(screen.getByRole('radio', { name: 'Jellyfin' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Subsonic' })).toBeTruthy();
     isFocused = false;
+  });
+
+  it('lets the last card scroll clear of the tab bar instead of clipping above it', async () => {
+    // Given the settings screen
+    render(<SettingsScreen />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // When its scroll content is laid out
+    const content = screen.getByTestId('settings-scroll-view').firstElementChild;
+
+    // Then the room for the tab bar sits inside the scrolling content
+    expect(content && getComputedStyle(content).paddingBottom).toBe(
+      `${TabBarHeight + Spacing.four}px`,
+    );
   });
 });
