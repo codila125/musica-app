@@ -25,7 +25,8 @@ describe('download snapshots', () => {
     let handleChange: ((state: AppStateStatus) => void) | undefined;
     const subscription = spyOn(AppState, 'addEventListener').mockImplementation(
       (_type, listener) => {
-        handleChange = listener;
+        // RN 0.88 types the listener per event name; this spy only serves 'change'.
+        handleChange = listener as (state: AppStateStatus) => void;
         return { remove: () => {} };
       },
     );

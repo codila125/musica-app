@@ -199,7 +199,7 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
                   ? 'No playlists yet.'
                   : 'Choose Jellyfin or Subsonic to see server playlists.'}
               </ThemedText>
-            ) : null
+            ) : undefined
           }
         />
       </SafeAreaView>

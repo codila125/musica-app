@@ -129,7 +129,7 @@ export const TrackList = memo(function TrackList({
           <ThemedText type="small">No tracks found</ThemedText>
         </View>
       }
-      ListFooterComponent={isLoadingMore ? <ActivityIndicator style={styles.footer} /> : null}
+      ListFooterComponent={isLoadingMore ? <ActivityIndicator style={styles.footer} /> : undefined}
     />
   );
 });

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FlatListProps } from 'react-native';
+import type { FlatListProps, ScrollViewInstance, ViewInstance } from 'react-native';
 import {
   FlatList,
   type LayoutChangeEvent,
@@ -78,8 +78,8 @@ export function ScrollPanel({
   list,
 }: ScrollPanelProps) {
   const [contentHeight, setContentHeight] = useState(0);
-  const viewportRef = useRef<View>(null);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const viewportRef = useRef<ViewInstance>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const flatListRef = useRef<FlatList<Track>>(null);
   const isVirtualized = list !== undefined;
   const viewportTopRef = useRef(0);

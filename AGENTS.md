@@ -7,7 +7,7 @@ Read it fully before touching anything. Instructions here override defaults.
 
 ## Expo HAS CHANGED
 
-Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/
+Read the exact versioned docs at https://docs.expo.dev/versions/v58.0.0/
 before writing any code. Do not rely on memory of older Expo APIs — the SDK
 has breaking changes. When unsure of an API, check the versioned docs first.
 
@@ -240,4 +240,4 @@ Rules:
 - [ ] `bun test` green
 - [ ] No file over 500 lines
 - [ ] No `any`, no dead code, no duplication
-- [ ] Checked Expo v57 docs for any SDK API used
+- [ ] Checked Expo v58 docs for any SDK API used

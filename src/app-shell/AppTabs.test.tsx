@@ -35,7 +35,7 @@ function MockLabel({ children }: NativeTabsProps): ReactElement {
 const Trigger = Object.assign(MockTrigger, { Icon: MockIcon, Label: MockLabel });
 const NativeTabs = Object.assign(MockNativeTabs, { Trigger });
 
-mock.module('expo-router/unstable-native-tabs', () => ({ NativeTabs }));
+mock.module('expo-router/native-tabs', () => ({ NativeTabs }));
 
 const { AppTabs } = await import('./AppTabs');
 

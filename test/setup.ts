@@ -14,6 +14,10 @@ import { plugin } from 'bun';
 
 GlobalRegistrator.register();
 
+// Metro defines __DEV__ and Expo SDK 58 reads it at import time. False keeps
+// Expo's Metro dev client (fast refresh, HMR socket) out of the test DOM.
+(globalThis as { __DEV__?: boolean }).__DEV__ = false;
+
 // RTL's auto-cleanup only fires when it detects the test runner's afterEach;
 // it doesn't under bun test, so unmount trees ourselves to keep the shared
 // happy-dom body pristine between tests (and across files). Import RTL here at
@@ -27,6 +31,12 @@ plugin({
   setup(build) {
     build.onLoad({ filter: /react-native\/index\.js$/ }, () => ({
       contents: "export * from 'react-native-web';\nexport { default } from 'react-native-web';",
+      loader: 'js',
+    }));
+    // @expo/ui's keyboard interop deep-imports Flow-typed RN internals on native;
+    // the test DOM is react-native-web, so use its web variant instead.
+    build.onLoad({ filter: /@expo\/ui\/(src|build)\/keyboard\/textInputState\.(ts|js)$/ }, () => ({
+      contents: "export { TextInputState } from './textInputState.web';",
       loader: 'js',
     }));
     // Global CSS side-effect imports have no meaning in the test DOM.
@@ -90,7 +100,7 @@ plugin({
     }));
     // expo-image pulls Flow-typed RN internals bun can't parse. Stub Image as
     // a passthrough view so lists rendering cover art work in the test DOM.
-    build.onLoad({ filter: /expo-image\/src\/index\.ts$/ }, () => ({
+    build.onLoad({ filter: /expo-image\/(src|build)\/index\.(ts|js)$/ }, () => ({
       contents: `
           import React from 'react';
           import { View } from 'react-native-web';
@@ -100,7 +110,7 @@ plugin({
     }));
     // @expo/ui's SwiftUI entry pulls in expo internals that expect a native
     // runtime. Stub the home screen's native controls as passthrough views.
-    build.onLoad({ filter: /@expo\/ui\/src\/swift-ui\/index\.tsx$/ }, () => ({
+    build.onLoad({ filter: /@expo\/ui\/(src|build)\/swift-ui\/index\.(tsx|js)$/ }, () => ({
       contents: `
           import React from 'react';
           import { View, Pressable, Text as NativeText, TextInput } from 'react-native-web';
@@ -157,7 +167,7 @@ plugin({
     }));
     // @expo/ui's native menu has no test-DOM meaning. Render its trigger and
     // actions as ordinary pressables so menu behavior remains testable.
-    build.onLoad({ filter: /@expo\/ui\/src\/community\/menu\/index\.tsx$/ }, () => ({
+    build.onLoad({ filter: /@expo\/ui\/(src|build)\/community\/menu\/index\.(tsx|js)$/ }, () => ({
       contents: `
           import React from 'react';
           import { View, Pressable, Text as NativeText } from 'react-native-web';
@@ -183,8 +193,10 @@ plugin({
       loader: 'js',
     }));
     // Modifier factories only describe native styling, so they are inert here.
-    build.onLoad({ filter: /@expo\/ui\/src\/swift-ui\/modifiers\/index\.ts$/ }, () => ({
-      contents: `
+    build.onLoad(
+      { filter: /@expo\/ui\/(src|build)\/swift-ui\/modifiers\/index\.(ts|js)$/ },
+      () => ({
+        contents: `
           const noop = () => ({});
           const named = (key) => (value) => ({ [key]: value });
           export const buttonStyle = noop;
@@ -206,11 +218,12 @@ plugin({
           export const textInputAutocapitalization = noop;
           export const shapes = { capsule: noop };
         `,
-      loader: 'js',
-    }));
+        loader: 'js',
+      }),
+    );
     // expo-file-system is a native module. Stub an always-empty cache so the
     // player falls back to streaming and prefetching is a no-op in tests.
-    build.onLoad({ filter: /expo-file-system\/src\/index\.ts$/ }, () => ({
+    build.onLoad({ filter: /expo-file-system\/(src|build)\/index\.(ts|js)$/ }, () => ({
       contents: `
           export class Directory {
             exists = true;

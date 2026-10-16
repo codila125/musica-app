@@ -46,7 +46,8 @@ mock.module('@/shared/source-availability-events', () => ({
 
 const { useAvailableSources } = await import('./use-available-sources');
 const appStateSpy = spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => {
-  appStateListener = listener;
+  // RN 0.88 types the listener per event name; this spy only serves 'change'.
+  appStateListener = listener as (state: AppStateStatus) => void;
   return {
     remove: () => {
       appStateRemoveCount += 1;
