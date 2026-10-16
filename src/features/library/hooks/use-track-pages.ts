@@ -4,11 +4,7 @@ import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
-import {
-  fetchAudioAssetMetadata,
-  fetchAudioAssets,
-  fetchAudioAssetsByIds,
-} from '@/lib/media-library';
+import { fetchAudioAssets } from '@/lib/media-library';
 import { loadConnection } from '@/lib/secure-credentials';
 import { TRACK_PAGE_SIZE, type TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
@@ -16,19 +12,13 @@ import type { SortSelection } from '@/shared/types/track-sort';
 
 import { toTracks } from '../library.service';
 import type { MusicSource } from '../library.types';
+import { createLocalTrackSearch, type LocalTrackSearch } from '../local-track-search';
 
 const PAGE_LOAD_ERROR = 'Could not load tracks. Try again.';
 
 type PageResult =
   | { readonly ok: true; readonly tracks: readonly Track[] }
   | { readonly ok: false; readonly message: string };
-
-type LocalSearchCache = {
-  readonly query: string;
-  sourceOffset: number;
-  readonly matchingTracks: Track[];
-  hasMoreSource: boolean;
-};
 
 type UseTrackPages = {
   readonly tracks: readonly Track[];
@@ -78,7 +68,7 @@ export function useTrackPages(
   // changed carries a stale token and is discarded.
   const loadTokenRef = useRef('');
   const loadSequenceRef = useRef(0);
-  const localSearchCacheRef = useRef<LocalSearchCache | null>(null);
+  const localSearchRef = useRef<LocalTrackSearch | null>(null);
 
   const fetchPage = useCallback(
     async (source: MusicSource, page: TrackPage): Promise<PageResult> => {
@@ -90,37 +80,19 @@ export function useTrackPages(
             return { ok: true, tracks: toTracks(assets) };
           }
 
-          let searchCache = localSearchCacheRef.current;
-          if (searchCache?.query !== query) {
-            searchCache = {
-              query,
-              sourceOffset: 0,
-              matchingTracks: [],
-              hasMoreSource: true,
-            };
-            localSearchCacheRef.current = searchCache;
+          let search = localSearchRef.current;
+          if (search?.query !== query) {
+            search = createLocalTrackSearch(query);
+            localSearchRef.current = search;
           }
-
-          const endOffset = page.offset + page.limit;
-          while (searchCache.matchingTracks.length < endOffset && searchCache.hasMoreSource) {
-            const assets = await fetchAudioAssetMetadata({
-              offset: searchCache.sourceOffset,
-              limit: TRACK_PAGE_SIZE,
-            });
-            if (localSearchCacheRef.current !== searchCache) return { ok: true, tracks: [] };
-            const matchingIds = assets
-              .filter((asset) => asset.filename.toLowerCase().includes(query))
-              .map((asset) => asset.id);
-            const matches = await fetchAudioAssetsByIds(matchingIds);
-            if (localSearchCacheRef.current !== searchCache) return { ok: true, tracks: [] };
-            searchCache.matchingTracks.push(...toTracks(matches));
-            searchCache.sourceOffset += assets.length;
-            searchCache.hasMoreSource = assets.length === TRACK_PAGE_SIZE;
-          }
-
+          const activeSearch = search;
           return {
             ok: true,
-            tracks: searchCache.matchingTracks.slice(page.offset, endOffset),
+            tracks: await activeSearch.page(
+              page.offset,
+              page.limit,
+              () => localSearchRef.current === activeSearch,
+            ),
           };
         }
         return { ok: true, tracks: await fetchRemotePage(source, page) };
@@ -158,7 +130,7 @@ export function useTrackPages(
     requestControllerRef.current = controller;
     const token = `${++loadSequenceRef.current}:${reloadToken}`;
     loadTokenRef.current = token;
-    localSearchCacheRef.current = null;
+    localSearchRef.current = null;
     offsetRef.current = 0;
     loadingRef.current = activeSource !== null;
     setError(null);
@@ -194,7 +166,7 @@ export function useTrackPages(
     return () => {
       controller.abort();
       loadTokenRef.current = '';
-      localSearchCacheRef.current = null;
+      localSearchRef.current = null;
     };
   }, [activeSource, buildPage, fetchPage, reloadToken]);
 
