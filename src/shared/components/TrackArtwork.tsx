@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 
@@ -11,8 +12,14 @@ type TrackArtworkProps = {
 };
 
 export function TrackArtwork({ track, testID }: TrackArtworkProps): ReactElement {
+  const theme = useTheme();
   return (
-    <Image testID={testID} source={track.artworkUrl} style={styles.cover} contentFit="cover" />
+    <Image
+      testID={testID}
+      source={track.artworkUrl}
+      style={[styles.cover, { backgroundColor: theme.backgroundSelected }]}
+      contentFit="cover"
+    />
   );
 }
 
@@ -21,6 +28,5 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: Spacing.two,
-    backgroundColor: '#80808033',
   },
 });

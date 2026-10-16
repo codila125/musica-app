@@ -1,11 +1,11 @@
-import { Button, Host } from '@expo/ui';
+import { Button } from '@expo/ui';
 import { ActivityIndicator } from 'react-native';
 import { SourceRadio, type SourceRadioSelection } from '@/shared/components/SourceRadio';
+import { ThemedHost } from '@/shared/components/ThemedHost';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { SETTINGS_STYLES } from '@/shared/settings-styles';
-
 import { useMusicLibrary } from '../hooks/use-music-library';
 
 type MusicSourceSettingProps = {
@@ -28,9 +28,9 @@ export function MusicSourceSetting({ selection }: MusicSourceSettingProps) {
       </ThemedText>
 
       {state.status === 'idle' && (
-        <Host matchContents style={SETTINGS_STYLES.action}>
+        <ThemedHost matchContents style={SETTINGS_STYLES.action}>
           <Button variant="filled" onPress={requestAccess} label="Grant access" />
-        </Host>
+        </ThemedHost>
       )}
 
       {state.status === 'checking' && <ActivityIndicator color={theme.text} />}
@@ -48,9 +48,9 @@ export function MusicSourceSetting({ selection }: MusicSourceSettingProps) {
       )}
 
       {(state.status === 'denied' || state.status === 'error') && (
-        <Host matchContents style={SETTINGS_STYLES.action}>
+        <ThemedHost matchContents style={SETTINGS_STYLES.action}>
           <Button variant="filled" onPress={requestAccess} label="Try again" />
-        </Host>
+        </ThemedHost>
       )}
 
       {state.status === 'ready' && (

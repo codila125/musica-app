@@ -1,10 +1,10 @@
-import { Button, Host } from '@expo/ui';
+import { Button } from '@expo/ui';
 import { useState } from 'react';
 import { SourceRadio, type SourceRadioSelection } from '@/shared/components/SourceRadio';
+import { ThemedHost } from '@/shared/components/ThemedHost';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { SETTINGS_STYLES } from '@/shared/settings-styles';
-
 import { RemoteConnectModal } from './RemoteConnectModal';
 import type { RemoteConnectionBase, RemoteSourceAdapter } from './remote-source.contract';
 import { useRemoteSource } from './use-remote-source';
@@ -43,14 +43,14 @@ export function RemoteSourceSetting<C extends RemoteConnectionBase>({
         <ThemedText type="smallBold">{adapter.name} server</ThemedText>
       )}
 
-      <Host matchContents style={SETTINGS_STYLES.action}>
+      <ThemedHost matchContents style={SETTINGS_STYLES.action}>
         <Button
           variant="filled"
           disabled={state.status === 'checking'}
           onPress={() => setIsModalOpen(true)}
           label={triggerLabel(adapter.name, state)}
         />
-      </Host>
+      </ThemedHost>
 
       <RemoteConnectModal
         name={adapter.name}

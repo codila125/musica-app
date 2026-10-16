@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
+import { ThemedTextInput } from '@/shared/components/ThemedTextInput';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 
@@ -45,37 +46,31 @@ export function RemoteConnectForm({ name, onConnect, onConnected }: RemoteConnec
     }
   };
 
-  const inputStyle = [
-    styles.input,
-    { color: theme.text, backgroundColor: theme.backgroundElement },
-  ];
+  const inputStyle = [styles.input, { backgroundColor: theme.backgroundElement }];
 
   return (
     <>
-      <TextInput
+      <ThemedTextInput
         style={inputStyle}
         placeholder="Server URL"
-        placeholderTextColor={theme.textSecondary}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
         value={serverUrl}
         onChangeText={setServerUrl}
       />
-      <TextInput
+      <ThemedTextInput
         style={inputStyle}
         placeholder="Username"
-        placeholderTextColor={theme.textSecondary}
         autoCapitalize="none"
         autoCorrect={false}
         value={username}
         onChangeText={setUsername}
       />
       <View style={styles.passwordRow}>
-        <TextInput
+        <ThemedTextInput
           style={[inputStyle, styles.passwordInput]}
           placeholder="Password"
-          placeholderTextColor={theme.textSecondary}
           autoCapitalize="none"
           autoCorrect={false}
           secureTextEntry={!isPasswordVisible}

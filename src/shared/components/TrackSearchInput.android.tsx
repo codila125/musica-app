@@ -1,7 +1,7 @@
 import closeIcon from '@expo/material-symbols/close.xml';
 import searchIcon from '@expo/material-symbols/search.xml';
 import type { TextFieldRef } from '@expo/ui/jetpack-compose';
-import { Host, Icon, IconButton, Shape, Text, TextField } from '@expo/ui/jetpack-compose';
+import { Icon, IconButton, Shape, Text, TextField } from '@expo/ui/jetpack-compose';
 import {
   height as heightModifier,
   testID,
@@ -11,6 +11,7 @@ import type { ReactElement } from 'react';
 import { useRef } from 'react';
 
 import { ControlButtonSize } from '@/shared/theme';
+import { ThemedHost } from './ThemedHost';
 
 import type { TrackSearchInputProps } from './track-search-input.types';
 
@@ -40,7 +41,7 @@ export function TrackSearchInput({
   };
 
   return (
-    <Host matchContents style={{ width, height: ControlButtonSize }}>
+    <ThemedHost matchContents style={{ width, height: ControlButtonSize }}>
       <TextField
         autoFocus
         keyboardActions={{ onSearch: (value) => onSubmit(value.trim()) }}
@@ -74,6 +75,6 @@ export function TrackSearchInput({
           </TextField.TrailingIcon>
         ) : null}
       </TextField>
-    </Host>
+    </ThemedHost>
   );
 }

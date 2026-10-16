@@ -4,17 +4,15 @@ import {
   DropdownMenu,
   DropdownMenuItem,
   FilledIconButton,
-  Host,
   Icon,
   Text,
-  useMaterialColors,
 } from '@expo/ui/jetpack-compose';
 import { size, testID } from '@expo/ui/jetpack-compose/modifiers';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
-
+import { ThemedHost } from '@/shared/components/ThemedHost';
+import { useTheme } from '@/shared/hooks/use-theme';
 import { ControlButtonSize } from '@/shared/theme';
-
 import { getSortOptionLabel, getSortSelectionLabel } from '../sort.service';
 import type { SortButtonProps } from './sort-button.types';
 
@@ -27,17 +25,17 @@ export function SortButton({
 }: SortButtonProps): ReactElement {
   const [isExpanded, setIsExpanded] = useState(false);
   const currentLabel = getSortSelectionLabel(selection);
-  const materialColors = useMaterialColors();
+  const theme = useTheme();
 
   return (
-    <Host matchContents style={style}>
+    <ThemedHost matchContents style={style}>
       <DropdownMenu expanded={isExpanded} onDismissRequest={() => setIsExpanded(false)}>
         <DropdownMenu.Trigger>
           <FilledIconButton
             onClick={() => setIsExpanded(true)}
             colors={{
-              containerColor: materialColors.surfaceContainerHighest,
-              contentColor: materialColors.onSurfaceVariant,
+              containerColor: theme.backgroundSelected,
+              contentColor: theme.text,
             }}
             modifiers={[size(ControlButtonSize, ControlButtonSize), testID('sort-button')]}
           >
@@ -76,6 +74,6 @@ export function SortButton({
           })}
         </DropdownMenu.Items>
       </DropdownMenu>
-    </Host>
+    </ThemedHost>
   );
 }

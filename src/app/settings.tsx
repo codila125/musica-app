@@ -7,6 +7,7 @@ import { useActiveMusicSource } from '@/features/library/hooks/use-active-music-
 import type { MusicSource } from '@/features/library/library.types';
 import { CacheSetting } from '@/features/settings/components/CacheSetting';
 import { PrefetchSetting } from '@/features/settings/components/PrefetchSetting';
+import { ThemeSetting } from '@/features/settings/components/ThemeSetting';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import type { SourceRadioSelection } from '@/shared/components/SourceRadio';
 import { ThemedText } from '@/shared/components/ThemedText';
@@ -35,6 +36,7 @@ export default function SettingsScreen() {
           contentContainerStyle={styles.scrollContent}
         >
           <ThemedText type="title">Settings</ThemedText>
+          <ThemeSetting />
           {/* iOS music lives in MPMediaLibrary, not the Photos-backed media library
               expo-media-library reads — hide the control until that path exists. */}
           {isFocused && Platform.OS !== 'ios' ? (

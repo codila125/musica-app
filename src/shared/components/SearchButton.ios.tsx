@@ -1,4 +1,4 @@
-import { Button, Host, HStack, Image, Text } from '@expo/ui/swift-ui';
+import { Button, HStack, Image, Text } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
   buttonBorderShape,
@@ -10,13 +10,17 @@ import type { ReactElement } from 'react';
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT } from '@/shared/theme';
 
 import type { SearchButtonProps } from './search-button.types';
+import { ThemedHost } from './ThemedHost';
 
 const BUTTON_STYLE = HAS_NATIVE_GLASS_EFFECT ? 'glass' : 'bordered';
 const SEARCH_BUTTON_WIDTH = 116;
 
 export function SearchButton({ onPress, style }: SearchButtonProps): ReactElement {
   return (
-    <Host matchContents style={[style, { width: SEARCH_BUTTON_WIDTH, height: ControlButtonSize }]}>
+    <ThemedHost
+      matchContents
+      style={[style, { width: SEARCH_BUTTON_WIDTH, height: ControlButtonSize }]}
+    >
       <Button
         onPress={onPress}
         testID="search-button"
@@ -32,6 +36,6 @@ export function SearchButton({ onPress, style }: SearchButtonProps): ReactElemen
           <Text>Search</Text>
         </HStack>
       </Button>
-    </Host>
+    </ThemedHost>
   );
 }

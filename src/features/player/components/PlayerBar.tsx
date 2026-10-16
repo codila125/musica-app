@@ -159,7 +159,7 @@ export function PlayerBar({
               }}
               size={SHUFFLE_BUTTON_SIZE}
               style={styles.likeIcon}
-              tintColor={isLiked ? '#FF3B30' : theme.textSecondary}
+              tintColor={isLiked ? theme.liked : theme.textSecondary}
             />
           </Pressable>
         ) : (

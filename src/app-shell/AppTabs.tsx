@@ -1,16 +1,15 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { useColorScheme } from 'react-native';
 
-import { Colors } from '@/shared/theme';
+import { useTheme } from '@/shared/hooks/use-theme';
 
 export function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
 
   return (
     <NativeTabs
       backgroundColor={colors.background}
       indicatorColor={colors.backgroundElement}
+      iconColor={{ selected: colors.accent }}
       labelStyle={{ selected: { color: colors.text } }}
       disableTransparentOnScrollEdge
     >

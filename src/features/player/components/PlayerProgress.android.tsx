@@ -1,6 +1,6 @@
-import { Host, Slider } from '@expo/ui/jetpack-compose';
+import { Slider } from '@expo/ui/jetpack-compose';
 import type { JSX } from 'react';
-
+import { ThemedHost } from '@/shared/components/ThemedHost';
 import type { PlayerProgressProps } from './player-progress.types';
 
 export function PlayerProgress({
@@ -15,7 +15,7 @@ export function PlayerProgress({
   style,
 }: PlayerProgressProps): JSX.Element {
   return (
-    <Host matchContents={{ vertical: true }} style={style}>
+    <ThemedHost matchContents={{ vertical: true }} style={style}>
       <Slider
         value={value}
         min={0}
@@ -29,6 +29,6 @@ export function PlayerProgress({
         onValueChange={onValueChange}
         onValueChangeFinished={onValueChangeFinished}
       />
-    </Host>
+    </ThemedHost>
   );
 }

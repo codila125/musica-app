@@ -1,4 +1,4 @@
-import { Button, Host } from '@expo/ui';
+import { Button } from '@expo/ui';
 import { type ReactElement, useEffect, useState } from 'react';
 
 import {
@@ -7,6 +7,7 @@ import {
   subscribeToTrackCache,
   type TrackCacheStats,
 } from '@/lib/track-cache';
+import { ThemedHost } from '@/shared/components/ThemedHost';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { SETTINGS_STYLES } from '@/shared/settings-styles';
@@ -54,14 +55,14 @@ export function CacheSetting(): ReactElement {
       <ThemedText type="small" themeColor="textSecondary">
         {cacheSummary(stats)}
       </ThemedText>
-      <Host matchContents style={SETTINGS_STYLES.action}>
+      <ThemedHost matchContents style={SETTINGS_STYLES.action}>
         <Button
           variant="filled"
           disabled={stats.trackCount === 0}
           onPress={handleClearCache}
           label="Clear cache"
         />
-      </Host>
+      </ThemedHost>
       {error ? (
         <ThemedText type="small" themeColor="textSecondary">
           {error}

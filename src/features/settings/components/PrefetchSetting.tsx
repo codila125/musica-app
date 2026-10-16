@@ -1,10 +1,11 @@
-import { Button, Host } from '@expo/ui';
+import { Button } from '@expo/ui';
 import { type ReactElement, useState, useSyncExternalStore } from 'react';
 import {
   getPrefetchEnabled,
   savePrefetchEnabled,
   subscribeToPrefetchPreference,
 } from '@/features/player/prefetch-preferences';
+import { ThemedHost } from '@/shared/components/ThemedHost';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { SETTINGS_STYLES } from '@/shared/settings-styles';
@@ -23,7 +24,7 @@ export function PrefetchSetting(): ReactElement {
         Prepare one compressed song ahead on Wi-Fi or Ethernet. Off while repeating. Playback cache
         is limited to 64 MiB.
       </ThemedText>
-      <Host matchContents style={SETTINGS_STYLES.action}>
+      <ThemedHost matchContents style={SETTINGS_STYLES.action}>
         <Button
           variant="filled"
           label={isEnabled ? 'Turn prefetch off' : 'Turn prefetch on'}
@@ -36,7 +37,7 @@ export function PrefetchSetting(): ReactElement {
               });
           }}
         />
-      </Host>
+      </ThemedHost>
       {error ? (
         <ThemedText type="small" themeColor="textSecondary">
           {error}

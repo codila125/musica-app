@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
+import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 
 import { RemoteConnectForm } from './RemoteConnectForm';
@@ -35,6 +36,7 @@ export function RemoteConnectModal({
   onDisconnect,
 }: RemoteConnectModalProps) {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
 
   return (
     <Modal
@@ -45,7 +47,7 @@ export function RemoteConnectModal({
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
-        style={styles.backdrop}
+        style={[styles.backdrop, { backgroundColor: theme.backdrop }]}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
@@ -88,7 +90,6 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.4)',
   },
   scroll: {
     flex: 1,

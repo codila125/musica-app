@@ -1,0 +1,36 @@
+import { describe, expect, it, mock } from 'bun:test';
+import { act, renderHook } from '@testing-library/react';
+import type { ColorScheme } from '@/shared/palettes';
+import { saveThemePreference } from '@/shared/theme-preference.store';
+
+const appliedAppearances: (ColorScheme | 'unspecified')[] = [];
+mock.module('@/lib/appearance', () => ({
+  setNativeAppearance: (scheme: ColorScheme | 'unspecified') => appliedAppearances.push(scheme),
+}));
+
+const { useApplyThemePreference } = await import('./use-apply-theme-preference');
+
+describe('useApplyThemePreference', () => {
+  it('lets the system decide while following the system appearance', async () => {
+    // Given the app follows the system appearance
+    await saveThemePreference('system');
+
+    // When the app starts
+    renderHook(() => useApplyThemePreference());
+
+    // Then native controls follow the system
+    expect(appliedAppearances.at(-1)).toBe('unspecified');
+  });
+
+  it('switches native controls to dark when a dark palette is picked', async () => {
+    // Given a running app following the system appearance
+    await saveThemePreference('system');
+    renderHook(() => useApplyThemePreference());
+
+    // When the user picks Dusk
+    await act(() => saveThemePreference('dusk'));
+
+    // Then native controls are told to render dark
+    expect(appliedAppearances.at(-1)).toBe('dark');
+  });
+});

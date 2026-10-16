@@ -1,25 +1,18 @@
-import { Button, Host } from '@expo/ui';
+import { Button } from '@expo/ui';
 import { MenuView } from '@expo/ui/community/menu';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Modal,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useActiveMusicSource } from '@/features/library/hooks/use-active-music-source';
+import { ThemedHost } from '@/shared/components/ThemedHost';
 import { ThemedText } from '@/shared/components/ThemedText';
+import { ThemedTextInput } from '@/shared/components/ThemedTextInput';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { SETTINGS_STYLES } from '@/shared/settings-styles';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import type { PlaylistSummary } from '@/shared/types/playlist';
-
 import { usePlaylistCollections } from './hooks/use-playlist-collections';
 import type { PlaylistCollectionRoute } from './playlist.types';
 
@@ -175,7 +168,7 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
                   Your playlists
                 </ThemedText>
                 {isRemoteSource ? (
-                  <Host matchContents>
+                  <ThemedHost matchContents>
                     <Button
                       label="New playlist"
                       onPress={() => setIsCreateVisible(true)}
@@ -183,7 +176,7 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
                       testID="create-playlist-button"
                       variant="filled"
                     />
-                  </Host>
+                  </ThemedHost>
                 ) : null}
               </View>
               {collections.isLoading ? <ActivityIndicator color={theme.text} /> : null}
@@ -218,17 +211,16 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
           visible
           onRequestClose={() => setIsCreateVisible(false)}
         >
-          <View style={styles.modalBackdrop}>
+          <ThemedView type="backdrop" style={styles.modalBackdrop}>
             <ThemedView type="backgroundElement" style={styles.modalCard}>
               <ThemedText type="smallBold">New playlist</ThemedText>
-              <TextInput
+              <ThemedTextInput
                 autoFocus
                 onChangeText={setPlaylistName}
                 onSubmitEditing={() => void handleCreatePlaylist()}
                 placeholder="Playlist name"
-                placeholderTextColor={theme.textSecondary}
                 returnKeyType="done"
-                style={[styles.input, { color: theme.text, borderColor: theme.textSecondary }]}
+                style={[styles.input, { borderColor: theme.textSecondary }]}
                 value={playlistName}
               />
               <View style={styles.modalActions}>
@@ -249,7 +241,7 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
                 </Pressable>
               </View>
             </ThemedView>
-          </View>
+          </ThemedView>
         </Modal>
       ) : null}
 
@@ -260,7 +252,7 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
           visible
           onRequestClose={() => setPlaylistToDelete(null)}
         >
-          <View style={styles.modalBackdrop}>
+          <ThemedView type="backdrop" style={styles.modalBackdrop}>
             <ThemedView type="backgroundElement" style={styles.modalCard}>
               <ThemedText type="smallBold">Delete “{playlistToDelete.name}”?</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
@@ -280,13 +272,13 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
                   onPress={() => void handleDeletePlaylist()}
                   testID="confirm-delete-playlist-button"
                 >
-                  <ThemedText type="smallBold" style={styles.confirmDeleteText}>
+                  <ThemedText type="smallBold" themeColor="danger">
                     {isDeletingPlaylist ? 'Deleting…' : 'Delete'}
                   </ThemedText>
                 </Pressable>
               </View>
             </ThemedView>
-          </View>
+          </ThemedView>
         </Modal>
       ) : null}
     </ThemedView>
@@ -340,9 +332,6 @@ const styles = StyleSheet.create({
     fontSize: 24,
     lineHeight: 24,
   },
-  confirmDeleteText: {
-    color: '#D92D20',
-  },
   collectionCopy: {
     flex: 1,
     gap: Spacing.two,
@@ -377,7 +366,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: Spacing.four,
-    backgroundColor: '#00000080',
   },
   modalCard: {
     alignSelf: 'center',

@@ -1,4 +1,4 @@
-import { Button, Host, HStack, Image, Menu, Spacer, Text } from '@expo/ui/swift-ui';
+import { Button, HStack, Image, Menu, Spacer, Text } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
   accessibilityValue,
@@ -9,9 +9,8 @@ import {
   labelStyle,
 } from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement } from 'react';
-
+import { ThemedHost } from '@/shared/components/ThemedHost';
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT } from '@/shared/theme';
-
 import { getSortOptionLabel, getSortSelectionLabel } from '../sort.service';
 import type { SortButtonProps } from './sort-button.types';
 
@@ -27,7 +26,10 @@ export function SortButton({
   const currentLabel = getSortSelectionLabel(selection);
 
   return (
-    <Host matchContents style={[style, { width: ControlButtonSize, height: ControlButtonSize }]}>
+    <ThemedHost
+      matchContents
+      style={[style, { width: ControlButtonSize, height: ControlButtonSize }]}
+    >
       <Menu
         label="Sort tracks"
         systemImage="ellipsis"
@@ -65,6 +67,6 @@ export function SortButton({
           );
         })}
       </Menu>
-    </Host>
+    </ThemedHost>
   );
 }

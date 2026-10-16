@@ -7,6 +7,7 @@ import {
 } from '@/features/offline/components/TrackActionMenu';
 import type { TrackDownloadActions } from '@/features/offline/offline.types';
 import { ThemedText } from '@/shared/components/ThemedText';
+import { ThemedView } from '@/shared/components/ThemedView';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
@@ -73,7 +74,7 @@ const TrackRow = memo(function TrackRow({
 });
 
 function Separator() {
-  return <View style={styles.separator} />;
+  return <ThemedView type="separator" style={styles.separator} />;
 }
 
 export const TrackList = memo(function TrackList({
@@ -163,8 +164,6 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: StyleSheet.hairlineWidth,
-    opacity: 0.2,
-    backgroundColor: '#808080',
   },
   footer: {
     paddingVertical: Spacing.three,

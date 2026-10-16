@@ -1,13 +1,14 @@
 import searchIcon from '@expo/material-symbols/search.xml';
-import { ExtendedFloatingActionButton, Host, Icon, Text } from '@expo/ui/jetpack-compose';
+import { ExtendedFloatingActionButton, Icon, Text } from '@expo/ui/jetpack-compose';
 import { testID } from '@expo/ui/jetpack-compose/modifiers';
 import type { ReactElement } from 'react';
 
 import type { SearchButtonProps } from './search-button.types';
+import { ThemedHost } from './ThemedHost';
 
 export function SearchButton({ onPress, style }: SearchButtonProps): ReactElement {
   return (
-    <Host matchContents style={style}>
+    <ThemedHost matchContents style={style}>
       <ExtendedFloatingActionButton
         expanded
         onClick={onPress}
@@ -20,6 +21,6 @@ export function SearchButton({ onPress, style }: SearchButtonProps): ReactElemen
           <Text>Search</Text>
         </ExtendedFloatingActionButton.Text>
       </ExtendedFloatingActionButton>
-    </Host>
+    </ThemedHost>
   );
 }

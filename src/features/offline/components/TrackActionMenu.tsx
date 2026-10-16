@@ -1,8 +1,9 @@
 import { type MenuAction, MenuView } from '@expo/ui/community/menu';
 import { SymbolView } from 'expo-symbols';
 import type { ReactElement } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
+import { ThemedText } from '@/shared/components/ThemedText';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
@@ -92,11 +93,12 @@ export function TrackActionMenu({
         }}
       >
         {Platform.OS === 'ios' ? (
-          <Text
-            style={{ color: theme.textSecondary, fontSize: 24, fontWeight: '700', lineHeight: 24 }}
+          <ThemedText
+            themeColor="textSecondary"
+            style={{ fontSize: 24, fontWeight: '700', lineHeight: 24 }}
           >
             ⋮
-          </Text>
+          </ThemedText>
         ) : (
           <SymbolView
             name={{ ios: 'ellipsis', android: 'more_vert', web: 'more_vert' }}

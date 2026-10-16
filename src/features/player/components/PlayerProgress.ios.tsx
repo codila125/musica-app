@@ -1,11 +1,11 @@
-import { Host, Slider } from '@expo/ui/swift-ui';
+import { Slider } from '@expo/ui/swift-ui';
 import {
   disabled as disabledModifier,
   type ModifierConfig,
   tint as tintModifier,
 } from '@expo/ui/swift-ui/modifiers';
 import type { JSX } from 'react';
-
+import { ThemedHost } from '@/shared/components/ThemedHost';
 import type { PlayerProgressProps } from './player-progress.types';
 
 export function PlayerProgress({
@@ -21,7 +21,7 @@ export function PlayerProgress({
   if (disabled) modifiers.push(disabledModifier(true));
 
   return (
-    <Host matchContents={{ vertical: true }} style={style} ignoreSafeArea="all">
+    <ThemedHost matchContents={{ vertical: true }} style={style} ignoreSafeArea="all">
       <Slider
         value={value}
         min={0}
@@ -32,6 +32,6 @@ export function PlayerProgress({
           if (!isEditing) onValueChangeFinished();
         }}
       />
-    </Host>
+    </ThemedHost>
   );
 }

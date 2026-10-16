@@ -1,5 +1,5 @@
 import type { TextFieldRef } from '@expo/ui/swift-ui';
-import { Button, Host, HStack, Image, TextField } from '@expo/ui/swift-ui';
+import { Button, HStack, Image, TextField } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
   autocorrectionDisabled,
@@ -18,7 +18,7 @@ import type { ReactElement } from 'react';
 import { useRef } from 'react';
 
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
-
+import { ThemedHost } from './ThemedHost';
 import type { TrackSearchInputProps } from './track-search-input.types';
 
 const CLEAR_BUTTON_WIDTH = ControlButtonSize - Spacing.two;
@@ -74,7 +74,7 @@ export function TrackSearchInput({
   ];
 
   return (
-    <Host matchContents style={{ width, height: ControlButtonSize }}>
+    <ThemedHost matchContents style={{ width, height: ControlButtonSize }}>
       <HStack spacing={0} modifiers={containerModifiers}>
         <Image
           modifiers={[frame({ width: SEARCH_ICON_WIDTH, height: ControlButtonSize })]}
@@ -111,6 +111,6 @@ export function TrackSearchInput({
           </Button>
         ) : null}
       </HStack>
-    </Host>
+    </ThemedHost>
   );
 }
