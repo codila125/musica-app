@@ -9,16 +9,20 @@ type MockTextFieldProps = {
   readonly keyboardActions?: { readonly onSearch?: (value: string) => void };
   readonly onFocusChanged?: (focused: boolean) => void;
   readonly onValueChange?: (value: string) => void;
+  readonly modifiers?: readonly Readonly<Record<string, unknown>>[];
 };
+
+let textFieldModifiers: readonly Readonly<Record<string, unknown>>[] = [];
 
 function MockSlot({ children }: { readonly children?: ReactNode }): ReactElement {
   return <>{children}</>;
 }
 
 const MockTextField = forwardRef<{ clear: () => void }, MockTextFieldProps>(function MockTextField(
-  { children, keyboardActions, onFocusChanged, onValueChange },
+  { children, keyboardActions, onFocusChanged, onValueChange, modifiers },
   ref,
 ) {
+  textFieldModifiers = modifiers ?? [];
   const [value, setValue] = useState('');
   useImperativeHandle(ref, () => ({ clear: () => setValue('') }), []);
   useEffect(() => onFocusChanged?.(false), [onFocusChanged]);
@@ -103,16 +107,38 @@ mock.module('@expo/ui/jetpack-compose', () => ({
 }));
 mock.module('@expo/ui/jetpack-compose/modifiers', () => ({
   clip: (shape: unknown) => ({ kind: 'clip', shape }),
-  height: () => ({}),
+  height: () => ({ kind: 'height' }),
+  size: (width: number, height: number) => ({ kind: 'size', width, height }),
   Shapes: { Material: { Pill: { type: 'material', name: 'pill' } } },
   testID: (value: string) => ({ testID: value }),
-  width: () => ({}),
+  width: () => ({ kind: 'width' }),
 }));
 
 const { TrackSearchInput } = await import('./TrackSearchInput.android');
 const { SearchButton } = await import('./SearchButton.android');
 
 describe('Android TrackSearchInput', () => {
+  it('sizes the field without the width modifier that crashes natively', () => {
+    // Given an expanded Android search field
+    render(
+      <TrackSearchInput
+        onBlur={() => {}}
+        onChangeText={() => {}}
+        onClear={() => {}}
+        onSubmit={() => {}}
+        query=""
+        width={235}
+      />,
+    );
+
+    // When its Compose modifiers are inspected
+    const kinds = textFieldModifiers.map((modifier) => modifier.kind);
+
+    // Then it is sized with size(), never width()
+    expect(textFieldModifiers).toContainEqual({ kind: 'size', width: 235, height: 56 });
+    expect(kinds).not.toContain('width');
+  });
+
   it('ignores the initial unfocused event before a real blur', () => {
     // Given a search input whose native focus callback first reports unfocused
     const onBlur = mock(() => {});

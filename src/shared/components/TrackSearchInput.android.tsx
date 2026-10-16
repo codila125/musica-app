@@ -2,17 +2,12 @@ import closeIcon from '@expo/material-symbols/close.xml';
 import searchIcon from '@expo/material-symbols/search.xml';
 import type { TextFieldRef } from '@expo/ui/jetpack-compose';
 import { Icon, IconButton, Shape, Text, TextField } from '@expo/ui/jetpack-compose';
-import {
-  height as heightModifier,
-  testID,
-  width as widthModifier,
-} from '@expo/ui/jetpack-compose/modifiers';
+import { size, testID } from '@expo/ui/jetpack-compose/modifiers';
 import type { ReactElement } from 'react';
 import { useRef } from 'react';
 
 import { ControlButtonSize } from '@/shared/theme';
 import { ThemedHost } from './ThemedHost';
-
 import type { TrackSearchInputProps } from './track-search-input.types';
 
 export function TrackSearchInput({
@@ -55,11 +50,9 @@ export function TrackSearchInput({
         ref={fieldRef}
         shape={Shape.Pill({})}
         singleLine
-        modifiers={[
-          widthModifier(width),
-          heightModifier(ControlButtonSize),
-          testID('search-input'),
-        ]}
+        // size(), not width(): width() takes Either<Int, IntrinsicSize> natively,
+        // which rejects every JS number and crashes the app.
+        modifiers={[size(width, ControlButtonSize), testID('search-input')]}
       >
         <TextField.LeadingIcon>
           <Icon source={searchIcon} size={20} contentDescription="Search tracks" />

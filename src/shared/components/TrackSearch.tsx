@@ -2,12 +2,11 @@ import type { ReactElement } from 'react';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { ControlButtonSize, Spacing } from '@/shared/theme';
+import { ControlButtonSize } from '@/shared/theme';
 
 import { SearchButton } from './SearchButton';
+import { searchInputWidthFor } from './search-input-width';
 import { TrackSearchInput } from './TrackSearchInput';
-
-const SEARCH_INPUT_MIN_WIDTH = 120;
 
 type TrackSearchProps = {
   readonly onSubmit: (query: string) => void;
@@ -17,10 +16,7 @@ export function TrackSearch({ onSubmit }: TrackSearchProps): ReactElement {
   const { width: windowWidth } = useWindowDimensions();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const searchInputWidth = Math.max(
-    SEARCH_INPUT_MIN_WIDTH,
-    windowWidth - Spacing.four * 2 - ControlButtonSize * 2 - Spacing.two * 2,
-  );
+  const searchInputWidth = searchInputWidthFor(windowWidth);
 
   const handleClear = (): void => {
     setQuery('');
