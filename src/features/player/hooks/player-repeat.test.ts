@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import type { Track } from '@/shared/types/track';
 import type { PlaybackMode } from '../player.service';
+import { makeAudioStatus } from '../test-helpers';
 
 let savedPlaybackMode: PlaybackMode = 'normal';
 let audioStatus: AudioStatus;
@@ -23,29 +24,6 @@ mock.module('@/lib/track-cache', () => ({
   markCachedTrackActive: (_track: Track | null): void => {},
   pruneCache: (_tracks: readonly Track[]): void => {},
 }));
-
-function makeAudioStatus(overrides: Partial<AudioStatus> = {}): AudioStatus {
-  return {
-    id: 'repeat-player',
-    currentTime: 0,
-    playbackState: 'idle',
-    timeControlStatus: 'paused',
-    reasonForWaitingToPlay: '',
-    mute: false,
-    duration: 0,
-    playing: false,
-    loop: false,
-    didJustFinish: false,
-    isBuffering: false,
-    isLoaded: true,
-    playbackRate: 1,
-    shouldCorrectPitch: true,
-    isLive: false,
-    currentOffsetFromLive: null,
-    error: null,
-    ...overrides,
-  };
-}
 
 const player = {
   loop: false,

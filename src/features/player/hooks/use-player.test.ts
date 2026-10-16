@@ -6,12 +6,12 @@ import * as audio from 'expo-audio';
 import { createElement, useState } from 'react';
 import type { Track } from '@/shared/types/track';
 import type { PlaybackMode } from '../player.service';
-
 import {
   PlayerProvider,
   useSharedPlayerControls,
   useSharedPlayerProgress,
 } from '../player-provider';
+import { makeAudioStatus } from '../test-helpers';
 
 let savedPlaybackModeByScope = new Map<string, PlaybackMode>();
 let savedPlaybackModeScope = '';
@@ -38,29 +38,6 @@ mock.module('../playback-preferences.store', () => ({
     savedPlaybackModeByScope.set(scope, mode);
   },
 }));
-
-function makeAudioStatus(overrides: Partial<AudioStatus> = {}): AudioStatus {
-  return {
-    id: 'test-player',
-    currentTime: 0,
-    playbackState: 'idle',
-    timeControlStatus: 'paused',
-    reasonForWaitingToPlay: '',
-    mute: false,
-    duration: 0,
-    playing: false,
-    loop: false,
-    didJustFinish: false,
-    isBuffering: false,
-    isLoaded: true,
-    playbackRate: 1,
-    shouldCorrectPitch: true,
-    isLive: false,
-    currentOffsetFromLive: null,
-    error: null,
-    ...overrides,
-  };
-}
 
 let audioStatus = makeAudioStatus();
 let remoteListeners: Partial<AudioEvents> = {};

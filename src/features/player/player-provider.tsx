@@ -365,12 +365,15 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const activeQueueState = queues.get(activeSourceKey);
   const activeQueue = activeQueueState?.playbackTracks ?? EMPTY_TRACKS;
   const activePlaybackMode = activeQueueState?.playbackMode ?? 'normal';
+  const activeSourceTracks = activeQueueState?.tracks ?? EMPTY_TRACKS;
   const currentTrackId = currentTrack?.id ?? null;
-  const hasNext =
-    stepQueue(activeQueue, currentTrackId, 1) !== null ||
-    (currentTrackId !== null &&
-      nextRoundTracks(activeQueue, activeQueueState?.tracks ?? EMPTY_TRACKS, currentTrackId)
-        .length > 0);
+  const hasNext = useMemo(
+    () =>
+      stepQueue(activeQueue, currentTrackId, 1) !== null ||
+      (currentTrackId !== null &&
+        nextRoundTracks(activeQueue, activeSourceTracks, currentTrackId).length > 0),
+    [activeQueue, activeSourceTracks, currentTrackId],
+  );
 
   useEffect(() => {
     if (!status.didJustFinish) {
