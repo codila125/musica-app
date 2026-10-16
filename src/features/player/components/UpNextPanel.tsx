@@ -93,17 +93,17 @@ function QueueDragHandle({
   );
 }
 
-function QueueTrackRow({
+const QueueTrackRow = memo(function QueueTrackRow({
   track,
-  onPress,
+  onSelect,
   onRemove,
   dragHandlers,
   isDragging = false,
   dragOffsetY = 0,
 }: {
   readonly track: Track;
-  readonly onPress?: () => void;
-  readonly onRemove?: () => void;
+  readonly onSelect?: (track: Track) => void;
+  readonly onRemove?: (track: Track) => void;
   readonly dragHandlers?: QueueDragHandlers;
   readonly isDragging?: boolean;
   readonly dragOffsetY?: number;
@@ -135,11 +135,11 @@ function QueueTrackRow({
       ]}
     >
       {dragHandlers ? <QueueDragHandle track={track} handlers={dragHandlers} /> : null}
-      {onPress ? (
+      {onSelect ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Play ${track.title}`}
-          onPress={onPress}
+          onPress={() => onSelect(track)}
           style={styles.trackContent}
         >
           {content}
@@ -152,7 +152,7 @@ function QueueTrackRow({
           accessibilityRole="button"
           accessibilityLabel={`Remove ${track.title} from Up Next`}
           hitSlop={Spacing.one}
-          onPress={onRemove}
+          onPress={() => onRemove(track)}
           style={styles.removeButton}
         >
           <SymbolView
@@ -164,7 +164,7 @@ function QueueTrackRow({
       ) : null}
     </View>
   );
-}
+});
 
 export const UpNextPanel = memo(function UpNextPanel({
   currentTrack,
@@ -326,16 +326,19 @@ export const UpNextPanel = memo(function UpNextPanel({
     [handleAccessibleMove, handleDragEnd, handleDragMove, handleDragStart, onReorderTrack],
   );
   const renderItem = useCallback<ListRenderItem<Track>>(
-    ({ item: track }) => (
-      <QueueTrackRow
-        track={track}
-        onPress={() => onSelectTrack(track)}
-        onRemove={onRemoveTrack ? () => onRemoveTrack(track) : undefined}
-        dragHandlers={dragHandlers}
-        isDragging={draggedTrackId === track.id}
-        dragOffsetY={dragOffsetY}
-      />
-    ),
+    ({ item: track }) => {
+      const isDragging = draggedTrackId === track.id;
+      return (
+        <QueueTrackRow
+          track={track}
+          onSelect={onSelectTrack}
+          onRemove={onRemoveTrack}
+          dragHandlers={dragHandlers}
+          isDragging={isDragging}
+          dragOffsetY={isDragging ? dragOffsetY : 0}
+        />
+      );
+    },
     [dragHandlers, draggedTrackId, dragOffsetY, onRemoveTrack, onSelectTrack],
   );
   const listHeader = useMemo(

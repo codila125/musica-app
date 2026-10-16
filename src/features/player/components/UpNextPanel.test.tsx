@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { View } from 'react-native';
 
+import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
 
 import { UpNextPanel } from './UpNextPanel';
@@ -138,6 +139,41 @@ describe('UpNextPanel', () => {
     expect(
       Array.from(row.children).indexOf(screen.getByLabelText('Remove Track Two from Up Next')),
     ).toBe(2);
+  });
+
+  it('keeps rows that are not dragged from rendering again during a drag', () => {
+    // Given three upcoming tracks with stable queue handlers
+    const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
+    const handleSelectTrack = (): void => {};
+    const handleRemoveTrack = (): void => {};
+    const handleReorderTrack = (): void => {};
+    render(
+      <UpNextPanel
+        currentTrack={CURRENT_TRACK}
+        upcomingTracks={UPCOMING_TRACKS}
+        onSelectTrack={handleSelectTrack}
+        onRemoveTrack={handleRemoveTrack}
+        onReorderTrack={handleReorderTrack}
+      />,
+    );
+    const dragHandle = screen.getByLabelText('Reorder Track Two');
+    const touch = { identifier: 1, pageX: 0, pageY: 0, target: dragHandle };
+    fireEvent.touchStart(dragHandle, { touches: [touch], changedTouches: [touch] });
+    const rendersBeforeMove = artworkSpy.mock.calls.length;
+
+    // When the dragged row moves within its own slot
+    fireEvent.touchMove(dragHandle, {
+      touches: [{ ...touch, pageY: 10 }],
+      changedTouches: [{ ...touch, pageY: 10 }],
+    });
+
+    // Then only the dragged row renders again
+    try {
+      expect(artworkSpy.mock.calls.length - rendersBeforeMove).toBe(1);
+    } finally {
+      fireEvent.touchEnd(dragHandle, { touches: [], changedTouches: [touch] });
+      artworkSpy.mockRestore();
+    }
   });
 
   it('visibly moves the dragged row with the touch', () => {
