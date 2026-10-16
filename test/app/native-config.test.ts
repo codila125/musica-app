@@ -5,6 +5,15 @@ import { FONT_FAMILY } from '../../src/shared/font';
 import { PALETTES } from '../../src/shared/palettes';
 
 describe('native app configuration', () => {
+  it('shows the app as musica on the home screen', () => {
+    // Given the Expo app configuration
+
+    // When the display name is inspected
+
+    // Then the app is called musica
+    expect(appConfig.name).toBe('musica');
+  });
+
   it('declares the iOS local-network usage description', () => {
     // Given the app connects to user-provided local servers
 

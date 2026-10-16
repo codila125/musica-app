@@ -22,7 +22,7 @@ function iconPath(name: string, file: string): string {
 }
 
 const config: ExpoConfig = {
-  name: 'musica-app',
+  name: 'musica',
   slug: 'musica-app',
   version: '1.0.0',
   orientation: 'portrait',
