@@ -27,6 +27,7 @@ import { fetchFavoriteTracks, fetchPlaylistTracks } from './remote-playlists.ser
 const COLLECTION_HEADER_HEIGHT = ControlButtonSize;
 const COLLECTION_SORT_OPTIONS = getOfflineSortOptions();
 const JELLYFIN_SORT_OPTIONS = getSortOptions('jellyfin');
+const NO_TRACK_ACTIONS: readonly TrackMenuAction[] = [];
 
 type PlaylistCollectionScreenProps = {
   readonly collection: PlaylistCollectionRoute | null;
@@ -232,30 +233,30 @@ export function PlaylistCollectionScreen({
     ],
   );
 
-  const getTrackActions = useCallback(
-    (track: Track): readonly TrackMenuAction[] => {
-      if (kind === 'favorites') {
-        return [
-          {
+  const removeTrackActions = useMemo<readonly TrackMenuAction[]>(
+    () => [
+      kind === 'favorites'
+        ? {
             id: 'remove-favorite',
             title: 'Remove from Favorites',
             isDestructive: true,
             onPress: removeTrack,
+          }
+        : {
+            id: 'remove-playlist-track',
+            title: 'Remove from Playlist',
+            isDestructive: true,
+            onPress: removeTrack,
           },
-        ];
-      }
-      return kind === 'playlist' && track.playlistEntryId
-        ? [
-            {
-              id: 'remove-playlist-track',
-              title: 'Remove from Playlist',
-              isDestructive: true,
-              onPress: removeTrack,
-            },
-          ]
-        : [];
-    },
+    ],
     [kind, removeTrack],
+  );
+  const getTrackActions = useCallback(
+    (track: Track): readonly TrackMenuAction[] =>
+      kind === 'favorites' || (kind === 'playlist' && track.playlistEntryId)
+        ? removeTrackActions
+        : NO_TRACK_ACTIONS,
+    [kind, removeTrackActions],
   );
 
   const currentTrackDownloadAction: TrackDownloadAction | undefined =

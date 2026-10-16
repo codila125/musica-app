@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as downloadsHook from '@/features/offline/hooks/use-downloads';
 import { PlayerProvider } from '@/features/player/player-provider';
+import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
 import * as playlistCollectionsHook from './hooks/use-playlist-collections';
 import * as remotePlaylistsService from './remote-playlists.service';
@@ -38,6 +39,18 @@ function makeCollectionsState(overrides: Partial<CollectionsState> = {}): Collec
   };
 }
 
+type DownloadsState = ReturnType<typeof downloadsHook.useDownloads>;
+
+function makeDownloadsState(): DownloadsState {
+  return {
+    downloadedTracks: DOWNLOADED_TRACKS,
+    isDownloaded: () => true,
+    isDownloading: () => false,
+    download: () => {},
+    remove: () => {},
+  };
+}
+
 const downloadsSpy = spyOn(downloadsHook, 'useDownloads');
 const collectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollections');
 const fetchPlaylistTracksSpy = spyOn(remotePlaylistsService, 'fetchPlaylistTracks');
@@ -46,13 +59,7 @@ const fetchFavoriteTracksPageSpy = spyOn(remotePlaylistsService, 'fetchFavoriteT
 const { PlaylistCollectionScreen } = await import('./PlaylistCollectionScreen');
 
 beforeEach(() => {
-  downloadsSpy.mockImplementation(() => ({
-    downloadedTracks: DOWNLOADED_TRACKS,
-    isDownloaded: () => true,
-    isDownloading: () => false,
-    download: () => {},
-    remove: () => {},
-  }));
+  downloadsSpy.mockImplementation(makeDownloadsState);
   collectionsSpy.mockImplementation(() => makeCollectionsState());
   fetchPlaylistTracksSpy.mockImplementation(async () => []);
   fetchFavoriteTracksSpy.mockImplementation(async () => []);
@@ -218,6 +225,40 @@ describe('PlaylistCollectionScreen', () => {
     // Then the collection and favorite state both update
     await waitFor(() => expect(screen.queryByText('First Track')).toBeNull());
     expect(isFavoriteAfterAction).toBe(false);
+  });
+
+  it('keeps unrelated favorite rows from rendering again when the playing track changes', async () => {
+    // Given three favorites and stable collection actions
+    const thirdTrack: Track = { ...FIRST_TRACK, id: 'track-3', title: 'Third Track' };
+    const collectionsState = makeCollectionsState();
+    collectionsSpy.mockImplementation(() => collectionsState);
+    const downloadsState = makeDownloadsState();
+    downloadsSpy.mockImplementation(() => downloadsState);
+    fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK, thirdTrack]);
+    const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
+    render(
+      <PlayerProvider>
+        <PlaylistCollectionScreen
+          collection={{ kind: 'favorites', source: 'jellyfin' }}
+          onBack={() => {}}
+        />
+      </PlayerProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('Third Track')).toBeTruthy());
+    fireEvent.click(screen.getByText('First Track'));
+    const thirdRowRenders = (): number =>
+      artworkSpy.mock.calls.filter(([props]) => props.track.id === thirdTrack.id).length;
+    const rendersBeforeSwitch = thirdRowRenders();
+
+    // When playback switches to the second favorite
+    fireEvent.click(screen.getByText('Second Track'));
+
+    // Then the third row does not render again
+    try {
+      expect(thirdRowRenders()).toBe(rendersBeforeSwitch);
+    } finally {
+      artworkSpy.mockRestore();
+    }
   });
 
   it('adds the playing track to favorites from the player heart', async () => {
