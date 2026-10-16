@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   continueQueue,
+  hasNextTrack,
   moveTrackNext,
   moveTrackToIndex,
   moveUpcomingTrack,
@@ -279,5 +280,51 @@ describe('nextRoundTracks', () => {
 
     // Then no new round is needed yet
     expect(roundTracks).toEqual([]);
+  });
+});
+
+describe('hasNextTrack', () => {
+  it('has a next track while upcoming tracks remain', () => {
+    // Given a queue with a track after the current one
+    const queue = makeQueue(['a', 'b']);
+
+    // When checking for a next track
+    const hasNext = hasNextTrack(queue, queue, 'a');
+
+    // Then one is available
+    expect(hasNext).toBe(true);
+  });
+
+  it('has a next track on the last track when a new round can start', () => {
+    // Given the last track of a multi-track source playing
+    const tracks = makeQueue(['a', 'b']);
+
+    // When checking for a next track
+    const hasNext = hasNextTrack(tracks, tracks, 'b');
+
+    // Then the new round provides one
+    expect(hasNext).toBe(true);
+  });
+
+  it('has no next track for a single-track source', () => {
+    // Given the only track of a source playing
+    const tracks = makeQueue(['a']);
+
+    // When checking for a next track
+    const hasNext = hasNextTrack(tracks, tracks, 'a');
+
+    // Then none is available
+    expect(hasNext).toBe(false);
+  });
+
+  it('has no next track before anything plays', () => {
+    // Given a queue with no current track
+    const tracks = makeQueue(['a', 'b']);
+
+    // When checking for a next track
+    const hasNext = hasNextTrack(tracks, tracks, null);
+
+    // Then none is available
+    expect(hasNext).toBe(false);
   });
 });

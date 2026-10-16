@@ -46,6 +46,20 @@ export function nextRoundTracks(
   return tracks.filter((track) => track.id !== currentTrackId);
 }
 
+/** Whether next can play: an upcoming track, or a new round once the last track is playing. */
+export function hasNextTrack(
+  queue: readonly Track[],
+  tracks: readonly Track[],
+  currentTrackId: string | null,
+): boolean {
+  if (currentTrackId === null) return false;
+
+  return (
+    stepQueue(queue, currentTrackId, 1) !== null ||
+    nextRoundTracks(queue, tracks, currentTrackId).length > 0
+  );
+}
+
 export function moveTrackNext(
   queue: readonly Track[],
   currentTrackId: string,

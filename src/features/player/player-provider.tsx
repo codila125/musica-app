@@ -25,9 +25,9 @@ import {
 } from './prefetch-preferences';
 import {
   continueQueue,
+  hasNextTrack,
   moveTrackNext,
   moveUpcomingTrack,
-  nextRoundTracks,
   removeUpcomingTrack,
   stepQueue,
 } from './queue.service';
@@ -368,10 +368,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const activeSourceTracks = activeQueueState?.tracks ?? EMPTY_TRACKS;
   const currentTrackId = currentTrack?.id ?? null;
   const hasNext = useMemo(
-    () =>
-      stepQueue(activeQueue, currentTrackId, 1) !== null ||
-      (currentTrackId !== null &&
-        nextRoundTracks(activeQueue, activeSourceTracks, currentTrackId).length > 0),
+    () => hasNextTrack(activeQueue, activeSourceTracks, currentTrackId),
     [activeQueue, activeSourceTracks, currentTrackId],
   );
 
