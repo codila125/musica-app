@@ -27,7 +27,6 @@ mock.module('@/lib/track-cache', () => ({
 
 const player = {
   loop: false,
-  addListener: (_eventName: string, _listener: () => void) => ({ remove: () => {} }),
   play: () => {},
   pause: () => {},
   replace: (_source: { readonly uri: string }) => {},
