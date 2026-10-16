@@ -1,5 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 
+import packageJson from './package.json';
 import { FONT_FAMILY } from './src/shared/font.ts';
 import { PALETTES } from './src/shared/palettes.ts';
 
@@ -24,7 +25,8 @@ function iconPath(name: string, file: string): string {
 const config: ExpoConfig = {
   name: 'musica',
   slug: 'musica-app',
-  version: '1.0.0',
+  // package.json is the single source of the app version.
+  version: packageJson.version,
   orientation: 'portrait',
   icon: iconPath(APP_ICON.name, 'icon'),
   scheme: 'musicaapp',

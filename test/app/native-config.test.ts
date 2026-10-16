@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
 import appConfig from '../../app.config';
+import easConfig from '../../eas.json';
+import packageJson from '../../package.json';
 import { FONT_FAMILY } from '../../src/shared/font';
 import { PALETTES } from '../../src/shared/palettes';
 
@@ -12,6 +14,25 @@ describe('native app configuration', () => {
 
     // Then the app is called musica
     expect(appConfig.name).toBe('musica');
+  });
+
+  it('takes the app version from package.json', () => {
+    // Given the version recorded in package.json
+
+    // When the Expo app version is inspected
+
+    // Then both report the same version
+    expect(appConfig.version).toBe(packageJson.version);
+  });
+
+  it('lets EAS number each build while package.json owns the app version', () => {
+    // Given the EAS build configuration
+
+    // When its versioning settings are inspected
+
+    // Then EAS keeps build numbers remotely and bumps them on every preview build
+    expect(easConfig.cli?.appVersionSource).toBe('remote');
+    expect(easConfig.build.preview.autoIncrement).toBe(true);
   });
 
   it('declares the iOS local-network usage description', () => {
