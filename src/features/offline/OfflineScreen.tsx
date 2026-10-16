@@ -27,6 +27,7 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
   const collections = usePlaylistCollections(activeSource, isFocused, { includePlaylists: false });
   const [searchQuery, setSearchQuery] = useState('');
   const { sortSelection, setSortSelection } = usePersistentSortSelection('offline');
+  const hasDownloads = downloads.downloadedTracks.length > 0;
   const tracks = useMemo(
     () => sortTracks(filterTracksByQuery(downloads.downloadedTracks, searchQuery), sortSelection),
     [downloads.downloadedTracks, searchQuery, sortSelection],
@@ -107,16 +108,18 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
           }}
         />
       ) : null}
-      <View style={[styles.controls, { top: insets.top + Spacing.two }]}>
-        <TrackSearch onSubmit={setSearchQuery} />
-        <SortButton
-          options={getOfflineSortOptions()}
-          selection={sortSelection}
-          dateLabel="Downloaded"
-          onSelect={setSortSelection}
-          style={styles.sortButton}
-        />
-      </View>
+      {hasDownloads ? (
+        <View style={[styles.controls, { top: insets.top + Spacing.two }]}>
+          <TrackSearch onSubmit={setSearchQuery} />
+          <SortButton
+            options={getOfflineSortOptions()}
+            selection={sortSelection}
+            dateLabel="Downloaded"
+            onSelect={setSortSelection}
+            style={styles.sortButton}
+          />
+        </View>
+      ) : null}
     </ThemedView>
   );
 }

@@ -131,6 +131,41 @@ describe('OfflineScreen', () => {
     expect(screen.getByText('No tracks found')).toBeTruthy();
   });
 
+  it('hides search and sort when nothing is downloaded', () => {
+    // Given there are no downloaded tracks
+    downloadedTracks = [];
+
+    // When the offline screen opens
+    render(
+      <PlayerProvider>
+        <OfflineScreen />
+      </PlayerProvider>,
+    );
+
+    // Then there is nothing to search or sort
+    expect(screen.queryByTestId('search-button')).toBeNull();
+    expect(screen.queryByTestId('sort-button')).toBeNull();
+  });
+
+  it('keeps search available when a search matches no downloads', () => {
+    // Given a downloaded track
+    downloadedTracks = [TRACK];
+
+    // When a search matches nothing
+    render(
+      <PlayerProvider>
+        <OfflineScreen />
+      </PlayerProvider>,
+    );
+    fireEvent.click(screen.getByTestId('search-button'));
+    const input = screen.getByPlaceholderText('Search tracks');
+    fireEvent.change(input, { target: { value: 'missing' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+
+    // Then the search can still be changed or cleared
+    expect(screen.getByPlaceholderText('Search tracks')).toBeTruthy();
+  });
+
   it('filters downloaded tracks from the native search control', () => {
     // Given multiple downloaded tracks
     downloadedTracks = [TRACK, SECOND_TRACK];
