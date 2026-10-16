@@ -1,4 +1,5 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
+import { FONT_FAMILY } from '@/shared/font';
 import { useTheme } from '@/shared/hooks/use-theme';
 import type { ThemeColor } from '@/shared/theme';
 
@@ -13,9 +14,8 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
   return (
     <Text
       style={[
-        // No fontFamily: RN's default is the OS system font (SF / Roboto),
-        // matching the native @expo/ui controls.
         { color: theme[themeColor ?? 'text'] },
+        styles.font,
         type === 'default' && styles.default,
         type === 'title' && styles.title,
         type === 'small' && styles.small,
@@ -29,14 +29,20 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
 }
 
 const styles = StyleSheet.create({
+  font: {
+    fontFamily: FONT_FAMILY,
+  },
+  // Instrument Sans sets narrow, so small copy gets extra leading and tracking.
   small: {
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 22,
+    letterSpacing: 0.2,
     fontWeight: 500,
   },
   smallBold: {
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 22,
+    letterSpacing: 0.2,
     fontWeight: 700,
   },
   default: {

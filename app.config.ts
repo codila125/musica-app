@@ -1,0 +1,129 @@
+import type { ExpoConfig } from 'expo/config';
+
+import { FONT_FAMILY } from './src/shared/font.ts';
+import { PALETTES } from './src/shared/palettes.ts';
+
+// The installed app icon; the in-app theme picker doesn't change it.
+const APP_ICON = PALETTES.sunset;
+const LIGHT_SPLASH = PALETTES.sunset;
+const DARK_SPLASH = PALETTES.night;
+
+const FONT_DIRECTORY = './node_modules/@expo-google-fonts/instrument-sans';
+const FONT_WEIGHTS = [
+  { weight: 400, file: '400Regular/InstrumentSans_400Regular.ttf' },
+  { weight: 500, file: '500Medium/InstrumentSans_500Medium.ttf' },
+  { weight: 600, file: '600SemiBold/InstrumentSans_600SemiBold.ttf' },
+  { weight: 700, file: '700Bold/InstrumentSans_700Bold.ttf' },
+] as const;
+const FONT_PATHS = FONT_WEIGHTS.map(({ file }) => `${FONT_DIRECTORY}/${file}`);
+
+function iconPath(name: string, file: string): string {
+  return `./assets/images/icons/${name}/${file}.png`;
+}
+
+const config: ExpoConfig = {
+  name: 'musica-app',
+  slug: 'musica-app',
+  version: '1.0.0',
+  orientation: 'portrait',
+  icon: iconPath(APP_ICON.name, 'icon'),
+  scheme: 'musicaapp',
+  userInterfaceStyle: 'automatic',
+  ios: {
+    icon: iconPath(APP_ICON.name, 'icon'),
+    infoPlist: {
+      NSAppTransportSecurity: {
+        NSAllowsArbitraryLoads: true,
+      },
+      NSLocalNetworkUsageDescription:
+        'Musica connects to Jellyfin and Subsonic servers on your local network.',
+    },
+    bundleIdentifier: 'com.anonymous.musicaapp',
+  },
+  android: {
+    adaptiveIcon: {
+      backgroundColor: APP_ICON.logo.tile,
+      foregroundImage: iconPath(APP_ICON.name, 'android-icon-foreground'),
+      monochromeImage: iconPath(APP_ICON.name, 'android-icon-monochrome'),
+    },
+    predictiveBackGestureEnabled: false,
+    package: 'com.anonymous.musicaapp',
+    permissions: [
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+      'android.permission.READ_MEDIA_AUDIO',
+      'android.permission.MODIFY_AUDIO_SETTINGS',
+      'android.permission.FOREGROUND_SERVICE',
+      'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+    ],
+  },
+  plugins: [
+    'expo-router',
+    ['expo-media-library', { granularPermissions: ['audio'] }],
+    [
+      'expo-splash-screen',
+      {
+        backgroundColor: LIGHT_SPLASH.logo.tile,
+        image: iconPath(LIGHT_SPLASH.name, 'splash-icon'),
+        dark: {
+          backgroundColor: DARK_SPLASH.logo.tile,
+          image: iconPath(DARK_SPLASH.name, 'splash-icon'),
+        },
+        imageWidth: 188,
+      },
+    ],
+    [
+      'expo-font',
+      {
+        android: {
+          fonts: [
+            {
+              fontFamily: FONT_FAMILY,
+              fontDefinitions: FONT_WEIGHTS.map(({ weight, file }) => ({
+                path: `${FONT_DIRECTORY}/${file}`,
+                weight,
+              })),
+            },
+          ],
+        },
+        ios: { fonts: FONT_PATHS },
+      },
+    ],
+    'expo-secure-store',
+    [
+      'expo-build-properties',
+      {
+        ios: { enableSceneSupport: true },
+        android: {
+          minSdkVersion: 29,
+          buildArchs: ['arm64-v8a'],
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
+          usesCleartextTraffic: true,
+        },
+      },
+    ],
+    [
+      'expo-audio',
+      {
+        enableBackgroundPlayback: true,
+        recordAudioAndroid: false,
+        microphonePermission: false,
+      },
+    ],
+    'expo-image',
+  ],
+  experiments: {
+    typedRoutes: true,
+    reactCompiler: true,
+  },
+  extra: {
+    router: {},
+    eas: {
+      projectId: '33d08153-c33e-4b7f-b47b-ec8f03618c05',
+    },
+  },
+};
+
+export default config;

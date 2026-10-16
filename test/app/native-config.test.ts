@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
-import appConfig from '../../app.json';
+import appConfig from '../../app.config';
+import { FONT_FAMILY } from '../../src/shared/font';
+import { PALETTES } from '../../src/shared/palettes';
 
 describe('native app configuration', () => {
   it('declares the iOS local-network usage description', () => {
@@ -9,7 +11,7 @@ describe('native app configuration', () => {
     // When the iOS configuration is inspected
 
     // Then iOS can explain why local-network access is needed
-    expect(appConfig.expo.ios?.infoPlist?.NSLocalNetworkUsageDescription).toBe(
+    expect(appConfig.ios?.infoPlist?.NSLocalNetworkUsageDescription).toBe(
       'Musica connects to Jellyfin and Subsonic servers on your local network.',
     );
   });
@@ -18,7 +20,7 @@ describe('native app configuration', () => {
     // Given the app accepts explicit http server URLs
 
     // When the native build plugins are inspected
-    const cleartextPlugin = appConfig.expo.plugins.find(
+    const cleartextPlugin = appConfig.plugins?.find(
       (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties',
     );
 
@@ -35,7 +37,7 @@ describe('native app configuration', () => {
     // Given the app is built with the iOS 27 SDK
 
     // When the native build plugins are inspected
-    const buildPropertiesPlugin = appConfig.expo.plugins.find(
+    const buildPropertiesPlugin = appConfig.plugins?.find(
       (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties',
     );
 
@@ -43,6 +45,33 @@ describe('native app configuration', () => {
     expect(buildPropertiesPlugin).toEqual([
       'expo-build-properties',
       expect.objectContaining({ ios: { enableSceneSupport: true } }),
+    ]);
+  });
+
+  it('installs the Sunset Horizon icon', () => {
+    // Given Sunset is the installed app icon
+
+    // When the icon configuration is inspected
+
+    // Then iOS and Android both use the Sunset artwork and tile colour
+    expect(appConfig.ios?.icon).toBe('./assets/images/icons/sunset/icon.png');
+    expect(appConfig.android?.adaptiveIcon?.backgroundColor).toBe(PALETTES.sunset.logo.tile);
+  });
+
+  it('embeds the Musica font for Android under its family name', () => {
+    // Given the app sets its text in the bundled font
+
+    // When the font plugin is inspected
+    const fontPlugin = appConfig.plugins?.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-font',
+    );
+
+    // Then Android registers the weights under the same family name
+    expect(fontPlugin).toEqual([
+      'expo-font',
+      expect.objectContaining({
+        android: { fonts: [expect.objectContaining({ fontFamily: FONT_FAMILY })] },
+      }),
     ]);
   });
 });
