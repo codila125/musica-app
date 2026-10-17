@@ -450,6 +450,25 @@ describe('usePlayer', () => {
     await waitFor(() => expect(result.current.queueTracks).toEqual([]));
   });
 
+  it('restores a released queue when its screen regains focus', async () => {
+    // Given a playlist screen whose idle queue was released when it lost focus
+    const tracks = [makeTrack('first'), makeTrack('second')];
+    const { result, rerender } = renderHook(
+      ({ isFocused }: { readonly isFocused: boolean }) =>
+        usePlayer(tracks, 'playlist:one', isFocused),
+      { initialProps: { isFocused: true }, wrapper: PlayerProvider },
+    );
+    await waitFor(() => expect(result.current.queueTracks).toEqual(tracks));
+    rerender({ isFocused: false });
+    await waitFor(() => expect(result.current.queueTracks).toEqual([]));
+
+    // When the screen regains focus
+    rerender({ isFocused: true });
+
+    // Then its queue is registered again
+    await waitFor(() => expect(result.current.queueTracks).toEqual(tracks));
+  });
+
   it('retains the queue needed by playback after its screen loses focus', async () => {
     // Given a playlist queue whose first track is playing
     const first = makeTrack('first');

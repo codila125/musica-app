@@ -67,9 +67,10 @@ export function usePlayerControls(
     };
   }, [preferenceScope]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: losing focus releases an idle queue, so refocus re-registers it
   useEffect(() => {
     sharedPlayer.registerQueue(sourceKey, tracks, playbackMode);
-  }, [playbackMode, sharedPlayer.registerQueue, sourceKey, tracks]);
+  }, [isFocused, playbackMode, sharedPlayer.registerQueue, sourceKey, tracks]);
 
   useEffect(() => {
     if (isFocusedRef.current && !isFocused) sharedPlayer.releaseQueue(sourceKey);
