@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 import appConfig from '../../app.config';
 import easConfig from '../../eas.json';
+import expoPackageJson from 'expo/package.json';
 import packageJson from '../../package.json';
 import { FONT_FAMILY } from '../../src/shared/font';
 import { PALETTES } from '../../src/shared/palettes';
@@ -63,19 +64,13 @@ describe('native app configuration', () => {
     ]);
   });
 
-  it('enables the scene lifecycle required by the iOS 27 SDK', () => {
-    // Given the app is built with the iOS 27 SDK
+  it('gets the scene lifecycle required by the iOS 27 SDK from Expo SDK 58 or newer', () => {
+    // Given the installed Expo SDK
 
-    // When the native build plugins are inspected
-    const buildPropertiesPlugin = appConfig.plugins?.find(
-      (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties',
-    );
+    // When its version is inspected
 
-    // Then the generated iOS app adopts the scene lifecycle
-    expect(buildPropertiesPlugin).toEqual([
-      'expo-build-properties',
-      expect.objectContaining({ ios: { enableSceneSupport: true } }),
-    ]);
+    // Then it is new enough to ship the UIKit scene lifecycle itself
+    expect(Bun.semver.satisfies(expoPackageJson.version, '>=58.0.0')).toBe(true);
   });
 
   it('installs the Sunset Horizon icon', () => {

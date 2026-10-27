@@ -97,7 +97,6 @@ const config: ExpoConfig = {
     [
       'expo-build-properties',
       {
-        ios: { enableSceneSupport: true },
         android: {
           minSdkVersion: 29,
           buildArchs: ['arm64-v8a'],
