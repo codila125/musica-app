@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { shuffleTracks } from './shuffle.service';
-import { makeQueue } from './test-helpers';
+import { shuffle } from './shuffle';
 
 /**
  * Always picks the first candidate, so the shuffle is fully deterministic.
@@ -10,13 +9,17 @@ import { makeQueue } from './test-helpers';
  */
 const pickFirst = () => 0;
 
-describe('shuffleTracks', () => {
+function makeQueue(ids: readonly string[]): readonly { readonly id: string }[] {
+  return ids.map((id) => ({ id }));
+}
+
+describe('shuffle', () => {
   it('keeps every track from the original queue', () => {
     // Given a queue of tracks
     const queue = makeQueue(['a', 'b', 'c', 'd']);
 
     // When it is shuffled
-    const shuffled = shuffleTracks(queue, pickFirst);
+    const shuffled = shuffle(queue, pickFirst);
 
     // Then the same tracks are present
     expect([...shuffled].map((track) => track.id).sort()).toEqual(['a', 'b', 'c', 'd']);
@@ -27,7 +30,7 @@ describe('shuffleTracks', () => {
     const queue = makeQueue(['a', 'b', 'c']);
 
     // When it is shuffled with a pinned random source
-    const shuffled = shuffleTracks(queue, pickFirst);
+    const shuffled = shuffle(queue, pickFirst);
 
     // Then it lands on the permutation that source produces
     expect(shuffled.map((track) => track.id)).toEqual(['b', 'c', 'a']);
@@ -38,7 +41,7 @@ describe('shuffleTracks', () => {
     const queue = makeQueue(['a', 'b', 'c']);
 
     // When it is shuffled
-    shuffleTracks(queue, pickFirst);
+    shuffle(queue, pickFirst);
 
     // Then the caller's queue keeps its order
     expect(queue.map((track) => track.id)).toEqual(['a', 'b', 'c']);
@@ -49,7 +52,7 @@ describe('shuffleTracks', () => {
     const queue = makeQueue([]);
 
     // When it is shuffled
-    const shuffled = shuffleTracks(queue, pickFirst);
+    const shuffled = shuffle(queue, pickFirst);
 
     // Then the result is empty
     expect(shuffled).toEqual([]);

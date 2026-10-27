@@ -148,6 +148,18 @@ export function parseSongsResponse(
   return parseTrackRecords(result?.song, connection);
 }
 
+export function parseRandomSongsResponse(
+  payload: unknown,
+  connection: SubsonicConnection,
+): ParseResult<readonly Track[]> {
+  const body = readResponse(payload);
+  if (body === null) {
+    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
+  }
+  const result = body.randomSongs as Record<string, unknown> | undefined;
+  return parseTrackRecords(result?.song, connection);
+}
+
 export function parsePlaylistsResponse(payload: unknown): ParseResult<readonly PlaylistSummary[]> {
   const body = readResponse(payload);
   if (body === null) return { ok: false, error: RemoteSourceMessage.unexpectedResponse };

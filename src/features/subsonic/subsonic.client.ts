@@ -5,6 +5,7 @@ import {
   parsePingResponse,
   parsePlaylistResponse,
   parsePlaylistsResponse,
+  parseRandomSongsResponse,
   parseScanCount,
   parseSongsResponse,
   parseStarredTrackIdsResponse,
@@ -100,6 +101,19 @@ export async function fetchSongs(
     },
     (payload) => parseSongsResponse(payload, connection),
     page.signal,
+  );
+}
+
+export function fetchRandomSongs(
+  connection: SubsonicConnection,
+  count: number,
+): Promise<ParseResult<readonly Track[]>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    'getRandomSongs',
+    connectionAuth(connection),
+    { size: String(count) },
+    (payload) => parseRandomSongsResponse(payload, connection),
   );
 }
 

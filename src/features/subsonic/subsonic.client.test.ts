@@ -10,6 +10,7 @@ import {
   fetchFavoriteTracks,
   fetchPlaylists,
   fetchPlaylistTracks,
+  fetchRandomSongs,
   fetchScanCount,
   fetchSongs,
   ping,
@@ -411,5 +412,27 @@ describe('collection cancellation', () => {
 
     // Then the native request carries the signal
     expect(requestSignal?.aborted).toBe(true);
+  });
+});
+
+describe('fetchRandomSongs', () => {
+  it('asks Subsonic for the requested number of random songs', async () => {
+    // Given Subsonic returns one random song
+    respondWithCapturedUrl(
+      new Response(
+        JSON.stringify({
+          'subsonic-response': { randomSongs: { song: [{ id: 'song-7', title: 'Seven' }] } },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    // When two random songs are requested
+    const result = await fetchRandomSongs(makeConnection(), 2);
+
+    // Then getRandomSongs receives the size and the song is parsed
+    expect(new URL(requestedUrl).pathname).toBe('/rest/getRandomSongs.view');
+    expect(new URL(requestedUrl).searchParams.get('size')).toBe('2');
+    expect(result.ok && result.value.map((track) => track.id)).toEqual(['song-7']);
   });
 });

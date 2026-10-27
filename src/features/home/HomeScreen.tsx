@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
+import { fetchRandomTracks } from '@/features/library/random-tracks.service';
 import type { TrackMenuAction } from '@/features/offline/components/TrackActionMenu';
 import { useDownloads } from '@/features/offline/hooks/use-downloads';
 import type { TrackDownloadActions } from '@/features/offline/offline.types';
@@ -10,9 +11,11 @@ import { PlayerBarController } from '@/features/player/components/PlayerBarContr
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
 import { usePlaylistCollections } from '@/features/playlists/hooks/use-playlist-collections';
+import { RandomButton } from '@/shared/components/RandomButton';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { TrackSearch } from '@/shared/components/TrackSearch';
+import { useRandomQueue } from '@/shared/hooks/use-random-queue';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
@@ -38,6 +41,14 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     [collections.favoriteIds],
   );
   const sortOptions = getSortOptions(activeSource);
+  const loadRandomTracks = useCallback(
+    (excludedTrackId: string | null): Promise<readonly Track[]> =>
+      activeSource === null
+        ? Promise.resolve([])
+        : fetchRandomTracks(activeSource, excludedTrackId),
+    [activeSource],
+  );
+  const randomQueue = useRandomQueue(activeSource, loadRandomTracks);
   const {
     currentTrack,
     isPlaying,
@@ -54,7 +65,14 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     playNext,
     playPrevious,
     cyclePlaybackMode,
-  } = usePlayerControls(tracks, activeSource, isFocused);
+  } = usePlayerControls(randomQueue.tracks ?? tracks, activeSource, isFocused);
+  const handlePressTrack = useCallback(
+    (track: Track): void => {
+      randomQueue.clear();
+      toggleTrack(track);
+    },
+    [randomQueue.clear, toggleTrack],
+  );
 
   const downloadActions = useMemo<TrackDownloadActions>(
     () => ({
@@ -164,7 +182,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           hasMore={hasMore}
           contentPaddingTop={contentPaddingTop}
           onLoadMore={loadMore}
-          onTrackPress={toggleTrack}
+          onTrackPress={handlePressTrack}
           onPlayNext={playTrackNext}
           downloadActions={activeSource === 'local' ? undefined : downloadActions}
           getTrackActions={getTrackActions}
@@ -212,6 +230,13 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
       ) : null}
 
       <View style={[styles.controlsOverlay, { top: overlayTop }]} pointerEvents="box-none">
+        <RandomButton
+          isLoading={randomQueue.isLoading}
+          onPress={() =>
+            randomQueue.start({ currentTrackId: currentTrack?.id ?? null, play: toggleTrack })
+          }
+          style={styles.randomHost}
+        />
         {sortOptions.length > 0 ? (
           <SortButton
             options={sortOptions}
@@ -274,6 +299,11 @@ const styles = StyleSheet.create({
     left: Spacing.four,
     right: Spacing.four,
     alignItems: 'center',
+  },
+  randomHost: {
+    position: 'absolute',
+    left: 0,
+    height: TabBarHeight,
   },
   sortHost: {
     position: 'absolute',

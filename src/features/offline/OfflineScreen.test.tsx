@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+import * as playerHook from '@/features/player/hooks/use-player';
 import { PlayerProvider } from '@/features/player/player-provider';
 import type { Track } from '@/shared/types/track';
 import * as downloadsHook from './hooks/use-downloads';
@@ -23,6 +24,7 @@ let removeCount = 0;
 let downloadedTracks: readonly Track[] = [TRACK];
 
 const useDownloadsSpy = spyOn(downloadsHook, 'useDownloads');
+const playerControlsSpy = spyOn(playerHook, 'usePlayerControls');
 
 useDownloadsSpy.mockImplementation(() => ({
   downloadedTracks,
@@ -116,6 +118,39 @@ describe('OfflineScreen', () => {
     expect(screen.getByTestId('download-control')).toBeTruthy();
   });
 
+  it('plays a random downloaded track from the random button', async () => {
+    // Given one downloaded track and nothing playing
+    render(
+      <PlayerProvider>
+        <OfflineScreen />
+      </PlayerProvider>,
+    );
+
+    // When the random button is pressed
+    fireEvent.click(screen.getByLabelText('Play a random song'));
+
+    // Then the downloaded track starts and the player controls appear
+    await waitFor(() => expect(screen.getByTestId('playback-progress-row')).toBeTruthy());
+  });
+
+  it('queues every download in random order from the random button', async () => {
+    // Given two downloads listed in title order
+    downloadedTracks = [TRACK, SECOND_TRACK];
+    render(
+      <PlayerProvider>
+        <OfflineScreen />
+      </PlayerProvider>,
+    );
+
+    // When the random button is pressed
+    fireEvent.click(screen.getByLabelText('Play a random song'));
+
+    // Then playback starts from a queue holding both downloads
+    await waitFor(() => expect(screen.getByTestId('playback-progress-row')).toBeTruthy());
+    const queuedIds = playerControlsSpy.mock.lastCall?.[0].map((track) => track.id) ?? [];
+    expect([...queuedIds].sort()).toEqual(['track-1', 'track-2']);
+  });
+
   it('shows the empty state when no tracks are downloaded', () => {
     // Given there are no downloaded tracks
     downloadedTracks = [];
@@ -131,7 +166,7 @@ describe('OfflineScreen', () => {
     expect(screen.getByText('No tracks found')).toBeTruthy();
   });
 
-  it('hides search and sort when nothing is downloaded', () => {
+  it('hides search, sort, and random when nothing is downloaded', () => {
     // Given there are no downloaded tracks
     downloadedTracks = [];
 
@@ -142,7 +177,8 @@ describe('OfflineScreen', () => {
       </PlayerProvider>,
     );
 
-    // Then there is nothing to search or sort
+    // Then there is nothing to search, sort, or pick at random
+    expect(screen.queryByTestId('random-button')).toBeNull();
     expect(screen.queryByTestId('search-button')).toBeNull();
     expect(screen.queryByTestId('sort-button')).toBeNull();
   });

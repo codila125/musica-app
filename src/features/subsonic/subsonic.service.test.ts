@@ -5,6 +5,7 @@ import {
   parsePingResponse,
   parsePlaylistResponse,
   parsePlaylistsResponse,
+  parseRandomSongsResponse,
   parseScanCount,
   parseSongsResponse,
   parseStarredTracksResponse,
@@ -245,5 +246,23 @@ describe('parseStarredTracksResponse', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.map((track) => track.id)).toEqual(['s1']);
+  });
+});
+
+describe('parseRandomSongsResponse', () => {
+  it('maps random songs to tracks', () => {
+    // Given a getRandomSongs result with one song
+    const payload = {
+      'subsonic-response': {
+        status: 'ok',
+        randomSongs: { song: [{ id: 's9', title: 'Random One', duration: 90 }] },
+      },
+    };
+
+    // When parsed against a connection
+    const result = parseRandomSongsResponse(payload, makeConnection());
+
+    // Then it yields the song as a track
+    expect(result.ok && result.value.map((track) => track.id)).toEqual(['s9']);
   });
 });

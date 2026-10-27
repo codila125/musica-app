@@ -189,9 +189,31 @@ async function fetchTrackPage(
     ...(favoritesOnly ? { IsFavorite: 'true' } : {}),
     ...(searchTerm ? { SearchTerm: searchTerm } : {}),
   });
+  return requestItems(connection, params, page.signal);
+}
+
+export function fetchRandomItems(
+  connection: JellyfinConnection,
+  count: number,
+): Promise<ParseResult<readonly Track[]>> {
+  const params = new URLSearchParams({
+    userId: connection.userId,
+    IncludeItemTypes: 'Audio',
+    Recursive: 'true',
+    SortBy: 'Random',
+    Limit: String(count),
+  });
+  return requestItems(connection, params);
+}
+
+async function requestItems(
+  connection: JellyfinConnection,
+  params: URLSearchParams,
+  signal?: AbortSignal,
+): Promise<ParseResult<readonly Track[]>> {
   try {
     const response = await fetch(`${connection.serverUrl}/Items?${params.toString()}`, {
-      signal: page.signal,
+      signal,
       headers: {
         Authorization: buildAuthHeader({ deviceId: connection.deviceId, token: connection.token }),
       },

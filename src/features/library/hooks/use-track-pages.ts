@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
-import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
-import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
 import { fetchAudioAssets } from '@/lib/media-library';
-import { loadConnection } from '@/lib/secure-credentials';
 import { TRACK_PAGE_SIZE, type TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
@@ -13,6 +10,7 @@ import type { SortSelection } from '@/shared/types/track-sort';
 import { toTracks } from '../library.service';
 import type { MusicSource } from '../library.types';
 import { createLocalTrackSearch, type LocalTrackSearch } from '../local-track-search';
+import { type RemoteMusicSource, withRemoteConnection } from '../remote-connection';
 
 const PAGE_LOAD_ERROR = 'Could not load tracks. Try again.';
 
@@ -30,18 +28,11 @@ type UseTrackPages = {
   readonly loadMore: () => void;
 };
 
-async function fetchRemotePage(
-  source: 'jellyfin' | 'subsonic',
-  page: TrackPage,
-): Promise<readonly Track[]> {
-  if (source === 'jellyfin') {
-    const connection = await loadConnection<JellyfinConnection>(jellyfinAdapter.storageKey);
-    if (connection === null) throw new Error('Jellyfin connection is missing.');
-    return jellyfinAdapter.fetchTracks(connection, page);
-  }
-  const connection = await loadConnection<SubsonicConnection>(subsonicAdapter.storageKey);
-  if (connection === null) throw new Error('Subsonic connection is missing.');
-  return subsonicAdapter.fetchTracks(connection, page);
+function fetchRemotePage(source: RemoteMusicSource, page: TrackPage): Promise<readonly Track[]> {
+  return withRemoteConnection(source, {
+    jellyfin: (connection) => jellyfinAdapter.fetchTracks(connection, page),
+    subsonic: (connection) => subsonicAdapter.fetchTracks(connection, page),
+  });
 }
 
 /**

@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import * as musicSourceHook from '@/features/library/hooks/use-music-source';
+import * as randomTracksService from '@/features/library/random-tracks.service';
 import * as sortHook from '@/features/player/hooks/use-persistent-sort-selection';
 import * as playerHook from '@/features/player/hooks/use-player';
 import type { PlaybackMode } from '@/features/player/player.service';
@@ -54,7 +55,7 @@ type PlayerState = {
   readonly seekTo: () => void;
   readonly toggleCurrentTrack: () => void;
   readonly cyclePlaybackMode: () => void;
-  readonly toggleTrack: () => void;
+  readonly toggleTrack: (track: Track) => void;
   readonly playTrackNext: () => void;
   readonly removeQueueTrack: () => void;
   readonly reorderQueueTrack: () => void;
@@ -72,6 +73,7 @@ const playerControlsSpy = spyOn(playerHook, 'usePlayerControls');
 const playerProgressSpy = spyOn(playerHook, 'usePlayerProgress');
 const sortSpy = spyOn(sortHook, 'usePersistentSortSelection');
 const playlistCollectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollections');
+const randomTracksSpy = spyOn(randomTracksService, 'fetchRandomTracks');
 
 const { HomeScreen } = await import('./HomeScreen');
 
@@ -81,6 +83,8 @@ const TRACK: Track = {
   title: 'Track One',
   durationMs: 60_000,
 };
+
+const RANDOM_TRACK: Track = { ...TRACK, id: 'track-9', title: 'Random Track' };
 
 beforeEach(() => {
   musicSourceState = {
@@ -146,6 +150,7 @@ afterAll(() => {
   playerProgressSpy.mockRestore();
   sortSpy.mockRestore();
   playlistCollectionsSpy.mockRestore();
+  randomTracksSpy.mockRestore();
 });
 
 describe('HomeScreen', () => {
@@ -419,5 +424,48 @@ describe('HomeScreen', () => {
 
     // Then the source load is retried
     expect(retryCount).toBe(1);
+  });
+
+  it('queues a random batch from the active source and plays its first song', async () => {
+    // Given a Jellyfin library with a track playing and random picks available
+    const randomTracks = [RANDOM_TRACK, { ...RANDOM_TRACK, id: 'track-10' }];
+    const requests: Array<readonly [string, string | null]> = [];
+    let playedTrackId = '';
+    randomTracksSpy.mockImplementation(async (source, excludedTrackId) => {
+      requests.push([source, excludedTrackId]);
+      return randomTracks;
+    });
+    musicSourceState = { ...musicSourceState, activeSource: 'jellyfin', tracks: [TRACK] };
+    playerState = {
+      ...playerState,
+      currentTrack: TRACK,
+      toggleTrack: (track) => {
+        playedTrackId = track.id;
+      },
+    };
+
+    // When the random button is pressed
+    render(<HomeScreen />);
+    fireEvent.click(screen.getByLabelText('Play a random song'));
+
+    // Then the batch becomes the queue and its first song plays
+    await waitFor(() => expect(playedTrackId).toBe('track-9'));
+    expect(requests).toEqual([['jellyfin', TRACK.id]]);
+    expect(playerControlsSpy.mock.lastCall?.[0]).toEqual(randomTracks);
+  });
+
+  it('returns to the visible list when a listed song is tapped', async () => {
+    // Given random playback queued from a Jellyfin library
+    randomTracksSpy.mockImplementation(async () => [RANDOM_TRACK]);
+    musicSourceState = { ...musicSourceState, activeSource: 'jellyfin', tracks: [TRACK] };
+    render(<HomeScreen />);
+    fireEvent.click(screen.getByLabelText('Play a random song'));
+    await waitFor(() => expect(playerControlsSpy.mock.lastCall?.[0]).toEqual([RANDOM_TRACK]));
+
+    // When a song in the list is tapped
+    fireEvent.click(screen.getByText('Track One'));
+
+    // Then playback follows the visible list again
+    expect(playerControlsSpy.mock.lastCall?.[0]).toEqual([TRACK]);
   });
 });

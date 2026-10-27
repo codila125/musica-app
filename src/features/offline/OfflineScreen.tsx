@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SortButton } from '@/features/home/components/SortButton';
@@ -9,10 +9,14 @@ import { PlayerBarController } from '@/features/player/components/PlayerBarContr
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
 import { usePlaylistCollections } from '@/features/playlists/hooks/use-playlist-collections';
+import { RandomButton } from '@/shared/components/RandomButton';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { TrackSearch } from '@/shared/components/TrackSearch';
+import { useRandomQueue } from '@/shared/hooks/use-random-queue';
 import { Spacing, TabBarHeight } from '@/shared/theme';
+import type { Track } from '@/shared/types/track';
 import { filterTracksByQuery } from '@/shared/utils/filter-tracks-by-query';
+import { sampleRandom } from '@/shared/utils/sample-random';
 import { useDownloads } from './hooks/use-downloads';
 import type { TrackDownloadActions } from './offline.types';
 
@@ -32,6 +36,15 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
     () => sortTracks(filterTracksByQuery(downloads.downloadedTracks, searchQuery), sortSelection),
     [downloads.downloadedTracks, searchQuery, sortSelection],
   );
+  const loadRandomTracks = useCallback(
+    async (excludedTrackId: string | null): Promise<readonly Track[]> =>
+      sampleRandom(downloads.downloadedTracks, {
+        count: downloads.downloadedTracks.length,
+        excludedId: excludedTrackId,
+      }),
+    [downloads.downloadedTracks],
+  );
+  const randomQueue = useRandomQueue('offline', loadRandomTracks);
   const {
     currentTrack,
     isPlaying,
@@ -48,7 +61,14 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
     playPrevious,
     playbackMode,
     cyclePlaybackMode,
-  } = usePlayerControls(tracks, 'offline', isFocused);
+  } = usePlayerControls(randomQueue.tracks ?? tracks, 'offline', isFocused);
+  const handlePressTrack = useCallback(
+    (track: Track): void => {
+      randomQueue.clear();
+      toggleTrack(track);
+    },
+    [randomQueue.clear, toggleTrack],
+  );
 
   const downloadActions = useMemo<TrackDownloadActions>(
     () => ({
@@ -68,7 +88,7 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
         isLoadingMore={false}
         hasMore={false}
         contentPaddingTop={insets.top + TabBarHeight + Spacing.three}
-        onTrackPress={toggleTrack}
+        onTrackPress={handlePressTrack}
         onPlayNext={playTrackNext}
         downloadActions={downloadActions}
       />
@@ -110,6 +130,13 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
       ) : null}
       {hasDownloads ? (
         <View style={[styles.controls, { top: insets.top + Spacing.two }]}>
+          <RandomButton
+            isLoading={randomQueue.isLoading}
+            onPress={() =>
+              randomQueue.start({ currentTrackId: currentTrack?.id ?? null, play: toggleTrack })
+            }
+            style={styles.randomButton}
+          />
           <TrackSearch onSubmit={setSearchQuery} />
           <SortButton
             options={getOfflineSortOptions()}
@@ -133,6 +160,11 @@ const styles = StyleSheet.create({
     left: Spacing.four,
     right: Spacing.four,
     alignItems: 'center',
+  },
+  randomButton: {
+    position: 'absolute',
+    left: 0,
+    height: TabBarHeight,
   },
   sortButton: {
     position: 'absolute',

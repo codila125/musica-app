@@ -16,6 +16,7 @@ import { cachedUri, markCachedTrackActive } from '@/lib/track-cache';
 import { createTrackPrefetcher } from '@/lib/track-prefetch';
 import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
+import { shuffle } from '@/shared/utils/shuffle';
 import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
 import { tracksToPrefetch } from './prefetch.service';
 import {
@@ -31,7 +32,6 @@ import {
   removeUpcomingTrack,
   stepQueue,
 } from './queue.service';
-import { shuffleTracks } from './shuffle.service';
 
 /** How many tracks ahead of the current one are downloaded in the background. */
 const PREFETCH_COUNT = 1;
@@ -154,7 +154,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
         nextQueues.set(sourceKey, {
           tracks,
           playbackMode,
-          playbackTracks: playbackMode === 'shuffle' ? shuffleTracks(tracks) : tracks,
+          playbackTracks: playbackMode === 'shuffle' ? shuffle(tracks) : tracks,
         });
         return nextQueues;
       });

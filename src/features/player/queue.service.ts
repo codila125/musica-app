@@ -1,6 +1,6 @@
 import type { Track } from '@/shared/types/track';
 
-import { shuffleTracks } from './shuffle.service';
+import { shuffle } from '@/shared/utils/shuffle';
 
 /**
  * The track one step from `currentTrackId` in `queue`, or null at either end
@@ -32,7 +32,7 @@ export function continueQueue(
   const roundTracks = nextRoundTracks(queue, tracks, currentTrackId);
   if (!currentTrack || roundTracks.length === 0) return queue;
 
-  return [currentTrack, ...shuffleTracks(roundTracks, random)];
+  return [currentTrack, ...shuffle(roundTracks, random)];
 }
 
 /** The source tracks a new round would play, or none while the queue still has tracks ahead. */

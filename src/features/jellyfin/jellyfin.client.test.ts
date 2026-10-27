@@ -14,6 +14,7 @@ import {
   fetchItems,
   fetchPlaylists,
   fetchPlaylistTracks,
+  fetchRandomItems,
   removeTrackFromPlaylist,
   setTrackFavorite,
 } from './jellyfin.client';
@@ -428,5 +429,38 @@ describe('playlist mutations', () => {
 
     // Then the favorite endpoint receives a POST
     expect(new URL(requestedUrl).pathname).toBe('/UserFavoriteItems/track-1');
+  });
+});
+
+describe('fetchRandomItems', () => {
+  it('asks Jellyfin for randomly sorted audio items', async () => {
+    // Given Jellyfin returns one random track
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ Items: [{ Id: 'track-7', Name: 'Track Seven' }] }), {
+        status: 200,
+      }),
+    );
+
+    // When two random items are requested
+    const result = await fetchRandomItems(makeConnection(), 2);
+
+    // Then Jellyfin receives a random audio query and the track is parsed
+    const query = new URL(requestedUrl).searchParams;
+    expect(query.get('SortBy')).toBe('Random');
+    expect(query.get('IncludeItemTypes')).toBe('Audio');
+    expect(query.get('Recursive')).toBe('true');
+    expect(query.get('Limit')).toBe('2');
+    expect(result.ok && result.value.map((track) => track.id)).toEqual(['track-7']);
+  });
+
+  it('reports an invalid session when Jellyfin rejects the request', async () => {
+    // Given Jellyfin rejects the request
+    respondWith(new Response(null, { status: 401 }));
+
+    // When random items are requested
+    const result = await fetchRandomItems(makeConnection(), 2);
+
+    // Then the session error is returned
+    expect(result).toEqual({ ok: false, error: RemoteSourceMessage.invalidSession });
   });
 });
