@@ -2,8 +2,20 @@ import type { Track } from '@/shared/types/track';
 
 /** Native moves kept as history before a full reload bounds it (iOS keeps every played item). */
 export const MAX_WINDOW_HISTORY = 20;
+/** History tracks a full load puts behind the current one, so remote Previous can step back. */
+export const MAX_LOADED_HISTORY = 5;
+/**
+ * Native items a load fills, history included. The media session only learns the timeline when it
+ * is built, so native moves walk a timeline that is already loaded, and every later load fits the
+ * first one (ADR-9). Measured at about 100 ms for 26 items in a debug build.
+ */
+export const MAX_WINDOW_SIZE = 31;
 
-export type TrackNeighbours = { readonly previous: Track | null; readonly next: Track | null };
+/** The playing order around a track: `before` ends with the previous track, `after` starts with the next. */
+export type TrackNeighbours = {
+  readonly before: readonly Track[];
+  readonly after: readonly Track[];
+};
 export type WindowEntry = { readonly track: Track; readonly uri: string };
 export type PlaylistWindow = {
   readonly entries: readonly WindowEntry[];
@@ -11,18 +23,21 @@ export type PlaylistWindow = {
 };
 export type ResolveUri = (track: Track) => string;
 
-/** `[previous?, current, next?]`, with each URI resolved once. */
+function toEntries(tracks: readonly Track[], resolveUri: ResolveUri): readonly WindowEntry[] {
+  return tracks.map((track) => ({ track, uri: resolveUri(track) }));
+}
+
+/** `[...history, current, ...upcoming]` up to MAX_WINDOW_SIZE entries, with each URI resolved once. */
 export function buildPlaylistWindow(
   current: Track,
   neighbours: TrackNeighbours,
   resolveUri: ResolveUri,
 ): PlaylistWindow {
-  const tracks = [neighbours.previous, current, neighbours.next].filter(
-    (track): track is Track => track !== null,
-  );
+  const history = neighbours.before.slice(-MAX_LOADED_HISTORY);
+  const upcoming = neighbours.after.slice(0, MAX_WINDOW_SIZE - 1 - history.length);
   return {
-    entries: tracks.map((track) => ({ track, uri: resolveUri(track) })),
-    currentIndex: neighbours.previous === null ? 0 : 1,
+    entries: toEntries([...history, current, ...upcoming], resolveUri),
+    currentIndex: history.length,
   };
 }
 
@@ -51,7 +66,7 @@ export function resolveNativeMove(
   }
 
   const step = nativeIndex > window.currentIndex ? 1 : -1;
-  const expectedTrack = step === 1 ? expected.next : expected.previous;
+  const expectedTrack = (step === 1 ? expected.after[0] : expected.before.at(-1)) ?? null;
   if (entry.track.id === expectedTrack?.id) {
     return {
       kind: 'adopt',
@@ -71,21 +86,32 @@ export type UpcomingChange =
       readonly window: PlaylistWindow;
     };
 
-/** Makes the entries after the current one exactly `[next]` (or none), comparing track id and resolved URI. */
+function sameEntries(left: readonly WindowEntry[], right: readonly WindowEntry[]): boolean {
+  return (
+    left.length === right.length &&
+    left.every(
+      (entry, index) =>
+        entry.track.id === right[index]?.track.id && entry.uri === right[index]?.uri,
+    )
+  );
+}
+
+/**
+ * Keeps the entries after the current one a prefix of `upcoming`, comparing track id and resolved
+ * URI. A matching tail is left alone and a stale one is replaced at no more than its own length,
+ * so only an empty tail (a refill, such as a new round) grows the native timeline, and only up to
+ * MAX_WINDOW_SIZE entries.
+ */
 export function reconcileUpcoming(
   window: PlaylistWindow,
-  next: Track | null,
+  upcoming: readonly Track[],
   resolveUri: ResolveUri,
 ): UpcomingChange {
-  const upcoming = window.entries.slice(window.currentIndex + 1);
-  const desired: readonly WindowEntry[] = next ? [{ track: next, uri: resolveUri(next) }] : [];
-  const isMatch =
-    upcoming.length === desired.length &&
-    upcoming.every(
-      (entry, index) =>
-        entry.track.id === desired[index]?.track.id && entry.uri === desired[index]?.uri,
-    );
-  if (isMatch) return { kind: 'unchanged' };
+  const tail = window.entries.slice(window.currentIndex + 1);
+  const room = Math.max(MAX_WINDOW_SIZE - 1 - window.currentIndex, 0);
+  const length = tail.length === 0 ? room : tail.length;
+  const desired = toEntries(upcoming.slice(0, length), resolveUri);
+  if (sameEntries(tail, desired)) return { kind: 'unchanged' };
 
   return {
     kind: 'replace',

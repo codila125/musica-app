@@ -5,10 +5,13 @@ import {
   buildPlaylistWindow,
   hasLongHistory,
   isAtWindowEnd,
+  MAX_LOADED_HISTORY,
   MAX_WINDOW_HISTORY,
+  MAX_WINDOW_SIZE,
   type PlaylistWindow,
   reconcileUpcoming,
   resolveNativeMove,
+  type TrackNeighbours,
 } from './playlist-window.service';
 
 function makeTrack(id: string): Track {
@@ -26,26 +29,38 @@ function makeWindow(ids: readonly string[], currentIndex: number): PlaylistWindo
   };
 }
 
+function makeTracks(ids: readonly string[]): readonly Track[] {
+  return ids.map(makeTrack);
+}
+
+function around(before: readonly string[], after: readonly string[]): TrackNeighbours {
+  return { before: makeTracks(before), after: makeTracks(after) };
+}
+
+function letters(count: number): readonly string[] {
+  return Array.from({ length: count }, (_, index) => `t${index}`);
+}
+
 function windowTrackIds(window: PlaylistWindow): readonly string[] {
   return window.entries.map((entry) => entry.track.id);
 }
 
 describe('buildPlaylistWindow', () => {
-  it('builds [previous, current, next] with the current track at index 1', () => {
-    // Given a track with both neighbours
-    const neighbours = { previous: makeTrack('a'), next: makeTrack('c') };
+  it('loads the history, the current track and every upcoming track in order', () => {
+    // Given a track with one track before it and two after it
+    const neighbours = around(['a'], ['c', 'd']);
 
     // When the window is built
     const window = buildPlaylistWindow(makeTrack('b'), neighbours, resolveUri);
 
-    // Then the current track sits between its neighbours
-    expect(windowTrackIds(window)).toEqual(['a', 'b', 'c']);
+    // Then native gets the whole stretch with the current track after its history
+    expect(windowTrackIds(window)).toEqual(['a', 'b', 'c', 'd']);
     expect(window.currentIndex).toBe(1);
   });
 
-  it('omits a missing previous track and starts at index 0', () => {
+  it('starts at index 0 when nothing precedes the current track', () => {
     // Given the first track of a queue
-    const neighbours = { previous: null, next: makeTrack('b') };
+    const neighbours = around([], ['b']);
 
     // When the window is built
     const window = buildPlaylistWindow(makeTrack('a'), neighbours, resolveUri);
@@ -55,16 +70,40 @@ describe('buildPlaylistWindow', () => {
     expect(window.currentIndex).toBe(0);
   });
 
-  it('omits a missing next track', () => {
-    // Given the last reachable track
-    const neighbours = { previous: makeTrack('a'), next: null };
+  it('keeps only the nearest MAX_LOADED_HISTORY tracks of history', () => {
+    // Given more history than the window loads
+    const history = letters(MAX_LOADED_HISTORY + 2);
+    const neighbours = around(history, []);
 
     // When the window is built
-    const window = buildPlaylistWindow(makeTrack('b'), neighbours, resolveUri);
+    const window = buildPlaylistWindow(makeTrack('now'), neighbours, resolveUri);
 
-    // Then nothing follows the current track
-    expect(windowTrackIds(window)).toEqual(['a', 'b']);
-    expect(window.currentIndex).toBe(1);
+    // Then only the tracks closest to the current one are loaded
+    expect(windowTrackIds(window)).toEqual([...history.slice(2), 'now']);
+    expect(window.currentIndex).toBe(MAX_LOADED_HISTORY);
+  });
+
+  it('fills MAX_WINDOW_SIZE entries with upcoming tracks when there is no history', () => {
+    // Given more upcoming tracks than the window holds
+    const upcoming = letters(MAX_WINDOW_SIZE + 3);
+    const neighbours = around([], upcoming);
+
+    // When the window is built
+    const window = buildPlaylistWindow(makeTrack('now'), neighbours, resolveUri);
+
+    // Then the stretch ends at the window size
+    expect(windowTrackIds(window)).toEqual(['now', ...upcoming.slice(0, MAX_WINDOW_SIZE - 1)]);
+  });
+
+  it('keeps MAX_WINDOW_SIZE entries when history is loaded too', () => {
+    // Given more history and upcoming tracks than the window holds
+    const neighbours = around(letters(MAX_LOADED_HISTORY + 2), letters(MAX_WINDOW_SIZE));
+
+    // When the window is built
+    const window = buildPlaylistWindow(makeTrack('now'), neighbours, resolveUri);
+
+    // Then every full load has the same size, so none outgrows the session's first timeline
+    expect(window.entries).toHaveLength(MAX_WINDOW_SIZE);
   });
 
   it('resolves each uri once through resolveUri', () => {
@@ -74,10 +113,9 @@ describe('buildPlaylistWindow', () => {
       resolved.push(track.id);
       return resolveUri(track);
     };
-    const neighbours = { previous: makeTrack('a'), next: makeTrack('c') };
 
     // When the window is built
-    const window = buildPlaylistWindow(makeTrack('b'), neighbours, countingResolve);
+    const window = buildPlaylistWindow(makeTrack('b'), around(['a'], ['c']), countingResolve);
 
     // Then every entry carries its resolved uri, each resolved exactly once
     expect(window.entries.map((entry) => entry.uri)).toEqual([
@@ -95,7 +133,7 @@ describe('resolveNativeMove', () => {
     const window = makeWindow(['a', 'b', 'c'], 1);
 
     // When native reports the same index (an echo of our own load)
-    const move = resolveNativeMove(window, 1, { previous: makeTrack('a'), next: makeTrack('c') });
+    const move = resolveNativeMove(window, 1, around(['a'], ['c']));
 
     // Then nothing needs doing
     expect(move).toEqual({ kind: 'unchanged' });
@@ -106,7 +144,7 @@ describe('resolveNativeMove', () => {
     const window = makeWindow(['a', 'b', 'c'], 1);
 
     // When native moves forward
-    const move = resolveNativeMove(window, 2, { previous: makeTrack('a'), next: makeTrack('c') });
+    const move = resolveNativeMove(window, 2, around(['a'], ['c']));
 
     // Then the move is adopted with the window advanced
     expect(move).toEqual({
@@ -122,7 +160,7 @@ describe('resolveNativeMove', () => {
     const window = makeWindow(['a', 'b', 'c'], 1);
 
     // When native moves back
-    const move = resolveNativeMove(window, 0, { previous: makeTrack('a'), next: makeTrack('c') });
+    const move = resolveNativeMove(window, 0, around(['a'], ['c']));
 
     // Then the move is adopted with the window moved back
     expect(move).toEqual({
@@ -138,7 +176,7 @@ describe('resolveNativeMove', () => {
     const window = makeWindow(['a', 'b', 'c'], 1);
 
     // When native moves back onto the stale entry
-    const move = resolveNativeMove(window, 0, { previous: makeTrack('z'), next: makeTrack('c') });
+    const move = resolveNativeMove(window, 0, around(['z'], ['c']));
 
     // Then JS must load the expected previous track
     expect(move).toEqual({ kind: 'correct', step: -1, track: makeTrack('z') });
@@ -149,7 +187,7 @@ describe('resolveNativeMove', () => {
     const window = makeWindow(['a', 'b'], 1);
 
     // When native moves back
-    const move = resolveNativeMove(window, 0, { previous: null, next: null });
+    const move = resolveNativeMove(window, 0, around([], []));
 
     // Then JS must reload its own current track
     expect(move).toEqual({ kind: 'correct', step: -1, track: null });
@@ -160,7 +198,7 @@ describe('resolveNativeMove', () => {
     const window = makeWindow(['a', 'b'], 1);
 
     // When native reports an index past the end
-    const move = resolveNativeMove(window, 2, { previous: makeTrack('a'), next: null });
+    const move = resolveNativeMove(window, 2, around(['a'], []));
 
     // Then the index is flagged as unexpected
     expect(move).toEqual({ kind: 'unexpected', nativeIndex: 2 });
@@ -171,7 +209,7 @@ describe('resolveNativeMove', () => {
     const window = makeWindow(['a', 'b', 'c'], 0);
 
     // When native jumps two entries ahead
-    const move = resolveNativeMove(window, 2, { previous: null, next: makeTrack('b') });
+    const move = resolveNativeMove(window, 2, around([], ['b']));
 
     // Then the jump is flagged as unexpected
     expect(move).toEqual({ kind: 'unexpected', nativeIndex: 2 });
@@ -179,33 +217,33 @@ describe('resolveNativeMove', () => {
 });
 
 describe('reconcileUpcoming', () => {
-  it('returns unchanged when the tail already matches by id and uri', () => {
-    // Given a window whose single upcoming entry is the next track
-    const window = makeWindow(['a', 'b', 'c'], 1);
+  it('returns unchanged when the tail is the start of the upcoming tracks', () => {
+    // Given a native tail one entry shorter than what follows the current track
+    const window = makeWindow(['a', 'b', 'c', 'd'], 1);
 
-    // When the upcoming entries are reconciled with that same next track
-    const change = reconcileUpcoming(window, makeTrack('c'), resolveUri);
+    // When the upcoming entries are reconciled with a longer upcoming order
+    const change = reconcileUpcoming(window, makeTracks(['c', 'd', 'e']), resolveUri);
 
-    // Then the native tail is left alone
+    // Then the native tail is left alone, so the native timeline does not grow
     expect(change).toEqual({ kind: 'unchanged' });
   });
 
-  it('replaces the tail when the next track changed', () => {
-    // Given a window whose upcoming entry is no longer the next track
-    const window = makeWindow(['a', 'b', 'c'], 1);
+  it('replaces the tail at its own length when the upcoming order changed', () => {
+    // Given a two-entry native tail
+    const window = makeWindow(['a', 'b', 'c', 'd'], 1);
 
-    // When the upcoming entries are reconciled with a different next track
-    const change = reconcileUpcoming(window, makeTrack('d'), resolveUri);
+    // When a track is queued to play next
+    const change = reconcileUpcoming(window, makeTracks(['x', 'c', 'd']), resolveUri);
 
-    // Then the tail becomes the new next track
+    // Then the tail keeps its length and starts with the queued track
     expect(change).toEqual({
       kind: 'replace',
-      uris: ['file:///cache/d.mp3'],
-      window: makeWindow(['a', 'b', 'd'], 1),
+      uris: ['file:///cache/x.mp3', 'file:///cache/c.mp3'],
+      window: makeWindow(['a', 'b', 'x', 'c'], 1),
     });
   });
 
-  it("replaces the tail when the next track's uri changed", () => {
+  it("replaces the tail when an upcoming track's uri changed", () => {
     // Given a window whose next entry still streams from the network
     const window = makeWindow(['a', 'b', 'c'], 1);
     const streamingWindow: PlaylistWindow = {
@@ -214,32 +252,88 @@ describe('reconcileUpcoming', () => {
     };
 
     // When the next track resolves to its cached file
-    const change = reconcileUpcoming(streamingWindow, makeTrack('c'), resolveUri);
+    const change = reconcileUpcoming(streamingWindow, makeTracks(['c']), resolveUri);
 
     // Then the tail switches to the cached uri
     expect(change).toEqual({ kind: 'replace', uris: ['file:///cache/c.mp3'], window });
   });
 
-  it('removes the tail when there is no next track', () => {
+  it('shortens the tail when fewer tracks follow', () => {
+    // Given a two-entry native tail
+    const window = makeWindow(['a', 'b', 'c', 'd'], 1);
+
+    // When the last upcoming track is removed from the queue
+    const change = reconcileUpcoming(window, makeTracks(['c']), resolveUri);
+
+    // Then the tail drops it
+    expect(change).toEqual({
+      kind: 'replace',
+      uris: ['file:///cache/c.mp3'],
+      window: makeWindow(['a', 'b', 'c'], 1),
+    });
+  });
+
+  it('removes the tail when nothing follows', () => {
     // Given a window with an upcoming entry
     const window = makeWindow(['a', 'b', 'c'], 1);
 
     // When the queue no longer has a next track
-    const change = reconcileUpcoming(window, null, resolveUri);
+    const change = reconcileUpcoming(window, [], resolveUri);
 
     // Then the tail is dropped
     expect(change).toEqual({ kind: 'replace', uris: [], window: makeWindow(['a', 'b'], 1) });
   });
 
-  it('returns unchanged when there is no tail and no next track', () => {
+  it('refills an empty tail up to MAX_WINDOW_SIZE entries', () => {
+    // Given a window that ends at its current entry
+    const window = makeWindow(['a', 'b'], 1);
+    const upcoming = letters(MAX_WINDOW_SIZE);
+
+    // When tracks follow the current one (a new round)
+    const change = reconcileUpcoming(window, makeTracks(upcoming), resolveUri);
+
+    // Then the tail is refilled until the window is full
+    const refill = upcoming.slice(0, MAX_WINDOW_SIZE - 2);
+    expect(change).toEqual({
+      kind: 'replace',
+      uris: refill.map((id) => resolveUri(makeTrack(id))),
+      window: makeWindow(['a', 'b', ...refill], 1),
+    });
+  });
+
+  it('leaves an empty tail empty once the window is past its size', () => {
+    // Given a window longer than MAX_WINDOW_SIZE that ends at its current entry
+    const window = makeWindow(letters(MAX_WINDOW_SIZE + 1), MAX_WINDOW_SIZE);
+
+    // When more tracks follow
+    const change = reconcileUpcoming(window, makeTracks(['next', 'later']), resolveUri);
+
+    // Then the window does not grow, and the finish at its end is JS's to advance
+    expect(change).toEqual({ kind: 'unchanged' });
+  });
+
+  it('returns unchanged when there is no tail and nothing follows', () => {
     // Given a window that ends at its current entry
     const window = makeWindow(['a', 'b'], 1);
 
     // When the queue has no next track
-    const change = reconcileUpcoming(window, null, resolveUri);
+    const change = reconcileUpcoming(window, [], resolveUri);
 
     // Then nothing changes
     expect(change).toEqual({ kind: 'unchanged' });
+  });
+});
+
+describe('window caps', () => {
+  it('trims history before a loaded window runs out of upcoming tracks', () => {
+    // Given the caps a full load uses
+
+    // When native moves forward from a load with full history until the history trim
+    const movesBeforeTrim = MAX_WINDOW_HISTORY + 1 - MAX_LOADED_HISTORY;
+    const loadedUpcoming = MAX_WINDOW_SIZE - 1 - MAX_LOADED_HISTORY;
+
+    // Then the loaded tail still has entries, so steady playback never grows the timeline
+    expect(loadedUpcoming).toBeGreaterThan(movesBeforeTrim);
   });
 });
 

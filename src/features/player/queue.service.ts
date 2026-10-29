@@ -20,6 +20,17 @@ export function stepQueue(
   return queue[index + step] ?? null;
 }
 
+/** The tracks before and after `trackId` in `queue`; both empty when it is not in the queue. */
+export function splitQueueAt(
+  queue: readonly Track[],
+  trackId: string,
+): { readonly before: readonly Track[]; readonly after: readonly Track[] } {
+  const index = queue.findIndex((track) => track.id === trackId);
+  if (index === -1) return { before: EMPTY_TRACKS, after: EMPTY_TRACKS };
+
+  return { before: queue.slice(0, index), after: queue.slice(index + 1) };
+}
+
 /**
  * Once `currentTrackId` is the last track in `queue`, a fresh shuffled round of
  * the other `tracks` follows it so listening never runs dry. Otherwise `queue`

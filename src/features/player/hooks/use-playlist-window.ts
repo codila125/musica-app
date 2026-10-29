@@ -17,7 +17,7 @@ import {
 type PlaylistWindowOptions = {
   readonly playlist: AudioPlaylistController;
   readonly currentTrack: Track | null;
-  /** Previous/next of `track` in the playing source, using the same expressions as playStep. */
+  /** The playing source's order around `track`, from the same queues as playStep. */
   readonly neighbours: (track: Track) => TrackNeighbours;
   /** Makes `track`, reached by `step` from the current track, current in JS state without touching native playback. */
   readonly onCurrentTrackChange: (track: Track, step: 1 | -1) => void;
@@ -34,7 +34,7 @@ function resolveUri(track: Track): string {
   return cachedUri(track) ?? track.uri;
 }
 
-/** Mirrors the JS queue into a native `[previous, current, next]` window and follows native moves. */
+/** Mirrors the JS queue into a native `[...history, current, ...upcoming]` window and follows native moves. */
 export function usePlaylistWindow({
   playlist,
   currentTrack,
@@ -68,8 +68,8 @@ export function usePlaylistWindow({
     return window !== null && isAtWindowEnd(window, playlist.currentIndex());
   }, [playlist]);
 
-  // Keeps the entry after the current one equal to the JS next track, on queue edits, track
-  // changes and cache changes. Only the tail is edited; history is never touched in place.
+  // Keeps the entries after the current one a prefix of the JS upcoming order, on queue edits,
+  // track changes and cache changes. Only the tail is edited; history is never touched in place.
   const syncUpcoming = useCallback((): void => {
     const window = windowRef.current;
     if (!window || window.entries[window.currentIndex]?.track.id !== currentTrack?.id) return;
@@ -77,7 +77,7 @@ export function usePlaylistWindow({
     // re-render it causes syncs the tail again. Editing now would misalign mirror and native.
     if (playlist.currentIndex() !== window.currentIndex) return;
 
-    const change = reconcileUpcoming(window, neighbours(currentTrack).next, resolveUri);
+    const change = reconcileUpcoming(window, neighbours(currentTrack).after, resolveUri);
     if (change.kind === 'unchanged') return;
     playlist.replaceUpcoming(change.uris);
     windowRef.current = change.window;

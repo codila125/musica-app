@@ -43,7 +43,10 @@ export type AudioPlaylistController = {
   /** The live native index, read synchronously. */
   readonly currentIndex: () => number;
   readonly showOnLockScreen: (metadata: LockScreenMetadata) => void;
-  /** Rebuilds the media session so its controller republishes the live position and timeline. */
+  /**
+   * Makes the media session republish the live position without rebuilding it. Toggles playback,
+   * so call it only while playing.
+   */
   readonly refreshLockScreen: () => void;
   readonly hideFromLockScreen: () => void;
   readonly play: () => void;
@@ -84,7 +87,8 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
 
   // expo-audio 58.0.10 wraps the session's player listener so only metadata events reach it; a
   // connected media3 controller therefore keeps the timeline it saw at connect. Re-activating is
-  // the only JS-side way to hand the controller a live timeline and position.
+  // the only JS-side way to hand it a longer timeline, and it drops the shade card while the
+  // session rebuilds, so the player keeps native moves inside the loaded timeline (ADR-9).
   const activateLockScreen = (metadata: LockScreenMetadata): void => {
     playlist.setActiveForLockScreen(true, metadata, LOCK_SCREEN_OPTIONS);
     lockScreen = { status: 'active' };
@@ -108,11 +112,7 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
       nativeCount = playlist.trackCount;
       // Only a tail that grew past the session's cached timeline can make the next native move
       // invalid, so leave same-size edits (queue swaps, cache URIs) connected.
-      if (
-        lockScreen.status === 'active' &&
-        lastMetadata !== null &&
-        nativeCount > activatedCount
-      ) {
+      if (lockScreen.status === 'active' && lastMetadata !== null && nativeCount > activatedCount) {
         activateLockScreen(lastMetadata);
       }
     },
@@ -135,9 +135,11 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
       lastMetadata = metadata;
     },
     refreshLockScreen: () => {
-      if (lockScreen.status === 'active' && lastMetadata !== null) {
-        activateLockScreen(lastMetadata);
-      }
+      if (lockScreen.status === 'inactive') return;
+      // expo-audio's service listener answers a play-state change by republishing the session's
+      // playback state from the live player; media3's own periodic update stops after a pause.
+      playlist.pause();
+      playlist.play();
     },
     hideFromLockScreen: () => {
       if (lockScreen.status === 'inactive') return;

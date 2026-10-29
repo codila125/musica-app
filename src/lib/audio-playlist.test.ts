@@ -191,11 +191,7 @@ describe('useAudioPlaylistController', () => {
     // Then the tail is rebuilt and the session is re-activated with the larger timeline
     expect(fake.calls.at(-1)).toEqual({
       method: 'setActiveForLockScreen',
-      arguments: [
-        true,
-        { title: 'Song' },
-        { showNextTrack: true, showPreviousTrack: true },
-      ],
+      arguments: [true, { title: 'Song' }, { showNextTrack: true, showPreviousTrack: true }],
     });
     expect(fake.lockScreenSession()?.timelineCount).toBe(4);
   });
@@ -268,7 +264,7 @@ describe('useAudioPlaylistController', () => {
     });
   });
 
-  it('refreshes the active lock screen on demand and ignores an inactive one', () => {
+  it('ignores a lock screen refresh while the lock screen is inactive', () => {
     // Given an inactive controller
     const { result } = renderHook(() => useAudioPlaylistController());
 
@@ -277,22 +273,21 @@ describe('useAudioPlaylistController', () => {
 
     // Then native is not touched
     expect(fake.calls).toEqual([]);
+  });
 
-    // When a track shows and a refresh is requested
+  it('refreshes the active lock screen with a play-state toggle instead of a rebuild', () => {
+    // Given a track showing on the lock screen
+    const { result } = renderHook(() => useAudioPlaylistController());
+    result.current.playlist.load(['file:///a.mp3'], 0);
     result.current.playlist.showOnLockScreen({ title: 'Song' });
     fake.calls.length = 0;
-    result.current.playlist.load(['file:///a.mp3'], 0);
+
+    // When a refresh is requested
     result.current.playlist.refreshLockScreen();
 
-    // Then the session is re-activated with the last metadata
-    expect(fake.calls.at(-1)).toEqual({
-      method: 'setActiveForLockScreen',
-      arguments: [
-        true,
-        { title: 'Song' },
-        { showNextTrack: true, showPreviousTrack: true },
-      ],
-    });
+    // Then playback is toggled so the session republishes its state, on the same session
+    expect(fake.calls.map((call) => call.method)).toEqual(['pause', 'play']);
+    expect(fake.sessionBuildCount()).toBe(1);
   });
 
   it('deactivates the lock screen and re-activates on the next show', () => {

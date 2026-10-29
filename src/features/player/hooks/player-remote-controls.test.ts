@@ -71,6 +71,32 @@ describe('player remote controls', () => {
     });
   });
 
+  it('keeps one media session across consecutive remote Nexts', async () => {
+    // Given the first of eight tracks playing
+    const { result, track } = await renderPlayer(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+    act(() => result.current.toggleTrack(track('a')));
+
+    // When the lock screen Next moves native forward five times
+    for (const index of [1, 2, 3, 4, 5]) act(() => harness.fake.moveNatively(index));
+
+    // Then each move is followed on the session built for the first play
+    expect(result.current.currentTrack?.id).toBe('f');
+    expect(harness.fake.sessionBuildCount()).toBe(1);
+  });
+
+  it('keeps one media session across consecutive remote Previous moves', async () => {
+    // Given the sixth of eight tracks playing
+    const { result, track } = await renderPlayer(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+    act(() => result.current.toggleTrack(track('f')));
+
+    // When the lock screen Previous moves native back three times
+    for (const index of [4, 3, 2]) act(() => harness.fake.moveNatively(index));
+
+    // Then each move is followed on the session built for the first play
+    expect(result.current.currentTrack?.id).toBe('c');
+    expect(harness.fake.sessionBuildCount()).toBe(1);
+  });
+
   it('follows the shuffled order on a forward move in shuffle mode', async () => {
     // Given shuffle mode, which orders [a, b, c] as [c, b, a], with c playing
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
@@ -192,7 +218,7 @@ describe('player remote controls', () => {
     });
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
     act(() => result.current.toggleTrack(track('c')));
-    const queuedNext = harness.fake.sources[2];
+    const queuedNext = harness.fake.sources[harness.fake.playlist.currentIndex + 1];
 
     // When in-app Next starts the new round
     act(() => result.current.playNext());

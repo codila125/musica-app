@@ -51,8 +51,8 @@ describe('player window sync', () => {
     expect(harness.callMethods()).not.toContain('remove');
   });
 
-  it('replaces the upcoming entry when a track is marked to play next', async () => {
-    // Given the first of three tracks playing with the second queued natively
+  it('reorders the native tail in place when a track is marked to play next', async () => {
+    // Given the first of three tracks playing with the other two queued natively
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
     act(() => result.current.toggleTrack(track('a')));
     harness.fake.calls.length = 0;
@@ -60,9 +60,9 @@ describe('player window sync', () => {
     // When the third track is marked to play next
     act(() => result.current.playTrackNext(track('c')));
 
-    // Then the native tail is swapped without touching the current item
-    expect(harness.fake.sources).toEqual(['file:///a.mp3', 'file:///c.mp3']);
-    expect(harness.callMethods()).toEqual(['remove', 'add']);
+    // Then the native tail is swapped at the same length without touching the current item
+    expect(harness.fake.sources).toEqual(['file:///a.mp3', 'file:///c.mp3', 'file:///b.mp3']);
+    expect(harness.callMethods()).toEqual(['remove', 'remove', 'add', 'add']);
   });
 
   it('replaces the native tail when the next track is removed from the queue', async () => {
@@ -100,9 +100,9 @@ describe('player window sync', () => {
   });
 
   it('advances exactly once when the last native entry finishes', async () => {
-    // Given the second of three tracks reached natively before the third could be queued
+    // Given the last track reached natively before its new round could be queued
     holdUpcomingEntries();
-    const { result, track } = await renderPlayer(['a', 'b', 'c']);
+    const { result, track } = await renderPlayer(['a', 'b']);
     act(() => result.current.toggleTrack(track('a')));
     act(() => harness.fake.moveNatively(1));
     harness.fake.calls.length = 0;
@@ -111,8 +111,8 @@ describe('player window sync', () => {
     harness.finishTrack();
     harness.finishTrack();
 
-    // Then the third track loads once
-    expect(result.current.currentTrack?.id).toBe('c');
+    // Then the new round's first track loads once
+    expect(result.current.currentTrack?.id).toBe('a');
     expect(harness.callMethods().filter((method) => method === 'clear')).toHaveLength(1);
   });
 
@@ -151,7 +151,7 @@ describe('player window sync', () => {
     // Given offline playback reached its last native entry, then the online screen took focus
     holdUpcomingEntries();
     const onlineTracks = makeQueue(['online']);
-    const offlineTracks = makeQueue(['first', 'second', 'third']);
+    const offlineTracks = makeQueue(['first', 'second']);
     const { result, rerender } = renderHook(
       ({ isOnlineFocused }: { isOnlineFocused: boolean }) => ({
         online: usePlayer(onlineTracks, 'local', isOnlineFocused),
@@ -167,8 +167,8 @@ describe('player window sync', () => {
     // When the playing track finishes
     harness.finishTrack();
 
-    // Then playback continues in the offline queue
-    expect(result.current.offline.currentTrack?.id).toBe('third');
+    // Then playback continues into the offline queue's new round
+    expect(result.current.offline.currentTrack?.id).toBe('first');
   });
 
   it('reloads once to trim a long native history', async () => {
@@ -181,14 +181,11 @@ describe('player window sync', () => {
     // When native moves forward past the history limit
     advanceNatively(windowService.MAX_WINDOW_HISTORY + 1);
 
-    // Then one full reload restarts the window around the current track
+    // Then one full reload restarts the window around the current track with a short history
     expect(result.current.currentTrack?.id).toBe('track-21');
     expect(harness.callMethods().filter((method) => method === 'clear')).toHaveLength(1);
-    expect(harness.fake.sources).toEqual([
-      'file:///track-20.mp3',
-      'file:///track-21.mp3',
-      'file:///track-22.mp3',
-    ]);
+    expect(harness.fake.sources).toEqual(ids.slice(16).map((id) => `file:///${id}.mp3`));
+    expect(harness.fake.playlist.currentIndex).toBe(windowService.MAX_LOADED_HISTORY);
   });
 
   it('keeps native and JS on the same track when a queue edit lands before a native move is handled', async () => {

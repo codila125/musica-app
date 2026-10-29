@@ -52,8 +52,8 @@ describe('player lock screen', () => {
   });
 
   it('does not re-activate when an in-app skip fits the cached timeline', () => {
-    // Given the middle of three tracks playing, so the window already has room on both sides
-    const tracks = makeQueue(['first', 'second', 'third']);
+    // Given the second of four tracks playing, so the window already holds the whole queue
+    const tracks = makeQueue(['first', 'second', 'third', 'fourth']);
     const { result } = renderHook(() => usePlayer(tracks, 'local'), { wrapper: PlayerProvider });
     act(() => result.current.toggleTrack(tracks[1] as Track));
 
@@ -82,6 +82,28 @@ describe('player lock screen', () => {
       { title: 'second' },
       { showNextTrack: true, showPreviousTrack: true },
     ]);
+  });
+
+  it('refreshes the session position without a rebuild when native advances during playback', () => {
+    // Given the first of three tracks playing
+    spies.useAudioPlaylistStatus.mockImplementation(() =>
+      makeAudioPlaylistStatus({ playing: true }),
+    );
+    const tracks = makeQueue(['first', 'second', 'third']);
+    const { result } = renderHook(() => usePlayer(tracks, 'local'), { wrapper: PlayerProvider });
+    act(() => result.current.toggleTrack(tracks[0] as Track));
+    fake.calls.length = 0;
+
+    // When native auto-advances to the second track
+    act(() => fake.moveNatively(1));
+
+    // Then the new metadata shows and playback is toggled on the same session
+    expect(fake.calls.map((call) => call.method)).toEqual([
+      'updateLockScreenMetadata',
+      'pause',
+      'play',
+    ]);
+    expect(fake.sessionBuildCount()).toBe(1);
   });
 
   it('sends the artist for a track that has one', () => {

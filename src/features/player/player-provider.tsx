@@ -17,6 +17,7 @@ import { createTrackPrefetcher } from '@/lib/track-prefetch';
 import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
 import { shuffle } from '@/shared/utils/shuffle';
+import { useLockScreenResync } from './hooks/use-lock-screen-resync';
 import { usePlaylistWindow } from './hooks/use-playlist-window';
 import { useQueueContinuation } from './hooks/use-queue-continuation';
 import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
@@ -33,6 +34,7 @@ import {
   moveTrackNext,
   moveUpcomingTrack,
   removeUpcomingTrack,
+  splitQueueAt,
   stepQueue,
   tracksMatch,
 } from './queue.service';
@@ -181,8 +183,8 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     (track: Track): TrackNeighbours => {
       const sourceKey = currentSourceKeyRef.current;
       return {
-        previous: stepQueue(playbackTracksOf(sourceKey), track.id, -1),
-        next: stepQueue(drawContinuedQueue(sourceKey), track.id, 1),
+        before: splitQueueAt(playbackTracksOf(sourceKey), track.id).before,
+        after: splitQueueAt(drawContinuedQueue(sourceKey), track.id).after,
       };
     },
     [drawContinuedQueue, playbackTracksOf],
@@ -341,16 +343,13 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     playlist.setRepeatsCurrent(isRepeatingCurrent);
   }, [isRepeatingCurrent, playlist]);
 
-  // A native loop restarts the track without an event the frozen media session would see, so
-  // rebuild the session when the position wraps to keep the lock screen scrubber accurate.
-  const previousTimeRef = useRef(status.currentTime);
-  useEffect(() => {
-    const previousTime = previousTimeRef.current;
-    previousTimeRef.current = status.currentTime;
-    if (isRepeatingCurrent && previousTime > 1 && status.currentTime + 1 < previousTime) {
-      playlist.refreshLockScreen();
-    }
-  }, [isRepeatingCurrent, playlist, status.currentTime]);
+  useLockScreenResync({
+    refreshLockScreen: playlist.refreshLockScreen,
+    currentTrackId,
+    isPlaying: status.isPlaying,
+    currentTime: status.currentTime,
+    isRepeatingCurrent,
+  });
 
   useEffect(() => {
     if (!status.didJustFinish) {

@@ -9,6 +9,7 @@ import {
   moveUpcomingTrack,
   nextRoundTracks,
   removeUpcomingTrack,
+  splitQueueAt,
   stepQueue,
   tracksMatch,
 } from './queue.service';
@@ -68,6 +69,31 @@ describe('stepQueue', () => {
 
     // Then there is nothing to play
     expect(next).toBeNull();
+  });
+});
+
+describe('splitQueueAt', () => {
+  it('splits the queue into the tracks before and after the current track', () => {
+    // Given a queue with a middle track playing
+    const queue = makeQueue(['a', 'b', 'c', 'd']);
+
+    // When the queue is split at the playing track
+    const { before, after } = splitQueueAt(queue, 'b');
+
+    // Then the tracks keep their order on each side
+    expect(before.map((track) => track.id)).toEqual(['a']);
+    expect(after.map((track) => track.id)).toEqual(['c', 'd']);
+  });
+
+  it('has nothing on either side when the current track left the queue', () => {
+    // Given a current track absent from the queue
+    const queue = makeQueue(['a', 'b']);
+
+    // When the queue is split at it
+    const sides = splitQueueAt(queue, 'gone');
+
+    // Then nothing comes before or after it
+    expect(sides).toEqual({ before: [], after: [] });
   });
 });
 

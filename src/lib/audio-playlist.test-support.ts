@@ -29,6 +29,8 @@ export type FakeAudioPlaylist = {
   readonly moveNatively: (index: number) => void;
   /** The controller's frozen view of the session, or null while the lock screen is inactive. */
   readonly lockScreenSession: () => FakeLockScreenSession | null;
+  /** How many media sessions were built. Each rebuild drops the shade/lock-screen card. */
+  readonly sessionBuildCount: () => number;
 };
 
 type TrackChangedListener = (data: { previousIndex: number; currentIndex: number }) => void;
@@ -46,6 +48,7 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
   const listeners = new Set<TrackChangedListener>();
   let currentIndex = 0;
   let lockScreenSession: FakeLockScreenSession | null = null;
+  let sessionBuildCount = 0;
   const record = (method: string, ...callArguments: readonly unknown[]): void => {
     calls.push({ method, arguments: callArguments });
   };
@@ -93,6 +96,7 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
       lockScreenSession = callArguments[0]
         ? { metadata: callArguments[1], timelineCount: sources.length, currentIndex }
         : null;
+      if (lockScreenSession) sessionBuildCount += 1;
     },
     updateLockScreenMetadata: (metadata: unknown): void => {
       record('updateLockScreenMetadata', metadata);
@@ -131,6 +135,7 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
     sources,
     moveNatively,
     lockScreenSession: () => lockScreenSession,
+    sessionBuildCount: () => sessionBuildCount,
   };
 }
 
