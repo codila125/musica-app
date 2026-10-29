@@ -433,7 +433,7 @@ describe('usePlayer', () => {
     act(() => result.current.online.toggleTrack(onlineTrack));
     expect(result.current.offline.currentTrack?.id).toBe('online');
     act(() => result.current.offline.toggleTrack(offlineFirst));
-    expect(fake.sources).toEqual([offlineFirst.uri]);
+    expect(fake.sources[fake.playlist.currentIndex]).toBe(offlineFirst.uri);
     act(() => result.current.offline.playNext());
 
     // Then both pages observe the same player and the offline queue advances

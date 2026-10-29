@@ -17,8 +17,9 @@ import { createTrackPrefetcher } from '@/lib/track-prefetch';
 import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
 import { shuffle } from '@/shared/utils/shuffle';
-import { lockScreenMetadata } from './lock-screen.service';
+import { usePlaylistWindow } from './hooks/use-playlist-window';
 import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
+import type { TrackNeighbours } from './playlist-window.service';
 import { tracksToPrefetch } from './prefetch.service';
 import {
   getPrefetchEnabled,
@@ -145,49 +146,6 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     );
   }, []);
 
-  const changeSource = useCallback(
-    (sourceKey: PlayerSourceKey): void => {
-      advancedFromRef.current = null;
-      currentTrackRef.current = null;
-      currentSourceKeyRef.current = null;
-      setActiveSourceKey(sourceKey);
-      setQueues((currentQueues) => {
-        const nextQueue = currentQueues.get(sourceKey);
-        if (currentQueues.size === (nextQueue ? 1 : 0)) return currentQueues;
-        return nextQueue ? new Map([[sourceKey, nextQueue]]) : new Map();
-      });
-      setCurrentTrack(null);
-      markCachedTrackActive(null);
-      playlist.pause();
-      playlist.clear();
-      playlist.hideFromLockScreen();
-    },
-    [playlist],
-  );
-
-  const playTrack = useCallback(
-    (track: Track, sourceKey: PlayerSourceKey): void => {
-      currentTrackRef.current = track;
-      currentSourceKeyRef.current = sourceKey;
-      setActiveSourceKey(sourceKey);
-      setCurrentTrack(track);
-      const localUri = cachedUri(track);
-      markCachedTrackActive(localUri ? track : null);
-      playlist.load([localUri ?? track.uri], 0);
-      playlist.showOnLockScreen(lockScreenMetadata(track));
-      playlist.play();
-    },
-    [playlist],
-  );
-
-  const replaceTrack = useCallback(
-    (track: Track, sourceKey: PlayerSourceKey): void => {
-      advancedFromRef.current = null;
-      playTrack(track, sourceKey);
-    },
-    [playTrack],
-  );
-
   const updatePlaybackTracks = useCallback(
     (sourceKey: PlayerSourceKey, update: (queue: QueueState) => readonly Track[]): void => {
       setQueues((currentQueues) => {
@@ -205,20 +163,100 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [],
   );
 
+  // Drawn once per queue state, so the native window's next entry and a later commit agree.
+  const roundRef = useRef<{
+    basis: readonly Track[];
+    trackId: string;
+    tracks: readonly Track[];
+  } | null>(null);
+
   /** The playback queue of `sourceKey`, extended with a new round once the current track is its last. */
-  const continuedQueue = useCallback(
+  const peekContinuedQueue = useCallback(
     (sourceKey: PlayerSourceKey): readonly Track[] => {
       const queue = queues.get(sourceKey);
-      const currentTrackId = currentTrackRef.current?.id;
-      if (!queue || !currentTrackId) return queue?.playbackTracks ?? EMPTY_TRACKS;
+      const trackId = currentTrackRef.current?.id;
+      if (!queue || !trackId) return queue?.playbackTracks ?? EMPTY_TRACKS;
 
-      const playbackTracks = continueQueue(queue.playbackTracks, queue.tracks, currentTrackId);
-      if (playbackTracks !== queue.playbackTracks) {
-        updatePlaybackTracks(sourceKey, () => playbackTracks);
-      }
+      const round = roundRef.current;
+      if (round?.basis === queue.playbackTracks && round.trackId === trackId) return round.tracks;
+      const tracks = continueQueue(queue.playbackTracks, queue.tracks, trackId);
+      roundRef.current = { basis: queue.playbackTracks, trackId, tracks };
+      return tracks;
+    },
+    [queues],
+  );
+
+  const continuedQueue = useCallback(
+    (sourceKey: PlayerSourceKey): readonly Track[] => {
+      const playbackTracks = peekContinuedQueue(sourceKey);
+      updatePlaybackTracks(sourceKey, () => playbackTracks);
       return playbackTracks;
     },
-    [queues, updatePlaybackTracks],
+    [peekContinuedQueue, updatePlaybackTracks],
+  );
+
+  const setPlayingTrack = useCallback((track: Track, sourceKey: PlayerSourceKey): void => {
+    currentTrackRef.current = track;
+    currentSourceKeyRef.current = sourceKey;
+    setActiveSourceKey(sourceKey);
+    setCurrentTrack(track);
+    markCachedTrackActive(cachedUri(track) ? track : null);
+  }, []);
+
+  const neighbours = useCallback(
+    (track: Track): TrackNeighbours => {
+      const sourceKey = currentSourceKeyRef.current;
+      return {
+        previous: stepQueue(queues.get(sourceKey)?.playbackTracks ?? EMPTY_TRACKS, track.id, -1),
+        next: stepQueue(peekContinuedQueue(sourceKey), track.id, 1),
+      };
+    },
+    [peekContinuedQueue, queues],
+  );
+
+  const onCurrentTrackChange = useCallback(
+    (track: Track, step: 1 | -1): void => {
+      // Stepping forward off the last track enters the new round, as in-app Next does.
+      if (step === 1) continuedQueue(currentSourceKeyRef.current);
+      setPlayingTrack(track, currentSourceKeyRef.current);
+    },
+    [continuedQueue, setPlayingTrack],
+  );
+
+  const { loadTrack, unload } = usePlaylistWindow({ playlist, neighbours, onCurrentTrackChange });
+
+  const changeSource = useCallback(
+    (sourceKey: PlayerSourceKey): void => {
+      advancedFromRef.current = null;
+      currentTrackRef.current = null;
+      currentSourceKeyRef.current = null;
+      setActiveSourceKey(sourceKey);
+      setQueues((currentQueues) => {
+        const nextQueue = currentQueues.get(sourceKey);
+        if (currentQueues.size === (nextQueue ? 1 : 0)) return currentQueues;
+        return nextQueue ? new Map([[sourceKey, nextQueue]]) : new Map();
+      });
+      setCurrentTrack(null);
+      markCachedTrackActive(null);
+      unload();
+    },
+    [unload],
+  );
+
+  const playTrack = useCallback(
+    (track: Track, sourceKey: PlayerSourceKey): void => {
+      setPlayingTrack(track, sourceKey);
+      loadTrack(track, { autoplay: true });
+    },
+    [loadTrack, setPlayingTrack],
+  );
+
+  const replaceTrack = useCallback(
+    (track: Track, sourceKey: PlayerSourceKey): void => {
+      advancedFromRef.current = null;
+      playTrack(track, sourceKey);
+    },
+    [playTrack],
   );
 
   const playStep = useCallback(

@@ -107,4 +107,24 @@ describe('player lock screen', () => {
     // Then the queue carries the new artist
     expect(result.current.queueTracks[0]?.artist).toBe('New Band');
   });
+
+  it('unloads and deactivates on a source change, and re-activates on the next play', () => {
+    // Given a track playing from the local source
+    const track = makeTrack('song');
+    const { result, rerender } = renderHook(
+      ({ source }: { source: string }) => usePlayer([track], source),
+      { initialProps: { source: 'local' }, wrapper: PlayerProvider },
+    );
+    act(() => result.current.toggleTrack(track));
+
+    // When the source changes, a stale native event arrives, and a track plays again
+    rerender({ source: 'jellyfin' });
+    act(() => fake.moveNatively(0));
+    const currentAfterSourceChange = result.current.currentTrack;
+    act(() => result.current.toggleTrack(track));
+
+    // Then the playlist was emptied, the lock screen deactivated, then activated afresh
+    expect(currentAfterSourceChange).toBeNull();
+    expect(lockScreenCalls().map((callArguments) => callArguments[0])).toEqual([true, false, true]);
+  });
 });
