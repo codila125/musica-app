@@ -280,6 +280,7 @@ describe('useAudioPlaylistController', () => {
     const { result } = renderHook(() => useAudioPlaylistController());
     result.current.playlist.load(['file:///a.mp3'], 0);
     result.current.playlist.showOnLockScreen({ title: 'Song' });
+    result.current.playlist.play();
     fake.calls.length = 0;
 
     // When a refresh is requested
@@ -288,6 +289,20 @@ describe('useAudioPlaylistController', () => {
     // Then playback is toggled so the session republishes its state, on the same session
     expect(fake.calls.map((call) => call.method)).toEqual(['pause', 'play']);
     expect(fake.sessionBuildCount()).toBe(1);
+  });
+
+  it('skips the lock screen refresh when native has already stopped playing', () => {
+    // Given a track showing on the lock screen that native has paused, before JS status catches up
+    const { result } = renderHook(() => useAudioPlaylistController());
+    result.current.playlist.load(['file:///a.mp3'], 0);
+    result.current.playlist.showOnLockScreen({ title: 'Song' });
+    fake.calls.length = 0;
+
+    // When a refresh is requested
+    result.current.playlist.refreshLockScreen();
+
+    // Then playback is not toggled, so a pause is never overridden and focus is not re-requested
+    expect(fake.calls).toEqual([]);
   });
 
   it('deactivates the lock screen and re-activates on the next show', () => {

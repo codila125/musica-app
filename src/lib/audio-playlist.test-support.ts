@@ -49,6 +49,7 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
   let currentIndex = 0;
   let lockScreenSession: FakeLockScreenSession | null = null;
   let sessionBuildCount = 0;
+  let isPlaying = false;
   const record = (method: string, ...callArguments: readonly unknown[]): void => {
     calls.push({ method, arguments: callArguments });
   };
@@ -69,8 +70,17 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
       record('loop', mode);
     },
     currentStatus: makeAudioPlaylistStatus(),
-    play: () => record('play'),
-    pause: () => record('pause'),
+    get playing(): boolean {
+      return isPlaying;
+    },
+    play: (): void => {
+      record('play');
+      isPlaying = true;
+    },
+    pause: (): void => {
+      record('pause');
+      isPlaying = false;
+    },
     seekTo: async (seconds: number): Promise<void> => record('seekTo', seconds),
     skipTo: (index: number): void => {
       record('skipTo', index);

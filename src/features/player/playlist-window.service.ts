@@ -96,11 +96,18 @@ function sameEntries(left: readonly WindowEntry[], right: readonly WindowEntry[]
   );
 }
 
+function sameTracks(entries: readonly WindowEntry[], tracks: readonly Track[]): boolean {
+  return (
+    entries.length === tracks.length &&
+    entries.every((entry, index) => entry.track.id === tracks[index]?.id)
+  );
+}
+
 /**
  * Keeps the entries after the current one a prefix of `upcoming`, comparing track id and resolved
- * URI. A matching tail is left alone and a stale one is replaced at no more than its own length,
- * so only an empty tail (a refill, such as a new round) grows the native timeline, and only up to
- * MAX_WINDOW_SIZE entries.
+ * URI. A matching tail is left alone. A tail whose tracks differ (a JS queue edit or mode change)
+ * is refilled up to MAX_WINDOW_SIZE entries now, so no later native move has to grow it. A tail
+ * whose tracks match but whose URIs differ (a background cache swap) keeps its length.
  */
 export function reconcileUpcoming(
   window: PlaylistWindow,
@@ -109,8 +116,8 @@ export function reconcileUpcoming(
 ): UpcomingChange {
   const tail = window.entries.slice(window.currentIndex + 1);
   const room = Math.max(MAX_WINDOW_SIZE - 1 - window.currentIndex, 0);
-  const length = tail.length === 0 ? room : tail.length;
-  const desired = toEntries(upcoming.slice(0, length), resolveUri);
+  const hasSameTracks = tail.length > 0 && sameTracks(tail, upcoming.slice(0, tail.length));
+  const desired = toEntries(upcoming.slice(0, hasSameTracks ? tail.length : room), resolveUri);
   if (sameEntries(tail, desired)) return { kind: 'unchanged' };
 
   return {

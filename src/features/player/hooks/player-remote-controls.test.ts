@@ -97,6 +97,33 @@ describe('player remote controls', () => {
     expect(harness.fake.sessionBuildCount()).toBe(1);
   });
 
+  it('keeps one media session through native moves after a mode change lengthens the upcoming order', async () => {
+    // Given shuffle mode, which orders [a..f] as [f, e, d, c, b, a], with c playing
+    const { result, track } = await renderPlayer(['a', 'b', 'c', 'd', 'e', 'f']);
+    act(() => result.current.cyclePlaybackMode());
+    await waitFor(() => expect(result.current.playbackMode).toBe('shuffle'));
+    act(() => result.current.toggleTrack(track('c')));
+
+    // When the mode cycles back to normal, then native moves forward twice
+    act(() => result.current.cyclePlaybackMode());
+    await waitFor(() => expect(result.current.playbackMode).toBe('repeat'));
+    act(() => result.current.cyclePlaybackMode());
+    await waitFor(() => expect(result.current.playbackMode).toBe('normal'));
+    const sourcesAfterModeChange = [...harness.fake.sources];
+    const buildsAfterModeChange = harness.fake.sessionBuildCount();
+    act(() => harness.fake.moveNatively(4));
+    act(() => harness.fake.moveNatively(5));
+
+    // Then every upcoming track was queued at the mode change and neither move rebuilt the session
+    expect(sourcesAfterModeChange.slice(4)).toEqual([
+      'file:///d.mp3',
+      'file:///e.mp3',
+      'file:///f.mp3',
+    ]);
+    expect(result.current.currentTrack?.id).toBe('e');
+    expect(harness.fake.sessionBuildCount()).toBe(buildsAfterModeChange);
+  });
+
   it('follows the shuffled order on a forward move in shuffle mode', async () => {
     // Given shuffle mode, which orders [a, b, c] as [c, b, a], with c playing
     const { result, track } = await renderPlayer(['a', 'b', 'c']);

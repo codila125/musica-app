@@ -44,8 +44,8 @@ export type AudioPlaylistController = {
   readonly currentIndex: () => number;
   readonly showOnLockScreen: (metadata: LockScreenMetadata) => void;
   /**
-   * Makes the media session republish the live position without rebuilding it. Toggles playback,
-   * so call it only while playing.
+   * Makes the media session republish the live position without rebuilding it, by toggling
+   * playback. Does nothing unless native is playing.
    */
   readonly refreshLockScreen: () => void;
   readonly hideFromLockScreen: () => void;
@@ -135,7 +135,10 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
       lastMetadata = metadata;
     },
     refreshLockScreen: () => {
-      if (lockScreen.status === 'inactive') return;
+      // `playing` reads ExoPlayer on the main thread, so it is current even when JS status lags.
+      // Skipping when stopped keeps a user pause in place and avoids re-requesting audio focus
+      // that another app holds (a DELAYED grant would leave playback waiting).
+      if (lockScreen.status === 'inactive' || !playlist.playing) return;
       // expo-audio's service listener answers a play-state change by republishing the session's
       // playback state from the live player; media3's own periodic update stops after a pause.
       playlist.pause();

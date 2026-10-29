@@ -228,18 +228,18 @@ describe('reconcileUpcoming', () => {
     expect(change).toEqual({ kind: 'unchanged' });
   });
 
-  it('replaces the tail at its own length when the upcoming order changed', () => {
+  it('fills the tail up to the window size when the upcoming order changed', () => {
     // Given a two-entry native tail
     const window = makeWindow(['a', 'b', 'c', 'd'], 1);
 
     // When a track is queued to play next
     const change = reconcileUpcoming(window, makeTracks(['x', 'c', 'd']), resolveUri);
 
-    // Then the tail keeps its length and starts with the queued track
+    // Then the tail holds every upcoming track now, so no later native move has to grow it
     expect(change).toEqual({
       kind: 'replace',
-      uris: ['file:///cache/x.mp3', 'file:///cache/c.mp3'],
-      window: makeWindow(['a', 'b', 'x', 'c'], 1),
+      uris: ['file:///cache/x.mp3', 'file:///cache/c.mp3', 'file:///cache/d.mp3'],
+      window: makeWindow(['a', 'b', 'x', 'c', 'd'], 1),
     });
   });
 
@@ -255,6 +255,21 @@ describe('reconcileUpcoming', () => {
     const change = reconcileUpcoming(streamingWindow, makeTracks(['c']), resolveUri);
 
     // Then the tail switches to the cached uri
+    expect(change).toEqual({ kind: 'replace', uris: ['file:///cache/c.mp3'], window });
+  });
+
+  it('keeps the tail length when only an upcoming uri changed', () => {
+    // Given a one-entry tail still streaming, with more tracks queued behind it
+    const window = makeWindow(['a', 'b', 'c'], 1);
+    const streamingWindow: PlaylistWindow = {
+      ...window,
+      entries: [...window.entries.slice(0, 2), { track: makeTrack('c'), uri: makeTrack('c').uri }],
+    };
+
+    // When the next track resolves to its cached file
+    const change = reconcileUpcoming(streamingWindow, makeTracks(['c', 'd']), resolveUri);
+
+    // Then only the uri is swapped, so a background cache change never grows the timeline
     expect(change).toEqual({ kind: 'replace', uris: ['file:///cache/c.mp3'], window });
   });
 
