@@ -2,6 +2,9 @@ import type { Track } from '@/shared/types/track';
 
 import { shuffle } from '@/shared/utils/shuffle';
 
+/** A shared empty track list, so empty fallbacks keep a stable identity. */
+export const EMPTY_TRACKS: readonly Track[] = [];
+
 /**
  * The track one step from `currentTrackId` in `queue`, or null at either end
  * (and when the current track is no longer in the queue).

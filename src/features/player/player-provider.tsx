@@ -18,6 +18,7 @@ import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
 import { shuffle } from '@/shared/utils/shuffle';
 import { usePlaylistWindow } from './hooks/use-playlist-window';
+import { useQueueContinuation } from './hooks/use-queue-continuation';
 import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
 import type { TrackNeighbours } from './playlist-window.service';
 import { tracksToPrefetch } from './prefetch.service';
@@ -27,11 +28,10 @@ import {
   subscribeToPrefetchPreference,
 } from './prefetch-preferences';
 import {
-  continueQueueOnce,
+  EMPTY_TRACKS,
   hasNextTrack,
   moveTrackNext,
   moveUpcomingTrack,
-  type QueueContinuation,
   removeUpcomingTrack,
   stepQueue,
   tracksMatch,
@@ -39,7 +39,6 @@ import {
 
 /** How many tracks ahead of the current one are downloaded in the background. */
 const PREFETCH_COUNT = 1;
-const EMPTY_TRACKS: readonly Track[] = [];
 
 export type PlayerSourceKey = string | null;
 
@@ -164,30 +163,11 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [],
   );
 
-  // Drawn once per queue state, so the native window's next entry and a later commit agree.
-  const continuationRef = useRef<QueueContinuation | null>(null);
-
-  /** The playback queue of `sourceKey`, extended with a new round once the current track is its last. */
-  const peekContinuedQueue = useCallback(
-    (sourceKey: PlayerSourceKey): readonly Track[] => {
-      const queue = queues.get(sourceKey);
-      const trackId = currentTrackRef.current?.id;
-      if (!queue || !trackId) return queue?.playbackTracks ?? EMPTY_TRACKS;
-
-      continuationRef.current = continueQueueOnce(continuationRef.current, queue, trackId);
-      return continuationRef.current.tracks;
-    },
-    [queues],
-  );
-
-  const continuedQueue = useCallback(
-    (sourceKey: PlayerSourceKey): readonly Track[] => {
-      const playbackTracks = peekContinuedQueue(sourceKey);
-      updatePlaybackTracks(sourceKey, () => playbackTracks);
-      return playbackTracks;
-    },
-    [peekContinuedQueue, updatePlaybackTracks],
-  );
+  const { playbackTracksOf, drawContinuedQueue, continuedQueue } = useQueueContinuation({
+    queues,
+    currentTrackRef,
+    updatePlaybackTracks,
+  });
 
   const setPlayingTrack = useCallback((track: Track, sourceKey: PlayerSourceKey): void => {
     currentTrackRef.current = track;
@@ -201,11 +181,11 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     (track: Track): TrackNeighbours => {
       const sourceKey = currentSourceKeyRef.current;
       return {
-        previous: stepQueue(queues.get(sourceKey)?.playbackTracks ?? EMPTY_TRACKS, track.id, -1),
-        next: stepQueue(peekContinuedQueue(sourceKey), track.id, 1),
+        previous: stepQueue(playbackTracksOf(sourceKey), track.id, -1),
+        next: stepQueue(drawContinuedQueue(sourceKey), track.id, 1),
       };
     },
-    [peekContinuedQueue, queues],
+    [drawContinuedQueue, playbackTracksOf],
   );
 
   const onCurrentTrackChange = useCallback(
@@ -260,15 +240,12 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
 
   const playStep = useCallback(
     (sourceKey: PlayerSourceKey, step: 1 | -1): void => {
-      const queue =
-        step === 1
-          ? continuedQueue(sourceKey)
-          : (queues.get(sourceKey)?.playbackTracks ?? EMPTY_TRACKS);
+      const queue = step === 1 ? continuedQueue(sourceKey) : playbackTracksOf(sourceKey);
       setActiveSourceKey(sourceKey);
       const track = stepQueue(queue, currentTrackRef.current?.id ?? null, step);
       if (track) replaceTrack(track, sourceKey);
     },
-    [continuedQueue, queues, replaceTrack],
+    [continuedQueue, playbackTracksOf, replaceTrack],
   );
 
   const playTrackNext = useCallback(

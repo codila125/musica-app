@@ -181,4 +181,33 @@ describe('player remote controls', () => {
     expect(queuedNext).toBe('file:///b.mp3');
     expect(result.current.currentTrack?.id).toBe('b');
   });
+
+  it('loads [last, new first, new second] when in-app Next starts a new round', async () => {
+    // Given the last track playing, with the new round drawn as [b, a]
+    const { result, track } = await renderPlayer(['a', 'b', 'c']);
+    act(() => result.current.toggleTrack(track('c')));
+
+    // When in-app Next starts the new round
+    act(() => result.current.playNext());
+
+    // Then native holds the old last track behind the new current one
+    expect(result.current.currentTrack?.id).toBe('b');
+    expect(harness.fake.sources).toEqual(['file:///c.mp3', 'file:///b.mp3', 'file:///a.mp3']);
+    expect(harness.fake.playlist.currentIndex).toBe(1);
+  });
+
+  it('adopts a remote Previous onto the old last track after in-app Next starts a new round', async () => {
+    // Given in-app Next moved from the last track c into the new round
+    const { result, track } = await renderPlayer(['a', 'b', 'c']);
+    act(() => result.current.toggleTrack(track('c')));
+    act(() => result.current.playNext());
+    harness.fake.calls.length = 0;
+
+    // When the lock screen Previous moves native back
+    act(() => harness.fake.moveNatively(0));
+
+    // Then c is current again without a reload
+    expect(result.current.currentTrack?.id).toBe('c');
+    expect(harness.callMethods()).not.toContain('clear');
+  });
 });
