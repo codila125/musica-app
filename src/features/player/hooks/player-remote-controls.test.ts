@@ -210,4 +210,22 @@ describe('player remote controls', () => {
     expect(result.current.currentTrack?.id).toBe('c');
     expect(harness.callMethods()).not.toContain('clear');
   });
+
+  it('follows the re-registered order after a mode change that follows a new round', async () => {
+    // Given in-app Next moved from c into the new round [c, b, a]
+    const { result, track } = await renderPlayer(['a', 'b', 'c']);
+    act(() => result.current.toggleTrack(track('c')));
+    act(() => result.current.playNext());
+
+    // When the mode cycles to repeat, re-registering [a, b, c], and in-app Next is pressed
+    act(() => result.current.cyclePlaybackMode());
+    await waitFor(() => expect(result.current.playbackMode).toBe('shuffle'));
+    act(() => result.current.cyclePlaybackMode());
+    await waitFor(() => expect(result.current.playbackMode).toBe('repeat'));
+    act(() => result.current.playNext());
+
+    // Then the track after b in the shown queue plays
+    expect(result.current.queueTracks.map((queued) => queued.id)).toEqual(['a', 'b', 'c']);
+    expect(result.current.currentTrack?.id).toBe('c');
+  });
 });

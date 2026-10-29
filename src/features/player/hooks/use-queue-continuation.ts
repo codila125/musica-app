@@ -33,15 +33,19 @@ export function useQueueContinuation<SourceKey>({
   // Drawn once per queue state, so the native window's next entry and a later commit agree.
   const drawnRef = useRef<QueueContinuation | null>(null);
   // A load issued in the same tick as a commit (in-app Next, auto-advance, a native forward move)
-  // must see the new round, but `queues` only shows it after the re-render.
-  const committedRef = useRef<QueueContinuation | null>(null);
+  // must see the new round, but `queues` only shows it after the re-render. The overlay is tied
+  // to the exact queue object it was committed over, so any re-render or re-registration ends it.
+  const committedRef = useRef<{
+    readonly queue: ContinuableQueue;
+    readonly playbackTracks: readonly Track[];
+  } | null>(null);
 
   const latestQueue = useCallback(
     (sourceKey: SourceKey): ContinuableQueue | undefined => {
       const queue = queues.get(sourceKey);
       const committed = committedRef.current;
-      if (!queue || committed?.basis !== queue.playbackTracks) return queue;
-      return { ...queue, playbackTracks: committed.tracks };
+      if (!queue || committed?.queue !== queue) return queue;
+      return { ...queue, playbackTracks: committed.playbackTracks };
     },
     [queues],
   );
@@ -66,15 +70,15 @@ export function useQueueContinuation<SourceKey>({
 
   const continuedQueue = useCallback(
     (sourceKey: SourceKey): readonly Track[] => {
+      const queue = queues.get(sourceKey);
       const playbackTracks = drawContinuedQueue(sourceKey);
-      const drawn = drawnRef.current;
-      if (drawn?.tracks === playbackTracks && drawn.tracks !== drawn.basis) {
-        committedRef.current = drawn;
+      if (queue && playbackTracks !== latestQueue(sourceKey)?.playbackTracks) {
+        committedRef.current = { queue, playbackTracks };
       }
       updatePlaybackTracks(sourceKey, () => playbackTracks);
       return playbackTracks;
     },
-    [drawContinuedQueue, updatePlaybackTracks],
+    [drawContinuedQueue, latestQueue, queues, updatePlaybackTracks],
   );
 
   return { playbackTracksOf, drawContinuedQueue, continuedQueue };
