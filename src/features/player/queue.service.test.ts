@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   continueQueue,
+  continueQueueOnce,
   hasNextTrack,
   moveTrackNext,
   moveTrackToIndex,
@@ -354,5 +355,34 @@ describe('tracksMatch', () => {
 
     // Then they do not match
     expect(isMatch).toBe(false);
+  });
+});
+
+describe('continueQueueOnce', () => {
+  it('reuses the drawn round while the queue and current track are unchanged', () => {
+    // Given a round already drawn for the last track of a queue
+    const tracks = makeQueue(['a', 'b', 'c']);
+    const queue = { playbackTracks: tracks, tracks };
+    const drawn = continueQueueOnce(null, queue, 'c');
+
+    // When the continuation is asked for again
+    const again = continueQueueOnce(drawn, queue, 'c');
+
+    // Then the same round is returned
+    expect(again).toBe(drawn);
+  });
+
+  it('draws afresh once the current track changes', () => {
+    // Given a round drawn for the last track of a queue
+    const tracks = makeQueue(['a', 'b', 'c']);
+    const queue = { playbackTracks: tracks, tracks };
+    const drawn = continueQueueOnce(null, queue, 'c');
+
+    // When the continuation is asked for from another track
+    const next = continueQueueOnce(drawn, queue, 'b');
+
+    // Then the queue is continued from that track instead
+    expect(next.tracks).toBe(tracks);
+    expect(next.trackId).toBe('b');
   });
 });

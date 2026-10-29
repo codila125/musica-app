@@ -35,6 +35,27 @@ export function continueQueue(
   return [currentTrack, ...shuffle(roundTracks, random)];
 }
 
+export type QueueContinuation = {
+  /** The playback queue the continuation was drawn from. */
+  readonly basis: readonly Track[];
+  readonly trackId: string;
+  readonly tracks: readonly Track[];
+};
+
+/**
+ * `continueQueue`, reusing `previous` while it was drawn from the same queue and track, so a
+ * new round keeps one order however often it is read.
+ */
+export function continueQueueOnce(
+  previous: QueueContinuation | null,
+  queue: { readonly playbackTracks: readonly Track[]; readonly tracks: readonly Track[] },
+  trackId: string,
+): QueueContinuation {
+  const { playbackTracks, tracks } = queue;
+  if (previous?.basis === playbackTracks && previous.trackId === trackId) return previous;
+  return { basis: playbackTracks, trackId, tracks: continueQueue(playbackTracks, tracks, trackId) };
+}
+
 /** The source tracks a new round would play, or none while the queue still has tracks ahead. */
 export function nextRoundTracks(
   queue: readonly Track[],

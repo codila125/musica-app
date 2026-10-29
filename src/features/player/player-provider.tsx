@@ -27,10 +27,11 @@ import {
   subscribeToPrefetchPreference,
 } from './prefetch-preferences';
 import {
-  continueQueue,
+  continueQueueOnce,
   hasNextTrack,
   moveTrackNext,
   moveUpcomingTrack,
+  type QueueContinuation,
   removeUpcomingTrack,
   stepQueue,
   tracksMatch,
@@ -164,11 +165,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   );
 
   // Drawn once per queue state, so the native window's next entry and a later commit agree.
-  const roundRef = useRef<{
-    basis: readonly Track[];
-    trackId: string;
-    tracks: readonly Track[];
-  } | null>(null);
+  const continuationRef = useRef<QueueContinuation | null>(null);
 
   /** The playback queue of `sourceKey`, extended with a new round once the current track is its last. */
   const peekContinuedQueue = useCallback(
@@ -177,11 +174,8 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       const trackId = currentTrackRef.current?.id;
       if (!queue || !trackId) return queue?.playbackTracks ?? EMPTY_TRACKS;
 
-      const round = roundRef.current;
-      if (round?.basis === queue.playbackTracks && round.trackId === trackId) return round.tracks;
-      const tracks = continueQueue(queue.playbackTracks, queue.tracks, trackId);
-      roundRef.current = { basis: queue.playbackTracks, trackId, tracks };
-      return tracks;
+      continuationRef.current = continueQueueOnce(continuationRef.current, queue, trackId);
+      return continuationRef.current.tracks;
     },
     [queues],
   );
@@ -223,7 +217,12 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [continuedQueue, setPlayingTrack],
   );
 
-  const { loadTrack, unload } = usePlaylistWindow({ playlist, neighbours, onCurrentTrackChange });
+  const { loadTrack, unload, isAtEnd } = usePlaylistWindow({
+    playlist,
+    currentTrack,
+    neighbours,
+    onCurrentTrackChange,
+  });
 
   const changeSource = useCallback(
     (sourceKey: PlayerSourceKey): void => {
@@ -370,20 +369,21 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       advancedFromRef.current = null;
       return;
     }
-    // Native loops the track in repeat, so a finish seen while repeating must not advance.
-    if (isRepeatingCurrent) return;
+    // Native loops in repeat and advances by itself before the window end, so neither is JS's.
+    if (isRepeatingCurrent || !isAtEnd()) return;
 
+    const sourceKey = currentSourceKeyRef.current;
     const transition = advanceFinishedTrack(
-      continuedQueue(activeSourceKey),
+      continuedQueue(sourceKey),
       currentTrackId,
       advancedFromRef.current,
     );
     advancedFromRef.current = transition.guardTrackId;
-    if (transition.nextTrack) playTrack(transition.nextTrack, activeSourceKey);
+    if (transition.nextTrack) playTrack(transition.nextTrack, sourceKey);
   }, [
-    activeSourceKey,
     continuedQueue,
     currentTrackId,
+    isAtEnd,
     isRepeatingCurrent,
     playTrack,
     status.didJustFinish,

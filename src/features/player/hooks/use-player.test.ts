@@ -206,16 +206,15 @@ describe('usePlayer', () => {
     // Given the first track is playing
     const first = makeTrack('first');
     const second = makeTrack('second');
-    const { result, rerender } = renderHook(() => usePlayer([first, second], 'local'), {
+    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
       wrapper: PlayerProvider,
     });
     act(() => result.current.toggleTrack(first));
 
-    // When the audio boundary reports that the track finished
-    audioStatus = { ...audioStatus, didJustFinish: true, currentTime: 1, duration: 1 };
-    rerender();
+    // When native advances into the queued next track at the end of the first
+    act(() => fake.moveNatively(1));
 
-    // Then the next track starts
+    // Then the next track is current
     expect(result.current.currentTrack?.id).toBe('second');
   });
 
@@ -223,14 +222,13 @@ describe('usePlayer', () => {
     // Given the last of two tracks is playing
     const first = makeTrack('first');
     const second = makeTrack('second');
-    const { result, rerender } = renderHook(() => usePlayer([first, second], 'local'), {
+    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
       wrapper: PlayerProvider,
     });
     act(() => result.current.toggleTrack(second));
 
-    // When the audio boundary reports that the track finished
-    audioStatus = { ...audioStatus, didJustFinish: true, currentTime: 1, duration: 1 };
-    rerender();
+    // When native advances into the queued new-round track at the end of the last
+    act(() => fake.moveNatively(2));
 
     // Then playback continues with the other track instead of stopping
     expect(result.current.currentTrack?.id).toBe('first');

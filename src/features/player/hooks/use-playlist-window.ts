@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import type { AudioPlaylistController } from '@/lib/audio-playlist';
-import { cachedUri } from '@/lib/track-cache';
+import { cachedUri, subscribeToTrackCache } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
 import { lockScreenMetadata } from '../lock-screen.service';
 import {
   buildPlaylistWindow,
+  hasLongHistory,
+  isAtWindowEnd,
   type PlaylistWindow,
+  reconcileUpcoming,
   resolveNativeMove,
   type TrackNeighbours,
 } from '../playlist-window.service';
 
 type PlaylistWindowOptions = {
   readonly playlist: AudioPlaylistController;
+  readonly currentTrack: Track | null;
   /** Previous/next of `track` in the playing source, using the same expressions as playStep. */
   readonly neighbours: (track: Track) => TrackNeighbours;
   /** Makes `track`, reached by `step` from the current track, current in JS state without touching native playback. */
@@ -22,6 +26,8 @@ type PlaylistWindowOptions = {
 type PlaylistWindowControls = {
   readonly loadTrack: (track: Track, options: { readonly autoplay: boolean }) => void;
   readonly unload: () => void;
+  /** Whether native sits on the window's last entry, so a finish there is JS's to advance. */
+  readonly isAtEnd: () => boolean;
 };
 
 function resolveUri(track: Track): string {
@@ -31,6 +37,7 @@ function resolveUri(track: Track): string {
 /** Mirrors the JS queue into a native `[previous, current, next]` window and follows native moves. */
 export function usePlaylistWindow({
   playlist,
+  currentTrack,
   neighbours,
   onCurrentTrackChange,
 }: PlaylistWindowOptions): PlaylistWindowControls {
@@ -56,6 +63,28 @@ export function usePlaylistWindow({
     playlist.hideFromLockScreen();
   }, [playlist]);
 
+  const isAtEnd = useCallback((): boolean => {
+    const window = windowRef.current;
+    return window !== null && isAtWindowEnd(window, playlist.currentIndex());
+  }, [playlist]);
+
+  // Keeps the entry after the current one equal to the JS next track, on queue edits, track
+  // changes and cache changes. Only the tail is edited; history is never touched in place.
+  const syncUpcoming = useCallback((): void => {
+    const window = windowRef.current;
+    if (!window || window.entries[window.currentIndex]?.track.id !== currentTrack?.id) return;
+
+    const change = reconcileUpcoming(window, neighbours(currentTrack).next, resolveUri);
+    if (change.kind === 'unchanged') return;
+    playlist.replaceUpcoming(change.uris);
+    windowRef.current = change.window;
+  }, [currentTrack, neighbours, playlist]);
+
+  useEffect(() => {
+    syncUpcoming();
+    return subscribeToTrackCache(syncUpcoming);
+  }, [syncUpcoming]);
+
   useEffect(() => {
     // Native has already moved (remote control or auto-advance): read its live index and
     // either adopt the move or correct it with a full load of what in-app controls would play.
@@ -69,6 +98,11 @@ export function usePlaylistWindow({
         case 'unchanged':
           return;
         case 'adopt':
+          if (hasLongHistory(move.window)) {
+            onCurrentTrackChange(move.track, move.step);
+            loadTrack(move.track, { autoplay: true });
+            return;
+          }
           windowRef.current = move.window;
           onCurrentTrackChange(move.track, move.step);
           playlist.showOnLockScreen(lockScreenMetadata(move.track));
@@ -93,5 +127,5 @@ export function usePlaylistWindow({
     return playlist.subscribeToTrackChanges(handleTrackChanged);
   }, [loadTrack, neighbours, onCurrentTrackChange, playlist]);
 
-  return { loadTrack, unload };
+  return { loadTrack, unload, isAtEnd };
 }
