@@ -51,6 +51,7 @@
     "ios": "expo run:ios",
     "build:apk": "bunx eas-cli build --platform android --profile preview",
     "build:production": "bunx eas-cli build --platform android --profile production",
+    "update:preview": "bunx eas-cli update --channel preview --environment preview",
     "update:production": "bunx eas-cli update --channel production --environment production",
     "brand:icons": "bun scripts/brand/generate-icons.ts",
     "lint": "biome lint src test scripts",
