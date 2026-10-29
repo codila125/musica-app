@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as downloadsHook from '@/features/offline/hooks/use-downloads';
 import { PlayerProvider } from '@/features/player/player-provider';
 import * as trackArtwork from '@/shared/components/TrackArtwork';
@@ -220,10 +220,14 @@ describe('PlaylistCollectionScreen', () => {
     );
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
     fireEvent.click(screen.getByLabelText('Actions for First Track'));
-    fireEvent.click(screen.getByText('Remove from Favorites'));
+    // The removal resolves through promises; flushing them inside act makes the result
+    // deterministic instead of racing waitFor's timeout.
+    await act(async () => {
+      fireEvent.click(screen.getByText('Remove from Favorites'));
+    });
 
     // Then the collection and favorite state both update
-    await waitFor(() => expect(screen.queryByText('First Track')).toBeNull());
+    expect(screen.queryByText('First Track')).toBeNull();
     expect(isFavoriteAfterAction).toBe(false);
   });
 
