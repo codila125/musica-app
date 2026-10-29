@@ -21,7 +21,7 @@ import { useLockScreenResync } from './hooks/use-lock-screen-resync';
 import { usePlaylistWindow } from './hooks/use-playlist-window';
 import { useQueueContinuation } from './hooks/use-queue-continuation';
 import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
-import type { TrackNeighbours } from './playlist-window.service';
+import { MAX_WINDOW_SIZE, type TrackNeighbours } from './playlist-window.service';
 import { tracksToPrefetch } from './prefetch.service';
 import {
   getPrefetchEnabled,
@@ -165,7 +165,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [],
   );
 
-  const { playbackTracksOf, drawContinuedQueue, continuedQueue } = useQueueContinuation({
+  const { playbackTracksOf, continuedQueue, drawUpcoming } = useQueueContinuation({
     queues,
     currentTrackRef,
     updatePlaybackTracks,
@@ -184,10 +184,11 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       const sourceKey = currentSourceKeyRef.current;
       return {
         before: splitQueueAt(playbackTracksOf(sourceKey), track.id).before,
-        after: splitQueueAt(drawContinuedQueue(sourceKey), track.id).after,
+        // Padded with the following rounds, so even a short queue fills the fixed timeline (ADR-10).
+        after: drawUpcoming(sourceKey, track.id, MAX_WINDOW_SIZE - 1),
       };
     },
-    [drawContinuedQueue, playbackTracksOf],
+    [drawUpcoming, playbackTracksOf],
   );
 
   const onCurrentTrackChange = useCallback(

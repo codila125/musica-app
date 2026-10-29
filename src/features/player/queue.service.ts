@@ -49,25 +49,44 @@ export function continueQueue(
   return [currentTrack, ...shuffle(roundTracks, random)];
 }
 
-export type QueueContinuation = {
-  /** The playback queue the continuation was drawn from. */
-  readonly basis: readonly Track[];
-  readonly trackId: string;
-  readonly tracks: readonly Track[];
-};
+/** The round that follows `basis` once its last track plays; `basis` itself when none can follow. */
+export type DrawRound = (basis: readonly Track[], tracks: readonly Track[]) => readonly Track[];
 
 /**
- * `continueQueue`, reusing `previous` while it was drawn from the same queue and track, so a
- * new round keeps one order however often it is read.
+ * `continueQueue` from the last track of each basis, drawn once per basis order. The native
+ * window's padded rounds, its next entry and a later commit therefore agree on every round.
  */
-export function continueQueueOnce(
-  previous: QueueContinuation | null,
-  queue: { readonly playbackTracks: readonly Track[]; readonly tracks: readonly Track[] },
-  trackId: string,
-): QueueContinuation {
-  const { playbackTracks, tracks } = queue;
-  if (previous?.basis === playbackTracks && previous.trackId === trackId) return previous;
-  return { basis: playbackTracks, trackId, tracks: continueQueue(playbackTracks, tracks, trackId) };
+export function createRoundDrawer(random: () => number = Math.random): DrawRound {
+  const rounds = new WeakMap<readonly Track[], readonly Track[]>();
+  return (basis, tracks) => {
+    const drawn = rounds.get(basis);
+    if (drawn) return drawn;
+
+    const lastTrack = basis.at(-1);
+    const round = lastTrack ? continueQueue(basis, tracks, lastTrack.id, random) : basis;
+    rounds.set(basis, round);
+    return round;
+  };
+}
+
+/**
+ * `queue` followed by the rounds `drawRound` continues it with, each drawn from the round before,
+ * until it holds `length` tracks or no round follows.
+ */
+export function extendWithRounds(
+  queue: readonly Track[],
+  length: number,
+  drawRound: (basis: readonly Track[]) => readonly Track[],
+): readonly Track[] {
+  let extended = queue;
+  let basis = queue;
+  while (extended.length < length) {
+    const round = drawRound(basis);
+    if (round === basis) return extended;
+    extended = [...extended, ...round.slice(1)];
+    basis = round;
+  }
+  return extended;
 }
 
 /** The source tracks a new round would play, or none while the queue still has tracks ahead. */

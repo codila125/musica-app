@@ -1,7 +1,7 @@
-import { type RefObject, useCallback, useRef } from 'react';
+import { type RefObject, useCallback, useRef, useState } from 'react';
 
 import type { Track } from '@/shared/types/track';
-import { continueQueueOnce, EMPTY_TRACKS, type QueueContinuation } from '../queue.service';
+import { createRoundDrawer, EMPTY_TRACKS, extendWithRounds } from '../queue.service';
 
 type ContinuableQueue = {
   readonly tracks: readonly Track[];
@@ -18,10 +18,16 @@ type QueueContinuationOptions<SourceKey> = {
 type QueueContinuationControls<SourceKey> = {
   /** The source's playback order, including a new round committed in this tick but not yet rendered. */
   readonly playbackTracksOf: (sourceKey: SourceKey) => readonly Track[];
-  /** `playbackTracksOf`, extended with a new round once the playing track is its last. Not committed. */
-  readonly drawContinuedQueue: (sourceKey: SourceKey) => readonly Track[];
-  /** `drawContinuedQueue`, committed to the source's playback order. */
+  /**
+   * `playbackTracksOf`, extended with the new round once the playing track is its last, and
+   * committed to the source's playback order.
+   */
   readonly continuedQueue: (sourceKey: SourceKey) => readonly Track[];
+  /**
+   * `count` tracks after `trackId` in the order `continuedQueue` would commit, followed by the
+   * rounds that will continue it, so a short queue still fills them. Not committed.
+   */
+  readonly drawUpcoming: (sourceKey: SourceKey, trackId: string, count: number) => readonly Track[];
 };
 
 /** Continues a source's queue into new rounds with one stable order, visible as soon as it is committed. */
@@ -30,8 +36,8 @@ export function useQueueContinuation<SourceKey>({
   currentTrackRef,
   updatePlaybackTracks,
 }: QueueContinuationOptions<SourceKey>): QueueContinuationControls<SourceKey> {
-  // Drawn once per queue state, so the native window's next entry and a later commit agree.
-  const drawnRef = useRef<QueueContinuation | null>(null);
+  // Each round is drawn once per queue order, so the native window and a later commit agree.
+  const [drawRound] = useState(createRoundDrawer);
   // A load issued in the same tick as a commit (in-app Next, auto-advance, a native forward move)
   // must see the new round, but `queues` only shows it after the re-render. The overlay is tied
   // to the exact queue object it was committed over, so any re-render or re-registration ends it.
@@ -56,16 +62,15 @@ export function useQueueContinuation<SourceKey>({
     [latestQueue],
   );
 
+  // `playbackTracksOf`, extended with the new round once the playing track is its last.
   const drawContinuedQueue = useCallback(
     (sourceKey: SourceKey): readonly Track[] => {
       const queue = latestQueue(sourceKey);
-      const trackId = currentTrackRef.current?.id;
-      if (!queue || !trackId) return queue?.playbackTracks ?? EMPTY_TRACKS;
-
-      drawnRef.current = continueQueueOnce(drawnRef.current, queue, trackId);
-      return drawnRef.current.tracks;
+      if (!queue) return EMPTY_TRACKS;
+      const isLastPlaying = queue.playbackTracks.at(-1)?.id === currentTrackRef.current?.id;
+      return isLastPlaying ? drawRound(queue.playbackTracks, queue.tracks) : queue.playbackTracks;
     },
-    [currentTrackRef, latestQueue],
+    [currentTrackRef, drawRound, latestQueue],
   );
 
   const continuedQueue = useCallback(
@@ -81,5 +86,21 @@ export function useQueueContinuation<SourceKey>({
     [drawContinuedQueue, latestQueue, queues, updatePlaybackTracks],
   );
 
-  return { playbackTracksOf, drawContinuedQueue, continuedQueue };
+  const drawUpcoming = useCallback(
+    (sourceKey: SourceKey, trackId: string, count: number): readonly Track[] => {
+      const queue = latestQueue(sourceKey);
+      const order = drawContinuedQueue(sourceKey);
+      const index = order.findIndex((track) => track.id === trackId);
+      if (!queue || index === -1) return EMPTY_TRACKS;
+
+      const end = index + 1 + count;
+      return extendWithRounds(order, end, (basis) => drawRound(basis, queue.tracks)).slice(
+        index + 1,
+        end,
+      );
+    },
+    [drawContinuedQueue, drawRound, latestQueue],
+  );
+
+  return { playbackTracksOf, continuedQueue, drawUpcoming };
 }

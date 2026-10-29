@@ -246,7 +246,7 @@ describe('useAudioPlaylistController', () => {
     });
   });
 
-  it('re-activates when the same track is reloaded, so the position resets', () => {
+  it('keeps the session connected when the same track is reloaded', () => {
     // Given a three-item window showing
     const { result } = renderHook(() => useAudioPlaylistController());
     result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
@@ -257,11 +257,12 @@ describe('useAudioPlaylistController', () => {
     result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
     result.current.playlist.showOnLockScreen({ title: 'B' });
 
-    // Then the session is rebuilt instead of silently skipping an identical metadata update
+    // Then the metadata is sent to the first session instead of rebuilding it
     expect(fake.calls.at(-1)).toEqual({
-      method: 'setActiveForLockScreen',
-      arguments: [true, { title: 'B' }, { showNextTrack: true, showPreviousTrack: true }],
+      method: 'updateLockScreenMetadata',
+      arguments: [{ title: 'B' }],
     });
+    expect(fake.sessionBuildCount()).toBe(1);
   });
 
   it('ignores a lock screen refresh while the lock screen is inactive', () => {

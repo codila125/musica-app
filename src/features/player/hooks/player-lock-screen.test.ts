@@ -67,21 +67,25 @@ describe('player lock screen', () => {
     ]);
   });
 
-  it('re-activates when an in-app skip outgrows the cached timeline', () => {
-    // Given the first of two tracks playing, with a two-item native window
-    const tracks = makeQueue(['first', 'second']);
-    const { result } = renderHook(() => usePlayer(tracks, 'local'), { wrapper: PlayerProvider });
-    act(() => result.current.toggleTrack(tracks[0] as Track));
+  it('re-activates when tracks join a single-track source after its first play', () => {
+    // Given the only track of a source playing, so the first session cached a one-item timeline
+    const solo = makeTrack('solo');
+    const { result, rerender } = renderHook(({ tracks }) => usePlayer(tracks, 'local'), {
+      wrapper: PlayerProvider,
+      initialProps: { tracks: [solo] },
+    });
+    act(() => result.current.toggleTrack(solo));
 
-    // When the in-app Next button loads a three-item window
-    act(() => result.current.playNext());
+    // When the source re-registers with a second track, filling the native window
+    rerender({ tracks: [solo, makeTrack('other')] });
 
     // Then the media session is rebuilt so its controller can see the larger timeline
     expect(lockScreenCalls().at(-1)).toEqual([
       true,
-      { title: 'second' },
+      { title: 'solo' },
       { showNextTrack: true, showPreviousTrack: true },
     ]);
+    expect(fake.lockScreenSession()?.timelineCount).toBe(fake.sources.length);
   });
 
   it('refreshes the session position without a rebuild when native advances during playback', () => {

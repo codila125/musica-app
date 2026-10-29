@@ -11,25 +11,35 @@ import { usePlayer } from './use-player';
 
 const harness = setupPlayerWindowHarness();
 const { cachedUri, subscribeToTrackCache } = trackCache;
-const { reconcileUpcoming } = windowService;
+const { buildPlaylistWindow, MAX_WINDOW_SIZE, reconcileUpcoming } = windowService;
 const cachedUriSpy = spyOn(trackCache, 'cachedUri');
 const subscribeToTrackCacheSpy = spyOn(trackCache, 'subscribeToTrackCache');
+const buildPlaylistWindowSpy = spyOn(windowService, 'buildPlaylistWindow');
 const reconcileUpcomingSpy = spyOn(windowService, 'reconcileUpcoming');
 
 beforeEach(() => {
   cachedUriSpy.mockClear().mockImplementation(cachedUri);
   subscribeToTrackCacheSpy.mockClear().mockImplementation(subscribeToTrackCache);
+  buildPlaylistWindowSpy.mockClear().mockImplementation(buildPlaylistWindow);
   reconcileUpcomingSpy.mockClear().mockImplementation(reconcileUpcoming);
 });
 
 afterAll(() => {
   cachedUriSpy.mockRestore();
   subscribeToTrackCacheSpy.mockRestore();
+  buildPlaylistWindowSpy.mockRestore();
   reconcileUpcomingSpy.mockRestore();
 });
 
-/** Simulates the next track becoming known too late to queue natively. */
+/** Simulates native reaching its last entry: loads queue only the next track, and never refill. */
 function holdUpcomingEntries(): void {
+  buildPlaylistWindowSpy.mockImplementation((current, neighbours, resolveUri) =>
+    buildPlaylistWindow(
+      current,
+      { ...neighbours, after: neighbours.after.slice(0, 1) },
+      resolveUri,
+    ),
+  );
   reconcileUpcomingSpy.mockReturnValue({ kind: 'unchanged' });
 }
 
@@ -38,17 +48,18 @@ function advanceNatively(times: number): void {
 }
 
 describe('player window sync', () => {
-  it('appends the new next track after a native forward move', async () => {
-    // Given the first of three tracks playing with only the second queued natively
+  it('leaves the loaded tail alone after a native forward move', async () => {
+    // Given the first of three tracks playing with a full window loaded
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
     act(() => result.current.toggleTrack(track('a')));
+    harness.fake.calls.length = 0;
 
     // When native moves forward onto the second track
     act(() => harness.fake.moveNatively(1));
 
-    // Then the third track is queued after it
-    expect(harness.fake.sources).toEqual(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3']);
+    // Then the tail already holds what follows, so native is not edited
     expect(harness.callMethods()).not.toContain('remove');
+    expect(harness.callMethods()).not.toContain('add');
   });
 
   it('reorders the native tail in place when a track is marked to play next', async () => {
@@ -61,8 +72,13 @@ describe('player window sync', () => {
     act(() => result.current.playTrackNext(track('c')));
 
     // Then the native tail is swapped at the same length without touching the current item
-    expect(harness.fake.sources).toEqual(['file:///a.mp3', 'file:///c.mp3', 'file:///b.mp3']);
-    expect(harness.callMethods()).toEqual(['remove', 'remove', 'add', 'add']);
+    expect(harness.fake.sources.slice(0, 3)).toEqual([
+      'file:///a.mp3',
+      'file:///c.mp3',
+      'file:///b.mp3',
+    ]);
+    expect(harness.fake.sources).toHaveLength(MAX_WINDOW_SIZE);
+    expect(harness.callMethods()).not.toContain('clear');
   });
 
   it('replaces the native tail when the next track is removed from the queue', async () => {
@@ -74,7 +90,7 @@ describe('player window sync', () => {
     act(() => result.current.removeQueueTrack(track('b')));
 
     // Then the following track takes its native slot
-    expect(harness.fake.sources).toEqual(['file:///a.mp3', 'file:///c.mp3']);
+    expect(harness.fake.sources.slice(0, 2)).toEqual(['file:///a.mp3', 'file:///c.mp3']);
   });
 
   it('swaps in the cached uri for the next track when its prefetch finishes', async () => {
@@ -95,8 +111,12 @@ describe('player window sync', () => {
     cached = new Set(['b']);
     act(() => notifyTrackCache());
 
-    // Then native plays the next track from the cache
-    expect(harness.fake.sources).toEqual(['https://music/a.mp3', 'file:///cache/b.mp3']);
+    // Then native plays the next track, and each later play of it, from the cache
+    expect(harness.fake.sources.slice(0, 2)).toEqual([
+      'https://music/a.mp3',
+      'file:///cache/b.mp3',
+    ]);
+    expect(harness.fake.sources).not.toContain('https://music/b.mp3');
   });
 
   it('advances exactly once when the last native entry finishes', async () => {
@@ -184,7 +204,9 @@ describe('player window sync', () => {
     // Then one full reload restarts the window around the current track with a short history
     expect(result.current.currentTrack?.id).toBe('track-21');
     expect(harness.callMethods().filter((method) => method === 'clear')).toHaveLength(1);
-    expect(harness.fake.sources).toEqual(ids.slice(16).map((id) => `file:///${id}.mp3`));
+    expect(harness.fake.sources.slice(0, 9)).toEqual(
+      ids.slice(16).map((id) => `file:///${id}.mp3`),
+    );
     expect(harness.fake.playlist.currentIndex).toBe(windowService.MAX_LOADED_HISTORY);
   });
 
@@ -206,7 +228,11 @@ describe('player window sync', () => {
     act(() => harness.fake.moveNatively(4));
 
     // Then f was queued at the re-registration and neither move rebuilt the session
-    expect(tailAfterAppend).toEqual(['file:///d.mp3', 'file:///e.mp3', 'file:///f.mp3']);
+    expect(tailAfterAppend.slice(0, 3)).toEqual([
+      'file:///d.mp3',
+      'file:///e.mp3',
+      'file:///f.mp3',
+    ]);
     expect(result.current.currentTrack?.id).toBe('e');
     expect(harness.fake.sessionBuildCount()).toBe(buildsAfterAppend);
   });

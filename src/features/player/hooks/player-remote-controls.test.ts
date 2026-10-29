@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bu
 import { act, waitFor } from '@testing-library/react';
 
 import * as shuffleModule from '@/shared/utils/shuffle';
+import { MAX_WINDOW_SIZE } from '../playlist-window.service';
 import { renderPlayer, setupPlayerWindowHarness } from './player-window.test-support';
 
 const harness = setupPlayerWindowHarness();
@@ -21,15 +22,20 @@ afterAll(() => {
 });
 
 describe('player remote controls', () => {
-  it('loads [previous, current, next] and selects the current track', async () => {
+  it('loads a full window around the current track and selects it', async () => {
     // Given three tracks
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
 
     // When the middle track starts playing
     act(() => result.current.toggleTrack(track('b')));
 
-    // Then native holds its neighbours with the middle one selected
-    expect(harness.fake.sources).toEqual(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3']);
+    // Then native holds its neighbours, then the following rounds, with the middle one selected
+    expect(harness.fake.sources.slice(0, 3)).toEqual([
+      'file:///a.mp3',
+      'file:///b.mp3',
+      'file:///c.mp3',
+    ]);
+    expect(harness.fake.sources).toHaveLength(MAX_WINDOW_SIZE);
     expect(harness.fake.playlist.currentIndex).toBe(1);
   });
 
@@ -60,15 +66,9 @@ describe('player remote controls', () => {
     act(() => harness.fake.moveNatively(1));
     act(() => harness.fake.moveNatively(2));
 
-    // Then the session was rebuilt in step with the native timeline and the new round is current
+    // Then the new round is current inside the timeline the session cached
     expect(result.current.currentTrack?.id).toBe('a');
     expect(harness.fake.lockScreenSession()?.timelineCount).toBe(harness.fake.sources.length);
-    expect(
-      harness.fake.calls.filter((call) => call.method === 'setActiveForLockScreen'),
-    ).toContainEqual({
-      method: 'setActiveForLockScreen',
-      arguments: [true, { title: 'b' }, { showNextTrack: true, showPreviousTrack: true }],
-    });
   });
 
   it('keeps one media session across consecutive remote Nexts', async () => {
@@ -115,7 +115,7 @@ describe('player remote controls', () => {
     act(() => harness.fake.moveNatively(5));
 
     // Then every upcoming track was queued at the mode change and neither move rebuilt the session
-    expect(sourcesAfterModeChange.slice(4)).toEqual([
+    expect(sourcesAfterModeChange.slice(4, 7)).toEqual([
       'file:///d.mp3',
       'file:///e.mp3',
       'file:///f.mp3',
@@ -228,7 +228,7 @@ describe('player remote controls', () => {
     // Then the mismatch is reported and the current track reloads and plays
     expect(warnSpy).toHaveBeenCalledWith('Unexpected native playlist index', {
       nativeIndex: 5,
-      windowLength: 2,
+      windowLength: MAX_WINDOW_SIZE,
     });
     expect(result.current.currentTrack?.id).toBe('a');
     expect(harness.callMethods()[0]).toBe('clear');
@@ -255,7 +255,7 @@ describe('player remote controls', () => {
     expect(result.current.currentTrack?.id).toBe('b');
   });
 
-  it('loads [last, new first, new second] when in-app Next starts a new round', async () => {
+  it('loads the old last track behind the new round when in-app Next starts it', async () => {
     // Given the last track playing, with the new round drawn as [b, a]
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
     act(() => result.current.toggleTrack(track('c')));
@@ -265,7 +265,11 @@ describe('player remote controls', () => {
 
     // Then native holds the old last track behind the new current one
     expect(result.current.currentTrack?.id).toBe('b');
-    expect(harness.fake.sources).toEqual(['file:///c.mp3', 'file:///b.mp3', 'file:///a.mp3']);
+    expect(harness.fake.sources.slice(0, 3)).toEqual([
+      'file:///c.mp3',
+      'file:///b.mp3',
+      'file:///a.mp3',
+    ]);
     expect(harness.fake.playlist.currentIndex).toBe(1);
   });
 

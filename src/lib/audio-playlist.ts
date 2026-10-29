@@ -62,15 +62,6 @@ export type AudioPlaylistState = {
   readonly status: PlaybackStatus;
 };
 
-function sameMetadata(left: LockScreenMetadata | null, right: LockScreenMetadata): boolean {
-  return (
-    left !== null &&
-    left.title === right.title &&
-    left.artist === right.artist &&
-    left.artworkUrl === right.artworkUrl
-  );
-}
-
 function makeController(playlist: AudioPlaylist): AudioPlaylistController {
   const addAll = (uris: readonly string[]): void => {
     for (const uri of uris) playlist.add({ uri });
@@ -126,8 +117,9 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
         activateLockScreen(metadata);
         return;
       }
-      // A same-track reload makes the metadata update a no-op, so rebuild to refresh the session.
-      if (nativeCount > activatedCount || sameMetadata(lastMetadata, metadata)) {
+      // Only a load past the cached timeline needs a rebuild. A same-track reload keeps the
+      // session too: a rebuild drops the shade card, and rapid taps reach this path (ADR-10).
+      if (nativeCount > activatedCount) {
         activateLockScreen(metadata);
         return;
       }
