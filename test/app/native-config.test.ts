@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-
+import expoPackageJson from 'expo/package.json';
 import appConfig from '../../app.config';
 import easConfig from '../../eas.json';
-import expoPackageJson from 'expo/package.json';
 import packageJson from '../../package.json';
 import { FONT_FAMILY } from '../../src/shared/font';
 import { PALETTES } from '../../src/shared/palettes';
