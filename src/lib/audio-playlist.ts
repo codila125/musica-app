@@ -1,6 +1,7 @@
 import {
   type AudioLockScreenOptions,
   type AudioPlaylist,
+  type AudioPlaylistLoopMode,
   setAudioModeAsync,
   useAudioPlaylist,
   useAudioPlaylistStatus,
@@ -62,6 +63,9 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
   };
   // Lives with the controls so a new playlist instance starts inactive.
   let lockScreen: LockScreenState = { status: 'inactive' };
+  // Never read `playlist.loop`: in expo-audio 58.0.10 its Android getter skips runOnMain and
+  // throws "Player is accessed on the wrong thread". New playlists start at 'none'.
+  let loopMode: AudioPlaylistLoopMode = 'none';
 
   return {
     load: (uris, startIndex) => {
@@ -96,7 +100,9 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
     seekTo: (seconds) => playlist.seekTo(seconds),
     setRepeatsCurrent: (isRepeating) => {
       const loop = isRepeating ? 'single' : 'none';
-      if (playlist.loop !== loop) playlist.loop = loop;
+      if (loopMode === loop) return;
+      playlist.loop = loop;
+      loopMode = loop;
     },
     subscribeToTrackChanges: (listener) => {
       const subscription = playlist.addListener('trackChanged', () => listener());

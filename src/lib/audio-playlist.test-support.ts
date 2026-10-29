@@ -36,7 +36,6 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
   const sources: string[] = [];
   const listeners = new Set<TrackChangedListener>();
   let currentIndex = 0;
-  let loop: AudioPlaylistLoopMode = 'none';
   const record = (method: string, ...callArguments: readonly unknown[]): void => {
     calls.push({ method, arguments: callArguments });
   };
@@ -49,12 +48,12 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
     get trackCount(): number {
       return sources.length;
     },
+    // Mirrors expo-audio 58.0.10 on Android: the loop getter reads ExoPlayer off the main thread.
     get loop(): AudioPlaylistLoopMode {
-      return loop;
+      throw new Error('Player is accessed on the wrong thread.');
     },
     set loop(mode: AudioPlaylistLoopMode) {
       record('loop', mode);
-      loop = mode;
     },
     currentStatus: makeAudioPlaylistStatus(),
     play: () => record('play'),
