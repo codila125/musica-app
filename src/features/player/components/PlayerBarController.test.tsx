@@ -1,8 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { AudioStatus } from 'expo-audio';
-import * as audio from 'expo-audio';
 import { useState } from 'react';
+import {
+  type AudioPlaylistStatus,
+  makeAudioPlaylistStatus,
+  spyOnAudioPlaylist,
+} from '@/lib/audio-playlist.test-support';
 import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
 import { PlayerProvider } from '../player-provider';
@@ -22,36 +25,19 @@ const NEXT_TRACK: Track = {
   durationMs: 1000,
 };
 
-const STATUS: AudioStatus = {
-  id: 'controller-player',
-  currentTime: 12,
-  playbackState: 'idle',
-  timeControlStatus: 'paused',
-  reasonForWaitingToPlay: '',
-  mute: false,
-  duration: 65,
-  playing: false,
-  loop: false,
-  didJustFinish: false,
-  isBuffering: false,
-  isLoaded: true,
-  playbackRate: 1,
-  shouldCorrectPitch: true,
-  isLive: false,
-  currentOffsetFromLive: null,
-  error: null,
-};
+const STATUS = makeAudioPlaylistStatus({ currentTime: 12, duration: 65 });
 
-const useAudioPlayerStatusSpy = spyOn(audio, 'useAudioPlayerStatus');
+const audioSpies = spyOnAudioPlaylist();
+const useAudioPlaylistStatusSpy = audioSpies.useAudioPlaylistStatus;
 const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
 
 beforeEach(() => {
-  useAudioPlayerStatusSpy.mockReturnValue(STATUS);
+  useAudioPlaylistStatusSpy.mockReturnValue(STATUS);
   artworkSpy.mockClear();
 });
 
 afterAll(() => {
-  useAudioPlayerStatusSpy.mockRestore();
+  audioSpies.restore();
   artworkSpy.mockRestore();
 });
 
@@ -82,8 +68,8 @@ describe('PlayerBarController', () => {
 
   it('keeps the open queue from rerendering on progress updates', () => {
     // Given a player with its Up Next panel open
-    let publishStatus: (status: AudioStatus) => void = () => {};
-    useAudioPlayerStatusSpy.mockImplementation(() => {
+    let publishStatus: (status: AudioPlaylistStatus) => void = () => {};
+    useAudioPlaylistStatusSpy.mockImplementation(() => {
       const [status, setStatus] = useState(STATUS);
       publishStatus = setStatus;
       return status;

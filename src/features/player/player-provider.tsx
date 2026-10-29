@@ -1,4 +1,3 @@
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import {
   createContext,
   type PropsWithChildren,
@@ -12,6 +11,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import { useAudioPlaylistController } from '@/lib/audio-playlist';
 import { cachedUri, markCachedTrackActive } from '@/lib/track-cache';
 import { createTrackPrefetcher } from '@/lib/track-prefetch';
 import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
@@ -113,8 +113,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       console.warn('Failed to load prefetch preference', error),
     );
   }, []);
-  const player = useAudioPlayer(null, { updateInterval: 500 });
-  const status = useAudioPlayerStatus(player);
+  const { playlist, status } = useAudioPlaylistController();
   const prefetcher = useMemo(() => createTrackPrefetcher(), []);
   const [queues, setQueues] = useState<ReadonlyMap<PlayerSourceKey, QueueState>>(() => new Map());
   const [activeSourceKey, setActiveSourceKey] = useState<PlayerSourceKey>(null);
@@ -122,21 +121,6 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const currentTrackRef = useRef<Track | null>(null);
   const currentSourceKeyRef = useRef<PlayerSourceKey>(null);
   const advancedFromRef = useRef<string | null>(null);
-
-  // Restart repeats on completion so seeking resets both playback time and the progress display.
-  useEffect(() => {
-    player.loop = false;
-  }, [player]);
-
-  useEffect(() => {
-    setAudioModeAsync({
-      playsInSilentMode: true,
-      shouldPlayInBackground: true,
-      interruptionMode: 'doNotMix',
-    }).catch((error: unknown) => {
-      console.warn('Failed to configure audio mode', error);
-    });
-  }, []);
 
   const registerQueue = useCallback(
     (sourceKey: PlayerSourceKey, tracks: readonly Track[], playbackMode: PlaybackMode): void => {
@@ -192,10 +176,11 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       });
       setCurrentTrack(null);
       markCachedTrackActive(null);
-      player.pause();
-      player.setActiveForLockScreen(false);
+      playlist.pause();
+      playlist.clear();
+      playlist.hideFromLockScreen();
     },
-    [player],
+    [playlist],
   );
 
   const playTrack = useCallback(
@@ -206,18 +191,14 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       setCurrentTrack(track);
       const localUri = cachedUri(track);
       markCachedTrackActive(localUri ? track : null);
-      player.replace({ uri: localUri ?? track.uri });
-      player.setActiveForLockScreen(
-        true,
-        {
-          title: track.title,
-          ...(track.artworkUrl ? { artworkUrl: track.artworkUrl } : {}),
-        },
-        { showSeekForward: true, showSeekBackward: true },
-      );
-      player.play();
+      playlist.load([localUri ?? track.uri], 0);
+      playlist.showOnLockScreen({
+        title: track.title,
+        ...(track.artworkUrl ? { artworkUrl: track.artworkUrl } : {}),
+      });
+      playlist.play();
     },
-    [player],
+    [playlist],
   );
 
   const replaceTrack = useCallback(
@@ -312,11 +293,11 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
 
   const seekTo = useCallback(
     (seconds: number): void => {
-      void player.seekTo(seconds).catch((error: unknown) => {
+      void playlist.seekTo(seconds).catch((error: unknown) => {
         console.warn('Failed to seek audio', error);
       });
     },
-    [player],
+    [playlist],
   );
 
   const toggleCurrentTrack = useCallback((): void => {
@@ -324,18 +305,18 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     if (currentTrack === null) return;
 
     const action = nextPlaybackAction(
-      { currentTrackId: currentTrack.id, isPlaying: status.playing },
+      { currentTrackId: currentTrack.id, isPlaying: status.isPlaying },
       currentTrack.id,
     );
     if (action === 'pause') {
-      player.pause();
+      playlist.pause();
       return;
     }
 
     markCachedTrackActive(cachedUri(currentTrack) ? currentTrack : null);
     advancedFromRef.current = null;
-    player.play();
-  }, [player, status.playing]);
+    playlist.play();
+  }, [playlist, status.isPlaying]);
 
   const toggleTrack = useCallback(
     (track: Track, sourceKey: PlayerSourceKey): void => {
@@ -368,9 +349,9 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       // ponytail: JS restart may add a boundary gap; use native looping if progress can stay in sync.
       if (currentTrackId === null || advancedFromRef.current === currentTrackId) return;
       advancedFromRef.current = currentTrackId;
-      void player
+      void playlist
         .seekTo(0)
-        .then(() => player.play())
+        .then(() => playlist.play())
         .catch((error: unknown) => {
           console.warn('Failed to repeat current track', error);
         });
@@ -390,7 +371,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     continuedQueue,
     currentTrackId,
     playTrack,
-    player,
+    playlist,
     status.didJustFinish,
   ]);
 
@@ -417,7 +398,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const controls = useMemo<PlayerControls>(
     () => ({
       currentTrack,
-      isPlaying: status.playing,
+      isPlaying: status.isPlaying,
       queueTracks: activeQueue,
       hasNext,
       hasPrevious: stepQueue(activeQueue, currentTrack?.id ?? null, -1) !== null,
@@ -436,7 +417,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     }),
     [
       currentTrack,
-      status.playing,
+      status.isPlaying,
       activeQueue,
       hasNext,
       registerQueue,
@@ -455,7 +436,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
 
   const progress = useMemo<PlayerProgress>(
     () => ({
-      currentTime: status.currentTime ?? 0,
+      currentTime: status.currentTime,
       duration: status.duration > 0 ? status.duration : (currentTrack?.durationMs ?? 0) / 1000,
     }),
     [currentTrack, status.currentTime, status.duration],

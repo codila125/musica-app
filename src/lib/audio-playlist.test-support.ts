@@ -1,9 +1,13 @@
+import { type Mock, spyOn } from 'bun:test';
 import type {
   AudioPlaylist,
   AudioPlaylistLoopMode,
   AudioPlaylistStatus,
   AudioSource,
 } from 'expo-audio';
+import * as audio from 'expo-audio';
+
+export type { AudioPlaylistStatus } from 'expo-audio';
 
 export type FakeAudioPlaylistCall = {
   readonly method: string;
@@ -111,5 +115,29 @@ export function makeAudioPlaylistStatus(
     loop: 'none',
     didJustFinish: false,
     ...overrides,
+  };
+}
+
+export type AudioPlaylistSpies = {
+  readonly useAudioPlaylist: Mock<typeof audio.useAudioPlaylist>;
+  readonly useAudioPlaylistStatus: Mock<typeof audio.useAudioPlaylistStatus>;
+  readonly setAudioModeAsync: Mock<typeof audio.setAudioModeAsync>;
+  readonly restore: () => void;
+};
+
+/** Spies on the expo-audio hooks the wrapper uses, so feature tests never import expo-audio. */
+export function spyOnAudioPlaylist(): AudioPlaylistSpies {
+  const useAudioPlaylist = spyOn(audio, 'useAudioPlaylist');
+  const useAudioPlaylistStatus = spyOn(audio, 'useAudioPlaylistStatus');
+  const setAudioModeAsync = spyOn(audio, 'setAudioModeAsync');
+  return {
+    useAudioPlaylist,
+    useAudioPlaylistStatus,
+    setAudioModeAsync,
+    restore: () => {
+      useAudioPlaylist.mockRestore();
+      useAudioPlaylistStatus.mockRestore();
+      setAudioModeAsync.mockRestore();
+    },
   };
 }

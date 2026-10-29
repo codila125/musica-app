@@ -32,7 +32,7 @@ export type PlaybackStatus = {
 
 type LockScreenState = { readonly status: 'inactive' } | { readonly status: 'active' };
 
-type PlaylistControls = {
+export type AudioPlaylistController = {
   /** Replaces every native item with `uris` and selects `startIndex`. Does not start playback. */
   readonly load: (uris: readonly string[], startIndex: number) => void;
   /** Replaces the native items after the current one with `uris`, without touching the current item. */
@@ -50,9 +50,13 @@ type PlaylistControls = {
   readonly subscribeToTrackChanges: (listener: () => void) => () => void;
 };
 
-export type AudioPlaylistController = PlaylistControls & { readonly status: PlaybackStatus };
+export type AudioPlaylistState = {
+  /** Stable for the playlist's lifetime, so callbacks can depend on it. */
+  readonly playlist: AudioPlaylistController;
+  readonly status: PlaybackStatus;
+};
 
-function makeControls(playlist: AudioPlaylist): PlaylistControls {
+function makeController(playlist: AudioPlaylist): AudioPlaylistController {
   const addAll = (uris: readonly string[]): void => {
     for (const uri of uris) playlist.add({ uri });
   };
@@ -101,7 +105,7 @@ function makeControls(playlist: AudioPlaylist): PlaylistControls {
   };
 }
 
-export function useAudioPlaylistController(): AudioPlaylistController {
+export function useAudioPlaylistController(): AudioPlaylistState {
   const playlist = useAudioPlaylist(PLAYLIST_OPTIONS);
   const { playing, currentTime, duration, didJustFinish } = useAudioPlaylistStatus(playlist);
 
@@ -115,12 +119,12 @@ export function useAudioPlaylistController(): AudioPlaylistController {
     });
   }, []);
 
-  const controls = useMemo(() => makeControls(playlist), [playlist]);
+  const controller = useMemo(() => makeController(playlist), [playlist]);
   return useMemo(
     () => ({
-      ...controls,
+      playlist: controller,
       status: { isPlaying: playing, currentTime, duration, didJustFinish },
     }),
-    [controls, playing, currentTime, duration, didJustFinish],
+    [controller, playing, currentTime, duration, didJustFinish],
   );
 }

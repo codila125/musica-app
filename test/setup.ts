@@ -243,15 +243,9 @@ plugin({
       loader: 'js',
     }));
     // expo-audio is a native playback module with no test-DOM meaning. Stub a
-    // silent player and playlist so screens wired to playback render and stay idle.
+    // silent playlist so screens wired to playback render and stay idle.
     build.onLoad({ filter: /expo-audio\/build\/index\.js$/ }, () => ({
       contents: `
-          const player = {
-            play() {}, pause() {}, replace() {}, async seekTo() {},
-            setActiveForLockScreen() {}, updateLockScreenMetadata() {},
-            clearLockScreenControls() {},
-            playing: false, paused: true, currentTime: 0, duration: 0,
-          };
           const playlistStatus = {
             playing: false, currentTime: 0, duration: 0, didJustFinish: false,
           };
@@ -264,8 +258,6 @@ plugin({
             currentIndex: 0, trackCount: 0, loop: 'none',
             currentStatus: playlistStatus,
           };
-          export const useAudioPlayer = () => player;
-          export const useAudioPlayerStatus = () => ({ playing: false, isLoaded: true });
           export const useAudioPlaylist = () => playlist;
           export const useAudioPlaylistStatus = () => playlistStatus;
           export async function setAudioModeAsync() {}

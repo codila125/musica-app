@@ -1,15 +1,18 @@
 import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { AudioPlayer, AudioStatus } from 'expo-audio';
-import * as audio from 'expo-audio';
 import { useState } from 'react';
-
+import {
+  type AudioPlaylistStatus,
+  type FakeAudioPlaylist,
+  makeAudioPlaylistStatus,
+  makeFakeAudioPlaylist,
+  spyOnAudioPlaylist,
+} from '@/lib/audio-playlist.test-support';
 import type { Track } from '@/shared/types/track';
 import type { PlaybackMode } from '../player.service';
-import { makeAudioStatus } from '../test-helpers';
 
 let savedPlaybackMode: PlaybackMode = 'normal';
-let audioStatus: AudioStatus;
+let audioStatus: AudioPlaylistStatus;
 
 mock.module('../playback-preferences.store', () => ({
   loadPlaybackMode: async (): Promise<PlaybackMode> => savedPlaybackMode,
@@ -25,21 +28,10 @@ mock.module('@/lib/track-cache', () => ({
   pruneCache: (_tracks: readonly Track[]): void => {},
 }));
 
-const player = {
-  loop: false,
-  play: () => {},
-  pause: () => {},
-  replace: (_source: { readonly uri: string }) => {},
-  seekTo: async (_seconds: number): Promise<void> => {},
-  setActiveForLockScreen: (..._arguments: readonly unknown[]) => {},
-} as AudioPlayer;
-const setAudioModeSpy = spyOn(audio, 'setAudioModeAsync');
-const useAudioPlayerSpy = spyOn(audio, 'useAudioPlayer');
-const useAudioPlayerStatusSpy = spyOn(audio, 'useAudioPlayerStatus');
-const seekToSpy = spyOn(player, 'seekTo');
-const playSpy = spyOn(player, 'play');
+let fake: FakeAudioPlaylist = makeFakeAudioPlaylist();
+const spies = spyOnAudioPlaylist();
 
-useAudioPlayerSpy.mockReturnValue(player);
+spies.useAudioPlaylist.mockImplementation(() => fake.playlist);
 const { PlayerProvider } = await import('../player-provider');
 const { usePlayer } = await import('./use-player');
 
@@ -49,21 +41,15 @@ function makeTrack(id: string): Track {
 
 beforeEach(() => {
   savedPlaybackMode = 'normal';
-  audioStatus = makeAudioStatus();
-  player.loop = false;
-  setAudioModeSpy.mockClear().mockResolvedValue(undefined);
-  useAudioPlayerSpy.mockClear().mockReturnValue(player);
-  useAudioPlayerStatusSpy.mockClear();
-  seekToSpy.mockClear().mockResolvedValue(undefined);
-  playSpy.mockClear();
+  audioStatus = makeAudioPlaylistStatus();
+  fake = makeFakeAudioPlaylist();
+  spies.setAudioModeAsync.mockClear().mockResolvedValue(undefined);
+  spies.useAudioPlaylist.mockClear().mockImplementation(() => fake.playlist);
+  spies.useAudioPlaylistStatus.mockClear();
 });
 
 afterAll(() => {
-  setAudioModeSpy.mockRestore();
-  useAudioPlayerSpy.mockRestore();
-  useAudioPlayerStatusSpy.mockRestore();
-  seekToSpy.mockRestore();
-  playSpy.mockRestore();
+  spies.restore();
 });
 
 describe('repeat-current-track playback', () => {
@@ -71,9 +57,8 @@ describe('repeat-current-track playback', () => {
     // Given two tracks with the first playing in repeat mode
     const first = makeTrack('first');
     const second = makeTrack('second');
-    player.loop = true;
-    let publishStatus: (status: AudioStatus) => void = () => {};
-    useAudioPlayerStatusSpy.mockImplementation(() => {
+    let publishStatus: (status: AudioPlaylistStatus) => void = () => {};
+    spies.useAudioPlaylistStatus.mockImplementation(() => {
       const [status, setStatus] = useState(audioStatus);
       publishStatus = setStatus;
       return status;
@@ -82,16 +67,15 @@ describe('repeat-current-track playback', () => {
       wrapper: PlayerProvider,
     });
     await waitFor(() => expect(result.current.playbackMode).toBe('normal'));
-    expect(player.loop).toBe(false);
     act(() => result.current.toggleTrack(first));
     act(() => result.current.cyclePlaybackMode());
     act(() => result.current.cyclePlaybackMode());
     await waitFor(() => expect(result.current.playbackMode).toBe('repeat'));
-    seekToSpy.mockImplementation(async (seconds) => {
+    const seekToSpy = spyOn(fake.playlist, 'seekTo').mockImplementation(async (seconds) => {
       audioStatus = { ...audioStatus, currentTime: seconds, didJustFinish: false };
       publishStatus(audioStatus);
     });
-    playSpy.mockClear();
+    const playSpy = spyOn(fake.playlist, 'play');
 
     // When the audio reports the track has finished
     await act(async () => {
@@ -106,6 +90,5 @@ describe('repeat-current-track playback', () => {
     expect(result.current.currentTime).toBe(0);
     expect(seekToSpy).toHaveBeenCalledWith(0);
     expect(playSpy).toHaveBeenCalledTimes(1);
-    expect(player.loop).toBe(false);
   });
 });

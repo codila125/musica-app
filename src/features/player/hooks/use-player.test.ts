@@ -1,9 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
-import type { AudioPlayer, AudioStatus } from 'expo-audio';
-
-import * as audio from 'expo-audio';
 import { createElement, useState } from 'react';
+import {
+  type AudioPlaylistStatus,
+  type FakeAudioPlaylist,
+  makeAudioPlaylistStatus,
+  makeFakeAudioPlaylist,
+  spyOnAudioPlaylist,
+} from '@/lib/audio-playlist.test-support';
 import type { Track } from '@/shared/types/track';
 import type { PlaybackMode } from '../player.service';
 import {
@@ -11,7 +15,6 @@ import {
   useSharedPlayerControls,
   useSharedPlayerProgress,
 } from '../player-provider';
-import { makeAudioStatus } from '../test-helpers';
 
 let savedPlaybackModeByScope = new Map<string, PlaybackMode>();
 let savedPlaybackModeScope = '';
@@ -39,23 +42,14 @@ mock.module('../playback-preferences.store', () => ({
   },
 }));
 
-let audioStatus = makeAudioStatus();
-const player = {
-  play: () => {},
-  pause: () => {},
-  replace: (_source: { readonly uri: string }) => {},
-  seekTo: async (_seconds: number): Promise<void> => {},
-  setActiveForLockScreen: (..._arguments: readonly unknown[]) => {},
-} as AudioPlayer;
+let audioStatus = makeAudioPlaylistStatus();
+let fake: FakeAudioPlaylist = makeFakeAudioPlaylist();
+const spies = spyOnAudioPlaylist();
+const useAudioPlaylistSpy = spies.useAudioPlaylist;
+const useAudioPlaylistStatusSpy = spies.useAudioPlaylistStatus;
 
-const setAudioModeSpy = spyOn(audio, 'setAudioModeAsync');
-const useAudioPlayerSpy = spyOn(audio, 'useAudioPlayer');
-const useAudioPlayerStatusSpy = spyOn(audio, 'useAudioPlayerStatus');
-const replaceSpy = spyOn(player, 'replace');
-const seekToSpy = spyOn(player, 'seekTo');
-
-useAudioPlayerSpy.mockReturnValue(player);
-useAudioPlayerStatusSpy.mockImplementation(() => audioStatus);
+useAudioPlaylistSpy.mockImplementation(() => fake.playlist);
+useAudioPlaylistStatusSpy.mockImplementation(() => audioStatus);
 const { usePlayer } = await import('./use-player');
 
 function makeTrack(id: string): Track {
@@ -63,7 +57,8 @@ function makeTrack(id: string): Track {
 }
 
 beforeEach(() => {
-  audioStatus = makeAudioStatus();
+  audioStatus = makeAudioPlaylistStatus();
+  fake = makeFakeAudioPlaylist();
   savedPlaybackModeByScope = new Map();
   savedPlaybackModeScope = '';
   savedPlaybackModeValue = 'normal';
@@ -71,29 +66,23 @@ beforeEach(() => {
   savePlaybackModeError = null;
   isPlaybackModeLoadDelayed = false;
   releasePlaybackModeLoad = null;
-  setAudioModeSpy.mockClear().mockResolvedValue(undefined);
-  useAudioPlayerSpy.mockClear().mockReturnValue(player);
-  useAudioPlayerStatusSpy.mockClear().mockImplementation(() => audioStatus);
-  replaceSpy.mockClear();
-  seekToSpy.mockClear().mockResolvedValue(undefined);
+  spies.setAudioModeAsync.mockClear().mockResolvedValue(undefined);
+  useAudioPlaylistSpy.mockClear().mockImplementation(() => fake.playlist);
+  useAudioPlaylistStatusSpy.mockClear().mockImplementation(() => audioStatus);
 });
 
 afterAll(() => {
-  setAudioModeSpy.mockRestore();
-  useAudioPlayerSpy.mockRestore();
-  useAudioPlayerStatusSpy.mockRestore();
-  replaceSpy.mockRestore();
-  seekToSpy.mockRestore();
+  spies.restore();
 });
 
 describe('usePlayer', () => {
   it('updates progress consumers without rerendering control consumers', () => {
     // Given separate consumers for player controls and playback progress
-    let publishStatus: (status: AudioStatus) => void = () => {};
+    let publishStatus: (status: AudioPlaylistStatus) => void = () => {};
     let controlsRenderCount = 0;
     let progressRenderCount = 0;
 
-    function StatusSource(): AudioStatus {
+    function StatusSource(): AudioPlaylistStatus {
       const [status, setStatus] = useState(audioStatus);
       publishStatus = setStatus;
       return status;
@@ -111,7 +100,7 @@ describe('usePlayer', () => {
       return null;
     }
 
-    useAudioPlayerStatusSpy.mockImplementation(StatusSource);
+    useAudioPlaylistStatusSpy.mockImplementation(StatusSource);
     const view = render(
       createElement(
         PlayerProvider,
@@ -134,7 +123,7 @@ describe('usePlayer', () => {
       expect(progressRenderCount).toBeGreaterThan(initialProgressRenderCount);
     } finally {
       view.unmount();
-      useAudioPlayerStatusSpy.mockImplementation(() => audioStatus);
+      useAudioPlaylistStatusSpy.mockImplementation(() => audioStatus);
     }
   });
 
@@ -145,7 +134,7 @@ describe('usePlayer', () => {
     // When the player is initialized
 
     // Then playback status is not broadcast every 100 milliseconds
-    expect(useAudioPlayerSpy).toHaveBeenCalledWith(null, { updateInterval: 500 });
+    expect(useAudioPlaylistSpy).toHaveBeenCalledWith({ updateInterval: 500 });
   });
 
   it('exposes progress state for the current track', () => {
@@ -281,7 +270,7 @@ describe('usePlayer', () => {
 
   it('reports a seek failure without throwing', async () => {
     // Given the audio player rejects a seek
-    seekToSpy.mockRejectedValue(new Error('seek failed'));
+    spyOn(fake.playlist, 'seekTo').mockRejectedValue(new Error('seek failed'));
     let warningCount = 0;
     const previousWarn = console.warn;
     console.warn = () => {
@@ -444,7 +433,7 @@ describe('usePlayer', () => {
     act(() => result.current.online.toggleTrack(onlineTrack));
     expect(result.current.offline.currentTrack?.id).toBe('online');
     act(() => result.current.offline.toggleTrack(offlineFirst));
-    expect(replaceSpy).toHaveBeenLastCalledWith({ uri: offlineFirst.uri });
+    expect(fake.sources).toEqual([offlineFirst.uri]);
     act(() => result.current.offline.playNext());
 
     // Then both pages observe the same player and the offline queue advances

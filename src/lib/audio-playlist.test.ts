@@ -1,20 +1,21 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
-import type { AudioPlaylistStatus } from 'expo-audio';
-import * as audio from 'expo-audio';
 import { useState } from 'react';
 
 import { useAudioPlaylistController } from './audio-playlist';
 import {
+  type AudioPlaylistStatus,
   type FakeAudioPlaylist,
   makeAudioPlaylistStatus,
   makeFakeAudioPlaylist,
+  spyOnAudioPlaylist,
 } from './audio-playlist.test-support';
 
 let fake: FakeAudioPlaylist = makeFakeAudioPlaylist();
-const useAudioPlaylistSpy = spyOn(audio, 'useAudioPlaylist');
-const useAudioPlaylistStatusSpy = spyOn(audio, 'useAudioPlaylistStatus');
-const setAudioModeSpy = spyOn(audio, 'setAudioModeAsync');
+const spies = spyOnAudioPlaylist();
+const useAudioPlaylistSpy = spies.useAudioPlaylist;
+const useAudioPlaylistStatusSpy = spies.useAudioPlaylistStatus;
+const setAudioModeSpy = spies.setAudioModeAsync;
 
 beforeEach(() => {
   fake = makeFakeAudioPlaylist();
@@ -24,9 +25,7 @@ beforeEach(() => {
 });
 
 afterAll(() => {
-  useAudioPlaylistSpy.mockRestore();
-  useAudioPlaylistStatusSpy.mockRestore();
-  setAudioModeSpy.mockRestore();
+  spies.restore();
 });
 
 describe('useAudioPlaylistController', () => {
@@ -74,7 +73,7 @@ describe('useAudioPlaylistController', () => {
     const { result } = renderHook(() => useAudioPlaylistController());
 
     // When two tracks load starting at the first
-    result.current.load(['file:///a.mp3', 'file:///b.mp3'], 0);
+    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3'], 0);
 
     // Then the native items are replaced and the first stays selected, paused
     expect(fake.calls).toEqual([
@@ -89,21 +88,24 @@ describe('useAudioPlaylistController', () => {
     const { result } = renderHook(() => useAudioPlaylistController());
 
     // When three tracks load starting at the middle one
-    result.current.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
+    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
 
     // Then the middle item is selected after adding
     expect(fake.calls.at(-1)).toEqual({ method: 'skipTo', arguments: [1] });
-    expect(result.current.currentIndex()).toBe(1);
+    expect(result.current.playlist.currentIndex()).toBe(1);
   });
 
   it('replaces only the items after the current one, removing from the end', () => {
     // Given a window of four items positioned on the second
     const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3', 'file:///d.mp3'], 1);
+    result.current.playlist.load(
+      ['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3', 'file:///d.mp3'],
+      1,
+    );
     fake.calls.length = 0;
 
     // When the upcoming items are replaced
-    result.current.replaceUpcoming(['file:///e.mp3']);
+    result.current.playlist.replaceUpcoming(['file:///e.mp3']);
 
     // Then the tail is removed back to front and the new uri appended
     expect(fake.calls).toEqual([
@@ -117,10 +119,10 @@ describe('useAudioPlaylistController', () => {
   it('clears every native item', () => {
     // Given a loaded window
     const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.load(['file:///a.mp3', 'file:///b.mp3'], 0);
+    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3'], 0);
 
     // When the controller clears
-    result.current.clear();
+    result.current.playlist.clear();
 
     // Then no items remain
     expect(fake.sources).toEqual([]);
@@ -129,13 +131,13 @@ describe('useAudioPlaylistController', () => {
   it('reads the live native index', () => {
     // Given a loaded window
     const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.load(['file:///a.mp3', 'file:///b.mp3'], 0);
+    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3'], 0);
 
     // When native moves to the next item without a re-render
     fake.moveNatively(1);
 
     // Then the controller reports the moved index
-    expect(result.current.currentIndex()).toBe(1);
+    expect(result.current.playlist.currentIndex()).toBe(1);
   });
 
   it('activates the lock screen once with only next and previous controls', () => {
@@ -143,7 +145,7 @@ describe('useAudioPlaylistController', () => {
     const { result } = renderHook(() => useAudioPlaylistController());
 
     // When a track is shown
-    result.current.showOnLockScreen({ title: 'Song', artist: 'Band' });
+    result.current.playlist.showOnLockScreen({ title: 'Song', artist: 'Band' });
 
     // Then the lock screen activates with prev/next and no seek buttons
     expect(fake.calls).toEqual([
@@ -161,11 +163,11 @@ describe('useAudioPlaylistController', () => {
   it('updates the metadata instead of re-activating once the lock screen is active', () => {
     // Given the lock screen already shows a track
     const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.showOnLockScreen({ title: 'First' });
+    result.current.playlist.showOnLockScreen({ title: 'First' });
     fake.calls.length = 0;
 
     // When another track is shown
-    result.current.showOnLockScreen({ title: 'Second', artworkUrl: 'https://art/2.jpg' });
+    result.current.playlist.showOnLockScreen({ title: 'Second', artworkUrl: 'https://art/2.jpg' });
 
     // Then only the metadata is updated
     expect(fake.calls).toEqual([
@@ -179,12 +181,12 @@ describe('useAudioPlaylistController', () => {
   it('deactivates the lock screen and re-activates on the next show', () => {
     // Given the lock screen is active
     const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.showOnLockScreen({ title: 'First' });
+    result.current.playlist.showOnLockScreen({ title: 'First' });
     fake.calls.length = 0;
 
     // When it is hidden and a track is shown again
-    result.current.hideFromLockScreen();
-    result.current.showOnLockScreen({ title: 'Again' });
+    result.current.playlist.hideFromLockScreen();
+    result.current.playlist.showOnLockScreen({ title: 'Again' });
 
     // Then it deactivates, then activates afresh
     expect(fake.calls.map((call) => call.arguments[0])).toEqual([false, true]);
@@ -199,7 +201,7 @@ describe('useAudioPlaylistController', () => {
     const { result } = renderHook(() => useAudioPlaylistController());
 
     // When it is hidden
-    result.current.hideFromLockScreen();
+    result.current.playlist.hideFromLockScreen();
 
     // Then native is not touched
     expect(fake.calls).toEqual([]);
@@ -210,8 +212,8 @@ describe('useAudioPlaylistController', () => {
     const { result } = renderHook(() => useAudioPlaylistController());
 
     // When repeat turns on, then off
-    result.current.setRepeatsCurrent(true);
-    result.current.setRepeatsCurrent(false);
+    result.current.playlist.setRepeatsCurrent(true);
+    result.current.playlist.setRepeatsCurrent(false);
 
     // Then native loops the single track, then loops nothing
     expect(fake.calls).toEqual([
@@ -225,7 +227,7 @@ describe('useAudioPlaylistController', () => {
     const { result } = renderHook(() => useAudioPlaylistController());
 
     // When repeat is turned off again
-    result.current.setRepeatsCurrent(false);
+    result.current.playlist.setRepeatsCurrent(false);
 
     // Then native is not written to
     expect(fake.calls).toEqual([]);
@@ -235,7 +237,7 @@ describe('useAudioPlaylistController', () => {
     // Given a listener subscribed to track changes
     const { result } = renderHook(() => useAudioPlaylistController());
     let changes = 0;
-    const unsubscribe = result.current.subscribeToTrackChanges(() => {
+    const unsubscribe = result.current.playlist.subscribeToTrackChanges(() => {
       changes += 1;
     });
 
@@ -253,9 +255,9 @@ describe('useAudioPlaylistController', () => {
     const { result } = renderHook(() => useAudioPlaylistController());
 
     // When the transport is used
-    result.current.play();
-    result.current.pause();
-    await result.current.seekTo(42);
+    result.current.playlist.play();
+    result.current.playlist.pause();
+    await result.current.playlist.seekTo(42);
 
     // Then each command reaches native
     expect(fake.calls).toEqual([
@@ -298,13 +300,13 @@ describe('useAudioPlaylistController', () => {
       return status;
     });
     const { result } = renderHook(() => useAudioPlaylistController());
-    const loadBefore = result.current.load;
+    const loadBefore = result.current.playlist.load;
 
     // When the playback position advances
     act(() => publishStatus({ ...initialStatus, currentTime: 5 }));
 
     // Then the status changes but the methods keep their identity
     expect(result.current.status.currentTime).toBe(5);
-    expect(result.current.load).toBe(loadBefore);
+    expect(result.current.playlist.load).toBe(loadBefore);
   });
 });

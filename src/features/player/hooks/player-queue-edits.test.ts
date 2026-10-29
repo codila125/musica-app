@@ -1,32 +1,21 @@
-import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
-import type { AudioPlayer } from 'expo-audio';
-import * as audio from 'expo-audio';
 
+import {
+  makeAudioPlaylistStatus,
+  makeFakeAudioPlaylist,
+  spyOnAudioPlaylist,
+} from '@/lib/audio-playlist.test-support';
 import type { Track } from '@/shared/types/track';
 import type { PlaybackMode } from '../player.service';
 import { PlayerProvider } from '../player-provider';
-import { makeAudioStatus } from '../test-helpers';
 
 mock.module('../playback-preferences.store', () => ({
   loadPlaybackMode: async (): Promise<PlaybackMode> => 'normal',
   savePlaybackMode: async (): Promise<void> => {},
 }));
 
-const player = {
-  play: () => {},
-  pause: () => {},
-  replace: (_source: { readonly uri: string }) => {},
-  seekTo: async (_seconds: number): Promise<void> => {},
-  setActiveForLockScreen: (..._arguments: readonly unknown[]) => {},
-} as AudioPlayer;
-
-const setAudioModeSpy = spyOn(audio, 'setAudioModeAsync');
-const useAudioPlayerSpy = spyOn(audio, 'useAudioPlayer');
-const useAudioPlayerStatusSpy = spyOn(audio, 'useAudioPlayerStatus');
-
-useAudioPlayerSpy.mockReturnValue(player);
-useAudioPlayerStatusSpy.mockImplementation(() => makeAudioStatus());
+const spies = spyOnAudioPlaylist();
 const { usePlayer } = await import('./use-player');
 
 function makeTrack(id: string): Track {
@@ -34,15 +23,14 @@ function makeTrack(id: string): Track {
 }
 
 beforeEach(() => {
-  setAudioModeSpy.mockClear().mockResolvedValue(undefined);
-  useAudioPlayerSpy.mockClear().mockReturnValue(player);
-  useAudioPlayerStatusSpy.mockClear().mockImplementation(() => makeAudioStatus());
+  const fake = makeFakeAudioPlaylist();
+  spies.setAudioModeAsync.mockClear().mockResolvedValue(undefined);
+  spies.useAudioPlaylist.mockClear().mockImplementation(() => fake.playlist);
+  spies.useAudioPlaylistStatus.mockClear().mockImplementation(() => makeAudioPlaylistStatus());
 });
 
 afterAll(() => {
-  setAudioModeSpy.mockRestore();
-  useAudioPlayerSpy.mockRestore();
-  useAudioPlayerStatusSpy.mockRestore();
+  spies.restore();
 });
 
 describe('player queue edits', () => {
