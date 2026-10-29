@@ -35,6 +35,35 @@ describe('native app configuration', () => {
     expect(easConfig.build.preview.autoIncrement).toBe(true);
   });
 
+  it('ties over-the-air updates to the native fingerprint', () => {
+    // Given the Expo app configuration
+
+    // When the runtime version is inspected
+
+    // Then an update only reaches builds whose native layer matches
+    expect(appConfig.runtimeVersion).toEqual({ policy: 'fingerprint' });
+  });
+
+  it('fetches over-the-air updates from the EAS project', () => {
+    // Given the EAS project the app is linked to
+    const projectId = appConfig.extra?.eas?.projectId;
+
+    // When the update source is inspected
+
+    // Then the app checks that project's EAS Update endpoint
+    expect(appConfig.updates?.url).toBe(`https://u.expo.dev/${projectId}`);
+  });
+
+  it('subscribes each build profile to its own update channel', () => {
+    // Given the EAS build configuration
+
+    // When the channel of each profile is inspected
+
+    // Then preview and production builds receive updates separately
+    expect(easConfig.build.preview.channel).toBe('preview');
+    expect(easConfig.build.production.channel).toBe('production');
+  });
+
   it('declares the iOS local-network usage description', () => {
     // Given the app connects to user-provided local servers
 
