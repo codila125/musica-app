@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import * as trackCache from '@/lib/track-cache';
@@ -10,17 +10,19 @@ import { renderPlayer, setupPlayerWindowHarness } from './player-window.test-sup
 import { usePlayer } from './use-player';
 
 const harness = setupPlayerWindowHarness();
-let cachedUriSpy = spyOn(trackCache, 'cachedUri');
-let subscribeToTrackCacheSpy = spyOn(trackCache, 'subscribeToTrackCache');
-let reconcileUpcomingSpy = spyOn(windowService, 'reconcileUpcoming');
+const { cachedUri, subscribeToTrackCache } = trackCache;
+const { reconcileUpcoming } = windowService;
+const cachedUriSpy = spyOn(trackCache, 'cachedUri');
+const subscribeToTrackCacheSpy = spyOn(trackCache, 'subscribeToTrackCache');
+const reconcileUpcomingSpy = spyOn(windowService, 'reconcileUpcoming');
 
 beforeEach(() => {
-  cachedUriSpy = spyOn(trackCache, 'cachedUri');
-  subscribeToTrackCacheSpy = spyOn(trackCache, 'subscribeToTrackCache');
-  reconcileUpcomingSpy = spyOn(windowService, 'reconcileUpcoming');
+  cachedUriSpy.mockClear().mockImplementation(cachedUri);
+  subscribeToTrackCacheSpy.mockClear().mockImplementation(subscribeToTrackCache);
+  reconcileUpcomingSpy.mockClear().mockImplementation(reconcileUpcoming);
 });
 
-afterEach(() => {
+afterAll(() => {
   cachedUriSpy.mockRestore();
   subscribeToTrackCacheSpy.mockRestore();
   reconcileUpcomingSpy.mockRestore();
@@ -187,5 +189,22 @@ describe('player window sync', () => {
       'file:///track-21.mp3',
       'file:///track-22.mp3',
     ]);
+  });
+
+  it('keeps native and JS on the same track when a queue edit lands before a native move is handled', async () => {
+    // Given a playing, then native moving onto b before JS handles the move
+    const { result, track } = await renderPlayer(['a', 'b', 'c']);
+    act(() => result.current.toggleTrack(track('a')));
+    harness.fake.playlist.skipTo(1);
+
+    // When c is marked to play next, then the pending native move is delivered
+    act(() => result.current.playTrackNext(track('c')));
+    act(() => harness.fake.moveNatively(1));
+
+    // Then the track native plays is the track JS reports as current
+    const currentId = result.current.currentTrack?.id;
+    expect(harness.fake.sources[harness.fake.playlist.currentIndex]).toBe(
+      `file:///${currentId}.mp3`,
+    );
   });
 });

@@ -73,6 +73,9 @@ export function usePlaylistWindow({
   const syncUpcoming = useCallback((): void => {
     const window = windowRef.current;
     if (!window || window.entries[window.currentIndex]?.track.id !== currentTrack?.id) return;
+    // Native moved and its trackChanged is still pending: that handler re-windows first, and the
+    // re-render it causes syncs the tail again. Editing now would misalign mirror and native.
+    if (playlist.currentIndex() !== window.currentIndex) return;
 
     const change = reconcileUpcoming(window, neighbours(currentTrack).next, resolveUri);
     if (change.kind === 'unchanged') return;
