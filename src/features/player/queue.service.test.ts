@@ -9,6 +9,7 @@ import {
   nextRoundTracks,
   removeUpcomingTrack,
   stepQueue,
+  tracksMatch,
 } from './queue.service';
 import { makeQueue } from './test-helpers';
 
@@ -326,5 +327,32 @@ describe('hasNextTrack', () => {
 
     // Then none is available
     expect(hasNext).toBe(false);
+  });
+});
+
+describe('tracksMatch', () => {
+  it('treats identical tracks as equal', () => {
+    // Given two separately built but identical track lists
+    const left = makeQueue(['a', 'b']);
+    const right = makeQueue(['a', 'b']);
+
+    // When they are compared
+    const isMatch = tracksMatch(left, right);
+
+    // Then they match
+    expect(isMatch).toBe(true);
+  });
+
+  it('treats an artist change as a different track', () => {
+    // Given the same track before and after its artist changed
+    const [track] = makeQueue(['a']);
+    const left = [{ ...track, artist: 'Old Band' }] as const;
+    const right = [{ ...track, artist: 'New Band' }] as const;
+
+    // When they are compared
+    const isMatch = tracksMatch(left, right);
+
+    // Then they do not match
+    expect(isMatch).toBe(false);
   });
 });

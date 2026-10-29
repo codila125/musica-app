@@ -17,6 +17,7 @@ import { createTrackPrefetcher } from '@/lib/track-prefetch';
 import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
 import { shuffle } from '@/shared/utils/shuffle';
+import { lockScreenMetadata } from './lock-screen.service';
 import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
 import { tracksToPrefetch } from './prefetch.service';
 import {
@@ -31,6 +32,7 @@ import {
   moveUpcomingTrack,
   removeUpcomingTrack,
   stepQueue,
+  tracksMatch,
 } from './queue.service';
 
 /** How many tracks ahead of the current one are downloaded in the background. */
@@ -80,26 +82,6 @@ type PlayerProgress = Pick<SharedPlayer, 'currentTime' | 'duration'>;
 
 const PlayerContext = createContext<PlayerControls | null>(null);
 const PlayerProgressContext = createContext<PlayerProgress | null>(null);
-
-function tracksMatch(left: readonly Track[], right: readonly Track[]): boolean {
-  if (left.length !== right.length) return false;
-
-  return left.every((leftTrack, index) => {
-    const rightTrack = right[index];
-    return (
-      rightTrack !== undefined &&
-      leftTrack.id === rightTrack.id &&
-      leftTrack.uri === rightTrack.uri &&
-      leftTrack.title === rightTrack.title &&
-      leftTrack.durationMs === rightTrack.durationMs &&
-      leftTrack.artworkUrl === rightTrack.artworkUrl &&
-      leftTrack.lyrics === rightTrack.lyrics &&
-      leftTrack.lyricsUri === rightTrack.lyricsUri &&
-      leftTrack.format === rightTrack.format &&
-      leftTrack.downloadedAt === rightTrack.downloadedAt
-    );
-  });
-}
 
 export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const isPrefetchNetwork = usePrefetchNetwork();
@@ -192,10 +174,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       const localUri = cachedUri(track);
       markCachedTrackActive(localUri ? track : null);
       playlist.load([localUri ?? track.uri], 0);
-      playlist.showOnLockScreen({
-        title: track.title,
-        ...(track.artworkUrl ? { artworkUrl: track.artworkUrl } : {}),
-      });
+      playlist.showOnLockScreen(lockScreenMetadata(track));
       playlist.play();
     },
     [playlist],

@@ -133,3 +133,25 @@ export function moveUpcomingTrack(
 
   return [...queue.slice(0, currentIndex + 1), ...nextUpcomingTracks];
 }
+
+/** Whether two track lists hold the same tracks with the same playback-relevant fields. */
+export function tracksMatch(left: readonly Track[], right: readonly Track[]): boolean {
+  if (left.length !== right.length) return false;
+
+  return left.every((leftTrack, index) => {
+    const rightTrack = right[index];
+    return (
+      rightTrack !== undefined &&
+      leftTrack.id === rightTrack.id &&
+      leftTrack.uri === rightTrack.uri &&
+      leftTrack.title === rightTrack.title &&
+      leftTrack.artist === rightTrack.artist &&
+      leftTrack.durationMs === rightTrack.durationMs &&
+      leftTrack.artworkUrl === rightTrack.artworkUrl &&
+      leftTrack.lyrics === rightTrack.lyrics &&
+      leftTrack.lyricsUri === rightTrack.lyricsUri &&
+      leftTrack.format === rightTrack.format &&
+      leftTrack.downloadedAt === rightTrack.downloadedAt
+    );
+  });
+}

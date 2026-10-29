@@ -26,6 +26,10 @@ afterAll(() => {
   spies.restore();
 });
 
+function makeTrack(id: string): Track {
+  return { id, uri: `file:///${id}.mp3`, title: id, durationMs: 1000 };
+}
+
 function lockScreenCalls(): readonly (readonly unknown[])[] {
   return fake.calls
     .filter((call) => call.method === 'setActiveForLockScreen')
@@ -61,5 +65,46 @@ describe('player lock screen', () => {
     expect(fake.calls.filter((call) => call.method === 'updateLockScreenMetadata')).toEqual([
       { method: 'updateLockScreenMetadata', arguments: [{ title: 'second' }] },
     ]);
+  });
+
+  it('sends the artist for a track that has one', () => {
+    // Given a track with an artist
+    const track: Track = { ...makeTrack('song'), artist: 'Band' };
+    const { result } = renderHook(() => usePlayer([track], 'local'), { wrapper: PlayerProvider });
+
+    // When it starts playing
+    act(() => result.current.toggleTrack(track));
+
+    // Then the lock screen receives the artist
+    expect(lockScreenCalls()[0]?.[1]).toEqual({ title: 'song', artist: 'Band' });
+  });
+
+  it('omits the artist for a track without one', () => {
+    // Given a track without an artist
+    const track = makeTrack('song');
+    const { result } = renderHook(() => usePlayer([track], 'local'), { wrapper: PlayerProvider });
+
+    // When it starts playing
+    act(() => result.current.toggleTrack(track));
+
+    // Then no artist placeholder is sent
+    expect(lockScreenCalls()[0]?.[1]).toEqual({ title: 'song' });
+  });
+
+  it('updates the queue tracks when a source re-registers with a changed artist', () => {
+    // Given a source registered with a track whose artist later changes
+    const track: Track = { ...makeTrack('song'), artist: 'Old Band' };
+    const renamed: Track = { ...track, artist: 'New Band' };
+    const { result, rerender } = renderHook(({ tracks }) => usePlayer(tracks, 'local'), {
+      wrapper: PlayerProvider,
+      initialProps: { tracks: [track] },
+    });
+    act(() => result.current.toggleTrack(track));
+
+    // When the source re-registers with the new artist
+    rerender({ tracks: [renamed] });
+
+    // Then the queue carries the new artist
+    expect(result.current.queueTracks[0]?.artist).toBe('New Band');
   });
 });
