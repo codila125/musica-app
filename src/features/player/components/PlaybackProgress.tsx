@@ -1,7 +1,8 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type TextStyle } from 'react-native';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { useTheme } from '@/shared/hooks/use-theme';
+import { Spacing } from '@/shared/theme';
 import { formatDuration } from '@/shared/utils/format-duration';
 import { usePlayerProgress } from '../hooks/use-player';
 import { PlayerProgress } from './PlayerProgress';
@@ -12,6 +13,10 @@ type PlaybackProgressProps = {
   readonly trackId: string;
   readonly onSeek: (seconds: number) => void;
 };
+
+// Fixed widths keep the slider from resizing as the time text gains digits.
+const TIME_LABEL_WIDTH = 44;
+const TIME_LABEL: TextStyle = { width: TIME_LABEL_WIDTH, fontVariant: ['tabular-nums'] };
 
 export function PlaybackProgress({
   currentTime,
@@ -31,7 +36,12 @@ export function PlaybackProgress({
   }, [trackId]);
   return (
     <>
-      <ThemedText testID="playback-start-time" type="small" themeColor="textSecondary">
+      <ThemedText
+        testID="playback-start-time"
+        type="small"
+        themeColor="textSecondary"
+        style={styles.elapsedTime}
+      >
         {formatDuration((pendingSeek ?? currentTime) * 1000)}
       </ThemedText>
       <PlayerProgress
@@ -53,7 +63,7 @@ export function PlaybackProgress({
         }}
         style={styles.slider}
       />
-      <ThemedText type="small" themeColor="textSecondary">
+      <ThemedText type="small" themeColor="textSecondary" style={styles.totalTime}>
         {formatDuration(duration * 1000)}
       </ThemedText>
     </>
@@ -68,4 +78,8 @@ export function ConnectedPlaybackProgress({
   return <PlaybackProgress {...progress} trackId={trackId} onSeek={onSeek} />;
 }
 
-const styles = StyleSheet.create({ slider: { flex: 1, height: 24 } });
+const styles = StyleSheet.create({
+  elapsedTime: { ...TIME_LABEL, textAlign: 'right' },
+  totalTime: { ...TIME_LABEL, textAlign: 'left' },
+  slider: { flex: 1, height: 24, marginLeft: Spacing.two, marginRight: Spacing.two },
+});
