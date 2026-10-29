@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import {
@@ -13,6 +13,7 @@ import type { PlaybackMode } from '../player.service';
 
 let savedPlaybackMode: PlaybackMode = 'normal';
 let audioStatus: AudioPlaylistStatus;
+let publishStatus: (status: AudioPlaylistStatus) => void = () => {};
 
 mock.module('../playback-preferences.store', () => ({
   loadPlaybackMode: async (): Promise<PlaybackMode> => savedPlaybackMode,
@@ -45,50 +46,70 @@ beforeEach(() => {
   fake = makeFakeAudioPlaylist();
   spies.setAudioModeAsync.mockClear().mockResolvedValue(undefined);
   spies.useAudioPlaylist.mockClear().mockImplementation(() => fake.playlist);
-  spies.useAudioPlaylistStatus.mockClear();
+  spies.useAudioPlaylistStatus.mockClear().mockImplementation(() => {
+    const [status, setStatus] = useState(audioStatus);
+    publishStatus = setStatus;
+    return status;
+  });
 });
 
 afterAll(() => {
   spies.restore();
 });
 
+async function renderRepeatingPlayer() {
+  const first = makeTrack('first');
+  const second = makeTrack('second');
+  const view = renderHook(() => usePlayer([first, second], 'local'), { wrapper: PlayerProvider });
+  await waitFor(() => expect(view.result.current.playbackMode).toBe('normal'));
+  act(() => view.result.current.toggleTrack(first));
+  act(() => view.result.current.cyclePlaybackMode());
+  act(() => view.result.current.cyclePlaybackMode());
+  await waitFor(() => expect(view.result.current.playbackMode).toBe('repeat'));
+  return view;
+}
+
+function loopWrites(): readonly unknown[] {
+  return fake.calls.filter((call) => call.method === 'loop').map((call) => call.arguments[0]);
+}
+
 describe('repeat-current-track playback', () => {
-  it('restarts at zero instead of advancing to the next track', async () => {
-    // Given two tracks with the first playing in repeat mode
-    const first = makeTrack('first');
-    const second = makeTrack('second');
-    let publishStatus: (status: AudioPlaylistStatus) => void = () => {};
-    spies.useAudioPlaylistStatus.mockImplementation(() => {
-      const [status, setStatus] = useState(audioStatus);
-      publishStatus = setStatus;
-      return status;
-    });
-    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
-      wrapper: PlayerProvider,
-    });
+  it('sets the native loop to single in repeat mode', async () => {
+    // Given the first of two tracks playing
+
+    // When the playback mode cycles to repeat
+    await renderRepeatingPlayer();
+
+    // Then native loops the current track
+    expect(loopWrites().at(-1)).toBe('single');
+  });
+
+  it('sets the native loop back to none when leaving repeat', async () => {
+    // Given a track playing in repeat mode
+    const { result } = await renderRepeatingPlayer();
+
+    // When the playback mode cycles on to normal
+    act(() => result.current.cyclePlaybackMode());
     await waitFor(() => expect(result.current.playbackMode).toBe('normal'));
-    act(() => result.current.toggleTrack(first));
-    act(() => result.current.cyclePlaybackMode());
-    act(() => result.current.cyclePlaybackMode());
-    await waitFor(() => expect(result.current.playbackMode).toBe('repeat'));
-    const seekToSpy = spyOn(fake.playlist, 'seekTo').mockImplementation(async (seconds) => {
-      audioStatus = { ...audioStatus, currentTime: seconds, didJustFinish: false };
-      publishStatus(audioStatus);
-    });
-    const playSpy = spyOn(fake.playlist, 'play');
+
+    // Then native stops looping
+    expect(loopWrites()).toEqual(['single', 'none']);
+  });
+
+  it('does not seek or reload when a track finishes in repeat mode', async () => {
+    // Given a track playing in repeat mode
+    const { result } = await renderRepeatingPlayer();
+    fake.calls.length = 0;
 
     // When the audio reports the track has finished
     await act(async () => {
       audioStatus = { ...audioStatus, didJustFinish: true, currentTime: 1, duration: 1 };
       publishStatus(audioStatus);
       await Promise.resolve();
-      await Promise.resolve();
     });
 
-    // Then the same track restarts at zero and begins playing again
+    // Then native handles the restart and the track stays current
+    expect(fake.calls).toEqual([]);
     expect(result.current.currentTrack?.id).toBe('first');
-    expect(result.current.currentTime).toBe(0);
-    expect(seekToSpy).toHaveBeenCalledWith(0);
-    expect(playSpy).toHaveBeenCalledTimes(1);
   });
 });

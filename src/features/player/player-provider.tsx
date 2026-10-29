@@ -319,23 +319,21 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [activeQueue, activeSourceTracks, currentTrackId],
   );
 
+  // Repeat follows the playing source, not the focused screen's. Reading the ref during render
+  // is safe: every playing-source change also sets currentTrack, which re-renders.
+  const isRepeatingCurrent = queues.get(currentSourceKeyRef.current)?.playbackMode === 'repeat';
+
+  useEffect(() => {
+    playlist.setRepeatsCurrent(isRepeatingCurrent);
+  }, [isRepeatingCurrent, playlist]);
+
   useEffect(() => {
     if (!status.didJustFinish) {
       advancedFromRef.current = null;
       return;
     }
-    if (activePlaybackMode === 'repeat') {
-      // ponytail: JS restart may add a boundary gap; use native looping if progress can stay in sync.
-      if (currentTrackId === null || advancedFromRef.current === currentTrackId) return;
-      advancedFromRef.current = currentTrackId;
-      void playlist
-        .seekTo(0)
-        .then(() => playlist.play())
-        .catch((error: unknown) => {
-          console.warn('Failed to repeat current track', error);
-        });
-      return;
-    }
+    // Native loops the track in repeat, so a finish seen while repeating must not advance.
+    if (isRepeatingCurrent) return;
 
     const transition = advanceFinishedTrack(
       continuedQueue(activeSourceKey),
@@ -345,12 +343,11 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     advancedFromRef.current = transition.guardTrackId;
     if (transition.nextTrack) playTrack(transition.nextTrack, activeSourceKey);
   }, [
-    activePlaybackMode,
     activeSourceKey,
     continuedQueue,
     currentTrackId,
+    isRepeatingCurrent,
     playTrack,
-    playlist,
     status.didJustFinish,
   ]);
 
