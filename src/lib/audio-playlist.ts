@@ -43,6 +43,8 @@ export type AudioPlaylistController = {
   /** The live native index, read synchronously. */
   readonly currentIndex: () => number;
   readonly showOnLockScreen: (metadata: LockScreenMetadata) => void;
+  /** Rebuilds the media session so its controller republishes the live position and timeline. */
+  readonly refreshLockScreen: () => void;
   readonly hideFromLockScreen: () => void;
   readonly play: () => void;
   readonly pause: () => void;
@@ -57,6 +59,15 @@ export type AudioPlaylistState = {
   readonly status: PlaybackStatus;
 };
 
+function sameMetadata(left: LockScreenMetadata | null, right: LockScreenMetadata): boolean {
+  return (
+    left !== null &&
+    left.title === right.title &&
+    left.artist === right.artist &&
+    left.artworkUrl === right.artworkUrl
+  );
+}
+
 function makeController(playlist: AudioPlaylist): AudioPlaylistController {
   const addAll = (uris: readonly string[]): void => {
     for (const uri of uris) playlist.add({ uri });
@@ -66,11 +77,26 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
   // Never read `playlist.loop`: in expo-audio 58.0.10 its Android getter skips runOnMain and
   // throws "Player is accessed on the wrong thread". New playlists start at 'none'.
   let loopMode: AudioPlaylistLoopMode = 'none';
+  let lastMetadata: LockScreenMetadata | null = null;
+  // The native item count, and the count the active media session last cached.
+  let nativeCount = 0;
+  let activatedCount = 0;
+
+  // expo-audio 58.0.10 wraps the session's player listener so only metadata events reach it; a
+  // connected media3 controller therefore keeps the timeline it saw at connect. Re-activating is
+  // the only JS-side way to hand the controller a live timeline and position.
+  const activateLockScreen = (metadata: LockScreenMetadata): void => {
+    playlist.setActiveForLockScreen(true, metadata, LOCK_SCREEN_OPTIONS);
+    lockScreen = { status: 'active' };
+    lastMetadata = metadata;
+    activatedCount = nativeCount;
+  };
 
   return {
     load: (uris, startIndex) => {
       playlist.clear();
       addAll(uris);
+      nativeCount = uris.length;
       // On iOS skipTo rebuilds the queue, so only issue it when it changes the selection.
       if (startIndex > 0) playlist.skipTo(startIndex);
     },
@@ -79,21 +105,45 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
         playlist.remove(index);
       }
       addAll(uris);
+      nativeCount = playlist.trackCount;
+      // Only a tail that grew past the session's cached timeline can make the next native move
+      // invalid, so leave same-size edits (queue swaps, cache URIs) connected.
+      if (
+        lockScreen.status === 'active' &&
+        lastMetadata !== null &&
+        nativeCount > activatedCount
+      ) {
+        activateLockScreen(lastMetadata);
+      }
     },
-    clear: () => playlist.clear(),
+    clear: () => {
+      playlist.clear();
+      nativeCount = 0;
+    },
     currentIndex: () => playlist.currentIndex,
     showOnLockScreen: (metadata) => {
-      if (lockScreen.status === 'active') {
-        playlist.updateLockScreenMetadata(metadata);
+      if (lockScreen.status === 'inactive') {
+        activateLockScreen(metadata);
         return;
       }
-      playlist.setActiveForLockScreen(true, metadata, LOCK_SCREEN_OPTIONS);
-      lockScreen = { status: 'active' };
+      // A same-track reload makes the metadata update a no-op, so rebuild to refresh the session.
+      if (nativeCount > activatedCount || sameMetadata(lastMetadata, metadata)) {
+        activateLockScreen(metadata);
+        return;
+      }
+      playlist.updateLockScreenMetadata(metadata);
+      lastMetadata = metadata;
+    },
+    refreshLockScreen: () => {
+      if (lockScreen.status === 'active' && lastMetadata !== null) {
+        activateLockScreen(lastMetadata);
+      }
     },
     hideFromLockScreen: () => {
       if (lockScreen.status === 'inactive') return;
       playlist.setActiveForLockScreen(false);
       lockScreen = { status: 'inactive' };
+      activatedCount = 0;
     },
     play: () => playlist.play(),
     pause: () => playlist.pause(),

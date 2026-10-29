@@ -14,12 +14,21 @@ export type FakeAudioPlaylistCall = {
   readonly arguments: readonly unknown[];
 };
 
+/** The media session state a media3 controller caches when the session is (re)created. */
+export type FakeLockScreenSession = {
+  readonly metadata: unknown;
+  readonly timelineCount: number;
+  readonly currentIndex: number;
+};
+
 export type FakeAudioPlaylist = {
   readonly playlist: AudioPlaylist;
   readonly calls: FakeAudioPlaylistCall[];
   readonly sources: string[];
   /** Simulates a native index change (remote control or auto-advance) and fires `trackChanged`. */
   readonly moveNatively: (index: number) => void;
+  /** The controller's frozen view of the session, or null while the lock screen is inactive. */
+  readonly lockScreenSession: () => FakeLockScreenSession | null;
 };
 
 type TrackChangedListener = (data: { previousIndex: number; currentIndex: number }) => void;
@@ -36,6 +45,7 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
   const sources: string[] = [];
   const listeners = new Set<TrackChangedListener>();
   let currentIndex = 0;
+  let lockScreenSession: FakeLockScreenSession | null = null;
   const record = (method: string, ...callArguments: readonly unknown[]): void => {
     calls.push({ method, arguments: callArguments });
   };
@@ -76,10 +86,18 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
       sources.length = 0;
       currentIndex = 0;
     },
-    setActiveForLockScreen: (...callArguments: readonly unknown[]): void =>
-      record('setActiveForLockScreen', ...callArguments),
-    updateLockScreenMetadata: (...callArguments: readonly unknown[]): void =>
-      record('updateLockScreenMetadata', ...callArguments),
+    setActiveForLockScreen: (...callArguments: readonly unknown[]): void => {
+      record('setActiveForLockScreen', ...callArguments);
+      // Mirrors expo-audio: activating (or re-activating) rebuilds the session, so a connected
+      // media3 controller is handed the live timeline once and never hears about changes again.
+      lockScreenSession = callArguments[0]
+        ? { metadata: callArguments[1], timelineCount: sources.length, currentIndex }
+        : null;
+    },
+    updateLockScreenMetadata: (metadata: unknown): void => {
+      record('updateLockScreenMetadata', metadata);
+      if (lockScreenSession) lockScreenSession = { ...lockScreenSession, metadata, currentIndex };
+    },
     addListener: (eventName: string, listener: TrackChangedListener) => {
       if (eventName === 'trackChanged') listeners.add(listener);
       return { remove: () => listeners.delete(listener) };
@@ -87,13 +105,33 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
   };
 
   const moveNatively = (index: number): void => {
+    // MediaControllerImplBase.mergePlayerInfo rejects an index-only update that lands outside
+    // the timeline it cached at connect (media3 1.9.1, b/464438593). An index past the native
+    // items is a deliberate test of the unexpected-index path, not a real native move.
+    if (
+      lockScreenSession !== null &&
+      index < sources.length &&
+      index >= lockScreenSession.timelineCount
+    ) {
+      throw new Error(
+        `Invalid PlayerInfo update, old index: ${lockScreenSession.currentIndex} ` +
+          `(count=${lockScreenSession.timelineCount}), new index = ${index}`,
+      );
+    }
+
     const previousIndex = currentIndex;
     currentIndex = index;
     for (const listener of listeners) listener({ previousIndex, currentIndex: index });
   };
 
   // The fake implements only the surface the wrapper uses; the native class has many more members.
-  return { playlist: fake as unknown as AudioPlaylist, calls, sources, moveNatively };
+  return {
+    playlist: fake as unknown as AudioPlaylist,
+    calls,
+    sources,
+    moveNatively,
+    lockScreenSession: () => lockScreenSession,
+  };
 }
 
 export function makeAudioPlaylistStatus(

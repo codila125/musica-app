@@ -27,6 +27,7 @@ mock.module('@/lib/track-cache', () => ({
   cacheTrack: async (_track: Track): Promise<null> => null,
   markCachedTrackActive: (_track: Track | null): void => {},
   pruneCache: (_tracks: readonly Track[]): void => {},
+  subscribeToTrackCache: (_listener: () => void): (() => void) => () => {},
 }));
 
 let fake: FakeAudioPlaylist = makeFakeAudioPlaylist();
@@ -111,5 +112,32 @@ describe('repeat-current-track playback', () => {
     // Then native handles the restart and the track stays current
     expect(fake.calls).toEqual([]);
     expect(result.current.currentTrack?.id).toBe('first');
+  });
+});
+
+describe('repeat lock screen refresh', () => {
+  it('re-activates the lock screen when the repeating track wraps', async () => {
+    // Given a track playing in repeat mode
+    await renderRepeatingPlayer();
+    const activationsBefore = fake.calls.filter(
+      (call) => call.method === 'setActiveForLockScreen',
+    ).length;
+
+    // When native loops the track back to its start
+    await act(async () => {
+      audioStatus = { ...audioStatus, currentTime: 59, duration: 60, playing: true };
+      publishStatus(audioStatus);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      audioStatus = { ...audioStatus, currentTime: 0.5 };
+      publishStatus(audioStatus);
+      await Promise.resolve();
+    });
+
+    // Then the session is rebuilt with the same metadata so the scrubber resets
+    const activations = fake.calls.filter((call) => call.method === 'setActiveForLockScreen');
+    expect(activations).toHaveLength(activationsBefore + 1);
+    expect(activations.at(-1)?.arguments[1]).toEqual({ title: 'first' });
   });
 });

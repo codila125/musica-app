@@ -51,6 +51,26 @@ describe('player remote controls', () => {
     expect(harness.callMethods()).not.toContain('clear');
   });
 
+  it('keeps the media session timeline valid across consecutive native moves', async () => {
+    // Given the first of two tracks playing, with two native items queued
+    const { result, track } = await renderPlayer(['a', 'b']);
+    act(() => result.current.toggleTrack(track('a')));
+
+    // When native advances to the second track, then into the new round
+    act(() => harness.fake.moveNatively(1));
+    act(() => harness.fake.moveNatively(2));
+
+    // Then the session was rebuilt in step with the native timeline and the new round is current
+    expect(result.current.currentTrack?.id).toBe('a');
+    expect(harness.fake.lockScreenSession()?.timelineCount).toBe(harness.fake.sources.length);
+    expect(
+      harness.fake.calls.filter((call) => call.method === 'setActiveForLockScreen'),
+    ).toContainEqual({
+      method: 'setActiveForLockScreen',
+      arguments: [true, { title: 'b' }, { showNextTrack: true, showPreviousTrack: true }],
+    });
+  });
+
   it('follows the shuffled order on a forward move in shuffle mode', async () => {
     // Given shuffle mode, which orders [a, b, c] as [c, b, a], with c playing
     const { result, track } = await renderPlayer(['a', 'b', 'c']);

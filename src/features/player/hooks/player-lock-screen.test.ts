@@ -51,11 +51,11 @@ describe('player lock screen', () => {
     ]);
   });
 
-  it('does not re-activate when an in-app skip changes the track', () => {
-    // Given the first track playing on the lock screen
-    const tracks = makeQueue(['first', 'second']);
+  it('does not re-activate when an in-app skip fits the cached timeline', () => {
+    // Given the middle of three tracks playing, so the window already has room on both sides
+    const tracks = makeQueue(['first', 'second', 'third']);
     const { result } = renderHook(() => usePlayer(tracks, 'local'), { wrapper: PlayerProvider });
-    act(() => result.current.toggleTrack(tracks[0] as Track));
+    act(() => result.current.toggleTrack(tracks[1] as Track));
 
     // When the in-app Next button is pressed
     act(() => result.current.playNext());
@@ -63,7 +63,24 @@ describe('player lock screen', () => {
     // Then the metadata updates without activating the lock screen again
     expect(lockScreenCalls()).toHaveLength(1);
     expect(fake.calls.filter((call) => call.method === 'updateLockScreenMetadata')).toEqual([
-      { method: 'updateLockScreenMetadata', arguments: [{ title: 'second' }] },
+      { method: 'updateLockScreenMetadata', arguments: [{ title: 'third' }] },
+    ]);
+  });
+
+  it('re-activates when an in-app skip outgrows the cached timeline', () => {
+    // Given the first of two tracks playing, with a two-item native window
+    const tracks = makeQueue(['first', 'second']);
+    const { result } = renderHook(() => usePlayer(tracks, 'local'), { wrapper: PlayerProvider });
+    act(() => result.current.toggleTrack(tracks[0] as Track));
+
+    // When the in-app Next button loads a three-item window
+    act(() => result.current.playNext());
+
+    // Then the media session is rebuilt so its controller can see the larger timeline
+    expect(lockScreenCalls().at(-1)).toEqual([
+      true,
+      { title: 'second' },
+      { showNextTrack: true, showPreviousTrack: true },
     ]);
   });
 

@@ -341,6 +341,17 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     playlist.setRepeatsCurrent(isRepeatingCurrent);
   }, [isRepeatingCurrent, playlist]);
 
+  // A native loop restarts the track without an event the frozen media session would see, so
+  // rebuild the session when the position wraps to keep the lock screen scrubber accurate.
+  const previousTimeRef = useRef(status.currentTime);
+  useEffect(() => {
+    const previousTime = previousTimeRef.current;
+    previousTimeRef.current = status.currentTime;
+    if (isRepeatingCurrent && previousTime > 1 && status.currentTime + 1 < previousTime) {
+      playlist.refreshLockScreen();
+    }
+  }, [isRepeatingCurrent, playlist, status.currentTime]);
+
   useEffect(() => {
     if (!status.didJustFinish) {
       advancedFromRef.current = null;

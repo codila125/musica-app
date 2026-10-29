@@ -178,6 +178,123 @@ describe('useAudioPlaylistController', () => {
     ]);
   });
 
+  it('re-activates the lock screen when the upcoming tail outgrows the cached timeline', () => {
+    // Given a three-item window with the middle track showing on the lock screen
+    const { result } = renderHook(() => useAudioPlaylistController());
+    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
+    result.current.playlist.showOnLockScreen({ title: 'Song' });
+    fake.calls.length = 0;
+
+    // When two upcoming items replace the single queued one
+    result.current.playlist.replaceUpcoming(['file:///d.mp3', 'file:///e.mp3']);
+
+    // Then the tail is rebuilt and the session is re-activated with the larger timeline
+    expect(fake.calls.at(-1)).toEqual({
+      method: 'setActiveForLockScreen',
+      arguments: [
+        true,
+        { title: 'Song' },
+        { showNextTrack: true, showPreviousTrack: true },
+      ],
+    });
+    expect(fake.lockScreenSession()?.timelineCount).toBe(4);
+  });
+
+  it('keeps the session connected when the upcoming tail keeps the same size', () => {
+    // Given a three-item window with the middle track showing
+    const { result } = renderHook(() => useAudioPlaylistController());
+    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
+    result.current.playlist.showOnLockScreen({ title: 'Song' });
+    fake.calls.length = 0;
+
+    // When the queued item is swapped for another
+    result.current.playlist.replaceUpcoming(['file:///d.mp3']);
+
+    // Then only the native tail changes
+    expect(fake.calls.map((call) => call.method)).toEqual(['remove', 'add']);
+  });
+
+  it('re-activates after a load that grows past the cached timeline', () => {
+    // Given a two-item window showing
+    const { result } = renderHook(() => useAudioPlaylistController());
+    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3'], 0);
+    result.current.playlist.showOnLockScreen({ title: 'A' });
+    fake.calls.length = 0;
+
+    // When a three-item window loads and shows another track
+    result.current.playlist.load(['file:///b.mp3', 'file:///c.mp3', 'file:///d.mp3'], 1);
+    result.current.playlist.showOnLockScreen({ title: 'C' });
+
+    // Then the session is re-activated with the larger timeline
+    expect(fake.calls.at(-1)).toEqual({
+      method: 'setActiveForLockScreen',
+      arguments: [true, { title: 'C' }, { showNextTrack: true, showPreviousTrack: true }],
+    });
+  });
+
+  it('updates metadata after a load that fits the cached timeline', () => {
+    // Given a three-item window showing
+    const { result } = renderHook(() => useAudioPlaylistController());
+    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
+    result.current.playlist.showOnLockScreen({ title: 'B' });
+    fake.calls.length = 0;
+
+    // When another three-item window loads and shows another track
+    result.current.playlist.load(['file:///b.mp3', 'file:///c.mp3', 'file:///d.mp3'], 1);
+    result.current.playlist.showOnLockScreen({ title: 'C' });
+
+    // Then the metadata updates without reconnecting the session
+    expect(fake.calls.at(-1)).toEqual({
+      method: 'updateLockScreenMetadata',
+      arguments: [{ title: 'C' }],
+    });
+  });
+
+  it('re-activates when the same track is reloaded, so the position resets', () => {
+    // Given a three-item window showing
+    const { result } = renderHook(() => useAudioPlaylistController());
+    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
+    result.current.playlist.showOnLockScreen({ title: 'B' });
+    fake.calls.length = 0;
+
+    // When the same window loads again with unchanged metadata
+    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
+    result.current.playlist.showOnLockScreen({ title: 'B' });
+
+    // Then the session is rebuilt instead of silently skipping an identical metadata update
+    expect(fake.calls.at(-1)).toEqual({
+      method: 'setActiveForLockScreen',
+      arguments: [true, { title: 'B' }, { showNextTrack: true, showPreviousTrack: true }],
+    });
+  });
+
+  it('refreshes the active lock screen on demand and ignores an inactive one', () => {
+    // Given an inactive controller
+    const { result } = renderHook(() => useAudioPlaylistController());
+
+    // When a refresh is requested before any track shows
+    result.current.playlist.refreshLockScreen();
+
+    // Then native is not touched
+    expect(fake.calls).toEqual([]);
+
+    // When a track shows and a refresh is requested
+    result.current.playlist.showOnLockScreen({ title: 'Song' });
+    fake.calls.length = 0;
+    result.current.playlist.load(['file:///a.mp3'], 0);
+    result.current.playlist.refreshLockScreen();
+
+    // Then the session is re-activated with the last metadata
+    expect(fake.calls.at(-1)).toEqual({
+      method: 'setActiveForLockScreen',
+      arguments: [
+        true,
+        { title: 'Song' },
+        { showNextTrack: true, showPreviousTrack: true },
+      ],
+    });
+  });
+
   it('deactivates the lock screen and re-activates on the next show', () => {
     // Given the lock screen is active
     const { result } = renderHook(() => useAudioPlaylistController());
