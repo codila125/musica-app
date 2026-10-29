@@ -188,6 +188,29 @@ describe('player window sync', () => {
     expect(harness.fake.playlist.currentIndex).toBe(windowService.MAX_LOADED_HISTORY);
   });
 
+  it('queues tracks appended behind the native tail at once, so later native moves keep one session', async () => {
+    // Given c playing from [a..e], with native holding the whole queue
+    const initialTracks = makeQueue(['a', 'b', 'c', 'd', 'e']);
+    const { result, rerender } = renderHook(({ tracks }) => usePlayer(tracks, 'local'), {
+      initialProps: { tracks: initialTracks },
+      wrapper: PlayerProvider,
+    });
+    await waitFor(() => expect(result.current.playbackMode).toBe('normal'));
+    act(() => result.current.toggleTrack(initialTracks[2] as Track));
+
+    // When the source re-registers with f appended, then native moves forward twice
+    rerender({ tracks: makeQueue(['a', 'b', 'c', 'd', 'e', 'f']) });
+    const tailAfterAppend = harness.fake.sources.slice(harness.fake.playlist.currentIndex + 1);
+    const buildsAfterAppend = harness.fake.sessionBuildCount();
+    act(() => harness.fake.moveNatively(3));
+    act(() => harness.fake.moveNatively(4));
+
+    // Then f was queued at the re-registration and neither move rebuilt the session
+    expect(tailAfterAppend).toEqual(['file:///d.mp3', 'file:///e.mp3', 'file:///f.mp3']);
+    expect(result.current.currentTrack?.id).toBe('e');
+    expect(harness.fake.sessionBuildCount()).toBe(buildsAfterAppend);
+  });
+
   it('keeps native and JS on the same track when a queue edit lands before a native move is handled', async () => {
     // Given a playing, then native moving onto b before JS handles the move
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
