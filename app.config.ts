@@ -18,6 +18,8 @@ const FONT_WEIGHTS = [
 ] as const;
 const FONT_PATHS = FONT_WEIGHTS.map(({ file }) => `${FONT_DIRECTORY}/${file}`);
 
+const EAS_PROJECT_ID = '33d08153-c33e-4b7f-b47b-ec8f03618c05';
+
 function iconPath(name: string, file: string): string {
   return `./assets/images/icons/${name}/${file}.png`;
 }
@@ -27,6 +29,11 @@ const config: ExpoConfig = {
   slug: 'musica-app',
   // package.json is the single source of the app version.
   version: packageJson.version,
+  // An update only reaches builds whose native layer hashes the same.
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: {
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+  },
   orientation: 'portrait',
   icon: iconPath(APP_ICON.name, 'icon'),
   scheme: 'musicaapp',
@@ -123,7 +130,7 @@ const config: ExpoConfig = {
   extra: {
     router: {},
     eas: {
-      projectId: '33d08153-c33e-4b7f-b47b-ec8f03618c05',
+      projectId: EAS_PROJECT_ID,
     },
   },
 };
