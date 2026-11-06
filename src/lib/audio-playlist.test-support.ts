@@ -69,6 +69,9 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
     set loop(mode: AudioPlaylistLoopMode) {
       record('loop', mode);
     },
+    set volume(volume: number) {
+      record('volume', volume);
+    },
     currentStatus: makeAudioPlaylistStatus(),
     get playing(): boolean {
       return isPlaying;

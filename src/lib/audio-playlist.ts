@@ -53,6 +53,8 @@ export type AudioPlaylistController = {
   readonly pause: () => void;
   readonly seekTo: (seconds: number) => Promise<void>;
   readonly setRepeatsCurrent: (isRepeating: boolean) => void;
+  /** 0 is silent, 1 is full volume. */
+  readonly setVolume: (volume: number) => void;
   readonly subscribeToTrackChanges: (listener: () => void) => () => void;
 };
 
@@ -151,6 +153,9 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
       if (loopMode === loop) return;
       playlist.loop = loop;
       loopMode = loop;
+    },
+    setVolume: (volume) => {
+      playlist.volume = volume;
     },
     subscribeToTrackChanges: (listener) => {
       const subscription = playlist.addListener('trackChanged', () => listener());

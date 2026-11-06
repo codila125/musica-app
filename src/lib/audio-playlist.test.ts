@@ -361,6 +361,17 @@ describe('useAudioPlaylistController', () => {
     expect(fake.calls).toEqual([]);
   });
 
+  it('writes the playback volume to native', () => {
+    // Given a native playlist
+    const { result } = renderHook(() => useAudioPlaylistController());
+
+    // When the volume is set to a quarter
+    result.current.playlist.setVolume(0.25);
+
+    // Then native receives that volume
+    expect(fake.calls).toEqual([{ method: 'volume', arguments: [0.25] }]);
+  });
+
   it('delivers native track changes until unsubscribed', () => {
     // Given a listener subscribed to track changes
     const { result } = renderHook(() => useAudioPlaylistController());

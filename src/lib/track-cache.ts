@@ -80,7 +80,8 @@ function isTrack(value: unknown): value is Track {
     (record.lyrics === undefined || typeof record.lyrics === 'string') &&
     (record.lyricsUri === undefined || typeof record.lyricsUri === 'string') &&
     (record.format === undefined || typeof record.format === 'string') &&
-    (record.downloadedAt === undefined || typeof record.downloadedAt === 'number')
+    (record.downloadedAt === undefined || typeof record.downloadedAt === 'number') &&
+    (record.gainDb === undefined || typeof record.gainDb === 'number')
   );
 }
 

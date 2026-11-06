@@ -84,6 +84,15 @@ function lyricsUrl(connection: SubsonicConnection, title: string, artist?: strin
   return `${connection.serverUrl}/rest/getLyrics.view?${params.toString()}`;
 }
 
+/** OpenSubsonic replay gain: the track gain, or the server's fallback when it has none. */
+function replayGainDb(song: Record<string, unknown>): number | undefined {
+  const replayGain = song.replayGain;
+  if (typeof replayGain !== 'object' || replayGain === null) return undefined;
+  const { trackGain, fallbackGain } = replayGain as Record<string, unknown>;
+  if (typeof trackGain === 'number') return trackGain;
+  return typeof fallbackGain === 'number' ? fallbackGain : undefined;
+}
+
 function toTrack(
   song: Record<string, unknown>,
   connection: SubsonicConnection,
@@ -98,6 +107,7 @@ function toTrack(
   const artist = typeof song.artist === 'string' ? song.artist.trim() : '';
   const coverArt = song.coverArt;
   const suffix = song.suffix;
+  const gainDb = replayGainDb(song);
   return {
     id,
     title,
@@ -107,6 +117,7 @@ function toTrack(
     ...(artist ? { artist } : {}),
     ...(typeof coverArt === 'string' ? { artworkUrl: coverArtUrl(connection, coverArt) } : {}),
     ...(typeof suffix === 'string' && suffix.length > 0 ? { format: suffix.toUpperCase() } : {}),
+    ...(gainDb !== undefined ? { gainDb } : {}),
     ...(playlistIndex !== undefined ? { playlistEntryId: String(playlistIndex) } : {}),
   };
 }

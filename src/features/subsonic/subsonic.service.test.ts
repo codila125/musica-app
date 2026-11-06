@@ -266,3 +266,47 @@ describe('parseRandomSongsResponse', () => {
     expect(result.ok && result.value.map((track) => track.id)).toEqual(['s9']);
   });
 });
+
+describe('parseSongsResponse replay gain', () => {
+  function songsPayload(replayGain: Readonly<Record<string, number>>) {
+    return {
+      'subsonic-response': {
+        status: 'ok',
+        searchResult3: { song: [{ id: 's1', title: 'Song', replayGain }] },
+      },
+    };
+  }
+
+  it('carries the track replay gain in decibels', () => {
+    // Given an OpenSubsonic song with track and album gain
+    const payload = songsPayload({ trackGain: -6.2, albumGain: -5 });
+
+    // When parsed
+    const result = parseSongsResponse(payload, makeConnection());
+
+    // Then the track gain is used
+    expect(result.ok && result.value[0]?.gainDb).toBe(-6.2);
+  });
+
+  it('falls back to the server fallback gain when the track gain is missing', () => {
+    // Given a song with only a fallback gain
+    const payload = songsPayload({ fallbackGain: -4 });
+
+    // When parsed
+    const result = parseSongsResponse(payload, makeConnection());
+
+    // Then the fallback gain is used
+    expect(result.ok && result.value[0]?.gainDb).toBe(-4);
+  });
+
+  it('leaves the gain undefined when the server sends no replay gain', () => {
+    // Given a plain Subsonic song
+    const payload = songsPayload({});
+
+    // When parsed
+    const result = parseSongsResponse(payload, makeConnection());
+
+    // Then the track has no gain
+    expect(result.ok && result.value[0]?.gainDb).toBeUndefined();
+  });
+});

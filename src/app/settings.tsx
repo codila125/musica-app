@@ -6,6 +6,7 @@ import { MusicSourceSetting } from '@/features/library/components/MusicSourceSet
 import { useActiveMusicSource } from '@/features/library/hooks/use-active-music-source';
 import type { MusicSource } from '@/features/library/library.types';
 import { CacheSetting } from '@/features/settings/components/CacheSetting';
+import { NormalizationSetting } from '@/features/settings/components/NormalizationSetting';
 import { PrefetchSetting } from '@/features/settings/components/PrefetchSetting';
 import { ThemeSetting } from '@/features/settings/components/ThemeSetting';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
@@ -49,6 +50,7 @@ export default function SettingsScreen() {
           ) : null}
           <CacheSetting />
           <PrefetchSetting />
+          <NormalizationSetting />
           {isFocused ? (
             <RemoteSourceSetting
               adapter={jellyfinAdapter}

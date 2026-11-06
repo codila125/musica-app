@@ -20,6 +20,7 @@ import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
 import { useLockScreenResync } from './hooks/use-lock-screen-resync';
 import { usePlaybackSession } from './hooks/use-playback-session';
+import { usePlaybackVolume } from './hooks/use-playback-volume';
 import { usePlaylistWindow } from './hooks/use-playlist-window';
 import { useQueueContinuation } from './hooks/use-queue-continuation';
 import { type PlayerSourceKey, useQueueRegistry } from './hooks/use-queue-registry';
@@ -412,6 +413,12 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   );
 
   usePlayReporting({ currentTrack, ...progress, reportPlay });
+
+  usePlaybackVolume({
+    gainDb: currentTrack?.gainDb,
+    fadeFactor: 1,
+    setVolume: playlist.setVolume,
+  });
 
   return (
     <PlayerContext.Provider value={controls}>

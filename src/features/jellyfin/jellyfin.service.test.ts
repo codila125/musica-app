@@ -209,3 +209,27 @@ describe('parsePlaylistsResponse', () => {
     });
   });
 });
+
+describe('parseItemsResponse normalization gain', () => {
+  it('carries the item normalization gain in decibels', () => {
+    // Given an item that Jellyfin has analysed for loudness
+    const payload = { Items: [{ Id: 'a1', Name: 'Loud Song', NormalizationGain: -7.5 }] };
+
+    // When parsed
+    const result = parseItemsResponse(payload, makeConnection());
+
+    // Then the track carries that gain
+    expect(result.ok && result.value[0]?.gainDb).toBe(-7.5);
+  });
+
+  it('leaves the gain undefined for an item without loudness data', () => {
+    // Given an item Jellyfin has not analysed
+    const payload = { Items: [{ Id: 'a1', Name: 'Song', NormalizationGain: null }] };
+
+    // When parsed
+    const result = parseItemsResponse(payload, makeConnection());
+
+    // Then the track has no gain
+    expect(result.ok && result.value[0]?.gainDb).toBeUndefined();
+  });
+});

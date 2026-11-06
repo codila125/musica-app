@@ -52,6 +52,20 @@ describe('SettingsScreen', () => {
     expect(screen.getByText('Clear cache')).toBeTruthy();
   });
 
+  it('shows the volume normalization control', async () => {
+    // Given the settings screen
+
+    // When it is rendered
+    render(<SettingsScreen />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Then normalization can be switched
+    expect(screen.getByText('Volume normalization')).toBeTruthy();
+    expect(screen.getByText('Turn normalization off')).toBeTruthy();
+  });
+
   it('defers source controls until the Settings tab is focused', async () => {
     // Given the Settings tab is not focused
 

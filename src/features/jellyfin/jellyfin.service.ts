@@ -65,6 +65,7 @@ function toTrack(item: Record<string, unknown>, connection: JellyfinConnection):
     ...(typeof container === 'string' && container.length > 0
       ? { format: container.split(',')[0].toUpperCase() }
       : {}),
+    ...(typeof item.NormalizationGain === 'number' ? { gainDb: item.NormalizationGain } : {}),
     ...(typeof item.PlaylistItemId === 'string' ? { playlistEntryId: item.PlaylistItemId } : {}),
   };
 }

@@ -16,6 +16,8 @@ export type Track = {
   readonly format?: string;
   /** Unix timestamp for when this track was saved for offline playback. */
   readonly downloadedAt?: number;
+  /** Loudness normalization gain in decibels, when the source has analysed the track. */
+  readonly gainDb?: number;
   /** Server playlist occurrence id, distinct from the library track id. */
   readonly playlistEntryId?: string;
 };

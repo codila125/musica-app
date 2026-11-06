@@ -272,6 +272,22 @@ describe('track cache management', () => {
     expect(tracks).toEqual([]);
   });
 
+  it('ignores a saved download whose normalization gain is not a number', async () => {
+    // Given a downloaded track whose manifest entry carries a malformed gain
+    resetFileSystem();
+    await downloadTrack(TRACK);
+    new FakeFile('file:///documents/downloads.json').write(
+      JSON.stringify([{ ...getDownloadedTracks()[0], gainDb: 'loud' }]),
+    );
+
+    // When the saved downloads are read again
+    trackCache.refreshDownloadedTracks();
+    const tracks = getDownloadedTracks();
+
+    // Then the malformed record is ignored
+    expect(tracks).toEqual([]);
+  });
+
   it('recovers with an empty list when the downloaded-track manifest is corrupt', () => {
     // Given the manifest contains invalid JSON
     resetFileSystem();
