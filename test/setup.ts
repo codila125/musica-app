@@ -141,6 +141,8 @@ plugin({
             React.createElement(View, { accessibilityLabel: label, ...props }, children);
           export const HStack = ({ children, ...props }) =>
             React.createElement(View, props, children);
+          export const Section = ({ title, children }) =>
+            React.createElement(View, { accessibilityLabel: title }, children);
           export const Spacer = (props) => React.createElement(View, props);
           export const Text = ({ children, ...props }) =>
             React.createElement(NativeText, props, children);

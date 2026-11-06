@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { View } from 'react-native';
+import { COMPOSE_STUBS } from '@/lib/jetpack-compose.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 type MockTextFieldProps = {
@@ -99,6 +100,7 @@ await mockModuleForFile('@expo/material-symbols/close.xml', () => ({ default: 'c
 await mockModuleForFile('@expo/material-symbols/search.xml', () => ({ default: 'search' }));
 // The real module cannot load under Bun, so there is nothing to restore after this file.
 mock.module('@expo/ui/jetpack-compose', () => ({
+  ...COMPOSE_STUBS,
   ExtendedFloatingActionButton,
   Host: ({ children }: { readonly children?: ReactNode }) => <View>{children}</View>,
   Icon: () => null,
