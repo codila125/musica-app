@@ -26,6 +26,17 @@ describe('native app configuration', () => {
     expect(appConfig.android?.package).toBe('np.com.psbaral.musica');
   });
 
+  it('keeps the photo and video access permission out of the Android manifest', () => {
+    // Given the app only reads songs, while expo-media-library always declares photo access
+
+    // When the Android blocked permissions are inspected
+
+    // Then the selected photos and videos permission is stripped from the build
+    expect(appConfig.android?.blockedPermissions).toContain(
+      'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+    );
+  });
+
   it('builds production as an app bundle for Google Play', () => {
     // Given the EAS build configuration
 

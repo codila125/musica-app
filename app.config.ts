@@ -59,15 +59,9 @@ const config: ExpoConfig = {
     },
     predictiveBackGestureEnabled: false,
     package: APP_IDENTIFIER,
-    permissions: [
-      'android.permission.READ_EXTERNAL_STORAGE',
-      'android.permission.WRITE_EXTERNAL_STORAGE',
-      'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
-      'android.permission.READ_MEDIA_AUDIO',
-      'android.permission.MODIFY_AUDIO_SETTINGS',
-      'android.permission.FOREGROUND_SERVICE',
-      'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
-    ],
+    // expo-media-library and expo-audio declare the storage and playback permissions.
+    // Only songs are read, so the photo and video access the media plugin adds is stripped.
+    blockedPermissions: ['android.permission.READ_MEDIA_VISUAL_USER_SELECTED'],
   },
   plugins: [
     'expo-router',
