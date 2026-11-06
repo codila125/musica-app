@@ -23,12 +23,7 @@ describe('PlaybackProgress', () => {
 
     // When the elapsed time grows by an extra digit
     rerender(
-      <PlaybackProgress
-        currentTime={605}
-        duration={3600}
-        trackId="track-1"
-        onSeek={() => {}}
-      />,
+      <PlaybackProgress currentTime={605} duration={3600} trackId="track-1" onSeek={() => {}} />,
     );
     const longElapsedWidth = getComputedStyle(screen.getByTestId('playback-start-time')).width;
 
