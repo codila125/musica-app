@@ -4,27 +4,50 @@ import {
   DropdownMenu,
   DropdownMenuItem,
   FilledIconButton,
+  HorizontalDivider,
   Icon,
   Text,
 } from '@expo/ui/jetpack-compose';
 import { size, testID } from '@expo/ui/jetpack-compose/modifiers';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
+import { LIBRARY_VIEW_LABEL } from '@/features/library/library-view';
 import { ThemedHost } from '@/shared/components/ThemedHost';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { ControlButtonSize } from '@/shared/theme';
-import { getSortOptionLabel, getSortSelectionLabel } from '../sort.service';
+import { getSortMenuLabel, getSortOptionLabel, isSameSortSelection } from '../sort.service';
 import type { SortButtonProps } from './sort-button.types';
+
+type CheckItemProps = {
+  readonly label: string;
+  readonly isSelected: boolean;
+  readonly onClick: () => void;
+};
+
+function CheckItem({ label, isSelected, onClick }: CheckItemProps): ReactElement {
+  return (
+    <DropdownMenuItem onClick={onClick}>
+      <DropdownMenuItem.Text>
+        <Text>{label}</Text>
+      </DropdownMenuItem.Text>
+      {isSelected ? (
+        <DropdownMenuItem.TrailingIcon>
+          <Icon source={checkIcon} size={20} contentDescription="Selected" />
+        </DropdownMenuItem.TrailingIcon>
+      ) : null}
+    </DropdownMenuItem>
+  );
+}
 
 export function SortButton({
   dateLabel,
   onSelect,
   options,
   selection,
+  viewMenu,
   style,
 }: SortButtonProps): ReactElement {
   const [isExpanded, setIsExpanded] = useState(false);
-  const currentLabel = getSortSelectionLabel(selection);
   const theme = useTheme();
 
   return (
@@ -42,36 +65,34 @@ export function SortButton({
             <Icon
               source={moreHorizIcon}
               size={20}
-              contentDescription={`Sort tracks, currently ${currentLabel}`}
+              contentDescription={getSortMenuLabel(options, selection)}
             />
           </FilledIconButton>
         </DropdownMenu.Trigger>
         <DropdownMenu.Items>
-          {options.map((option) => {
-            const optionLabel = getSortOptionLabel(option, dateLabel);
-            const isSelected =
-              option.selection.sort === selection.sort &&
-              option.selection.direction === selection.direction;
-
-            return (
-              <DropdownMenuItem
-                key={`${option.label}-${option.selection.direction}`}
-                onClick={() => {
-                  setIsExpanded(false);
-                  onSelect(option.selection);
-                }}
-              >
-                <DropdownMenuItem.Text>
-                  <Text>{optionLabel}</Text>
-                </DropdownMenuItem.Text>
-                {isSelected ? (
-                  <DropdownMenuItem.TrailingIcon>
-                    <Icon source={checkIcon} size={20} contentDescription="Selected" />
-                  </DropdownMenuItem.TrailingIcon>
-                ) : null}
-              </DropdownMenuItem>
-            );
-          })}
+          {viewMenu?.views.map((view) => (
+            <CheckItem
+              key={view}
+              label={LIBRARY_VIEW_LABEL[view]}
+              isSelected={view === viewMenu.selection}
+              onClick={() => {
+                setIsExpanded(false);
+                viewMenu.onSelect(view);
+              }}
+            />
+          ))}
+          {viewMenu && options.length > 0 ? <HorizontalDivider /> : null}
+          {options.map((option) => (
+            <CheckItem
+              key={`${option.label}-${option.selection.direction}`}
+              label={getSortOptionLabel(option, dateLabel)}
+              isSelected={isSameSortSelection(option.selection, selection)}
+              onClick={() => {
+                setIsExpanded(false);
+                onSelect(option.selection);
+              }}
+            />
+          ))}
         </DropdownMenu.Items>
       </DropdownMenu>
     </ThemedHost>

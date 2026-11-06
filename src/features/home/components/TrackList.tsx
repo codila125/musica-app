@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, type ReactElement, useCallback } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -6,8 +6,8 @@ import {
   type TrackMenuAction,
 } from '@/features/offline/components/TrackActionMenu';
 import type { TrackDownloadActions } from '@/features/offline/offline.types';
+import { ListSeparator } from '@/shared/components/ListSeparator';
 import { ThemedText } from '@/shared/components/ThemedText';
-import { ThemedView } from '@/shared/components/ThemedView';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
@@ -25,6 +25,12 @@ type TrackListProps = {
   readonly downloadActions?: TrackDownloadActions;
   readonly getTrackActions?: (track: Track) => readonly TrackMenuAction[];
 };
+
+/** What a track row needs to play, highlight and offer actions for its track. */
+export type TrackRowHandlers = Pick<
+  TrackListProps,
+  'currentTrackId' | 'onTrackPress' | 'onPlayNext' | 'downloadActions' | 'getTrackActions'
+>;
 
 const TrackRow = memo(function TrackRow({
   track,
@@ -73,8 +79,27 @@ const TrackRow = memo(function TrackRow({
   );
 });
 
-function Separator() {
-  return <ThemedView type="separator" style={styles.separator} />;
+/** A track row that highlights the playing track and offers "Play next" for the others. */
+export function TrackListRow({
+  track,
+  currentTrackId,
+  onTrackPress,
+  onPlayNext,
+  downloadActions,
+  getTrackActions,
+}: TrackRowHandlers & { readonly track: Track }): ReactElement {
+  const isCurrent = track.id === currentTrackId;
+  const canPlayNext = currentTrackId !== null && !isCurrent;
+  return (
+    <TrackRow
+      track={track}
+      isCurrent={isCurrent}
+      onTrackPress={onTrackPress}
+      onPlayNext={canPlayNext ? onPlayNext : undefined}
+      downloadActions={downloadActions}
+      additionalActions={getTrackActions?.(track)}
+    />
+  );
 }
 
 export const TrackList = memo(function TrackList({
@@ -90,21 +115,16 @@ export const TrackList = memo(function TrackList({
   getTrackActions,
 }: TrackListProps) {
   const renderItem = useCallback(
-    ({ item }: { readonly item: Track }) => {
-      const isCurrent = item.id === currentTrackId;
-      const canPlayNext = currentTrackId !== null && !isCurrent;
-
-      return (
-        <TrackRow
-          track={item}
-          isCurrent={isCurrent}
-          onTrackPress={onTrackPress}
-          onPlayNext={canPlayNext ? onPlayNext : undefined}
-          downloadActions={downloadActions}
-          additionalActions={getTrackActions?.(item)}
-        />
-      );
-    },
+    ({ item }: { readonly item: Track }) => (
+      <TrackListRow
+        track={item}
+        currentTrackId={currentTrackId}
+        onTrackPress={onTrackPress}
+        onPlayNext={onPlayNext}
+        downloadActions={downloadActions}
+        getTrackActions={getTrackActions}
+      />
+    ),
     [currentTrackId, downloadActions, getTrackActions, onPlayNext, onTrackPress],
   );
 
@@ -121,7 +141,7 @@ export const TrackList = memo(function TrackList({
       renderItem={renderItem}
       initialNumToRender={8}
       windowSize={11}
-      ItemSeparatorComponent={Separator}
+      ItemSeparatorComponent={ListSeparator}
       onEndReached={hasMore && onLoadMore ? onLoadMore : undefined}
       onEndReachedThreshold={0.5}
       ListEmptyComponent={
@@ -161,9 +181,6 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     flex: 1,
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
   },
   footer: {
     paddingVertical: Spacing.three,

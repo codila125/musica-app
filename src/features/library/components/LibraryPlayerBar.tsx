@@ -1,0 +1,41 @@
+import type { ReactElement } from 'react';
+
+import { PlayerBarController } from '@/features/player/components/PlayerBarController';
+import type { PlayerControls } from '@/features/player/hooks/use-player';
+
+import type { LibraryTrackActions } from '../hooks/use-library-track-actions';
+
+type LibraryPlayerBarProps = {
+  readonly controls: PlayerControls;
+  readonly trackActions: LibraryTrackActions;
+};
+
+/** The mini player for a library screen; hidden until something plays. */
+export function LibraryPlayerBar({
+  controls,
+  trackActions,
+}: LibraryPlayerBarProps): ReactElement | null {
+  const { currentTrack } = controls;
+  if (currentTrack === null) return null;
+  return (
+    <PlayerBarController
+      track={currentTrack}
+      isPlaying={controls.isPlaying}
+      hasNext={controls.hasNext}
+      hasPrevious={controls.hasPrevious}
+      isLiked={trackActions.favoriteTrackIds.has(currentTrack.id)}
+      playbackMode={controls.playbackMode}
+      onSeek={controls.seekTo}
+      onPressPlayPause={controls.toggleCurrentTrack}
+      onPressNext={controls.playNext}
+      onPressPrevious={controls.playPrevious}
+      onPressLike={() => trackActions.toggleFavorite(currentTrack)}
+      onPressPlaybackMode={controls.cyclePlaybackMode}
+      queueTracks={controls.queueTracks}
+      onSelectQueueTrack={controls.toggleTrack}
+      onRemoveQueueTrack={controls.removeQueueTrack}
+      onReorderQueueTrack={controls.reorderQueueTrack}
+      downloadAction={trackActions.downloadActionFor(currentTrack)}
+    />
+  );
+}

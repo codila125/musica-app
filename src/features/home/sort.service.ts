@@ -45,6 +45,16 @@ export function getSortSelectionLabel(selection: SortSelection): string {
   return selection.direction === SortDirection.Ascending ? 'Oldest first' : 'Newest first';
 }
 
+export function isSameSortSelection(left: SortSelection, right: SortSelection): boolean {
+  return left.sort === right.sort && left.direction === right.direction;
+}
+
+export function getSortMenuLabel(options: readonly SortOption[], selection: SortSelection): string {
+  return options.length > 0
+    ? `Sort tracks, currently ${getSortSelectionLabel(selection)}`
+    : 'View options';
+}
+
 export function getSortOptionLabel(option: SortOption, dateLabel: string): string {
   const sortLabel =
     option.selection.sort === TrackSort.Date

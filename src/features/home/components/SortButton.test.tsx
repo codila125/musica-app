@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { LibraryView } from '@/features/library/library-view';
 import type { SortSelection } from '../sort.service';
 import { SORT_OPTIONS, SortDirection, TrackSort } from '../sort.service';
 import { SortButton } from './SortButton';
@@ -64,5 +65,56 @@ describe('SortButton', () => {
     // Then it presents the three-dot action menu without exposing the sort as a pill label
     expect(screen.getByTestId('sort-button')).toBeTruthy();
     expect(screen.queryByLabelText('Sort: Z–A')).toBeNull();
+  });
+});
+
+describe('SortButton view section', () => {
+  it('reports the chosen library view', () => {
+    // Given a menu offering tracks, albums and artists with tracks selected
+    let chosenView: LibraryView | undefined;
+    render(
+      <SortButton
+        options={SORT_OPTIONS}
+        selection={{ sort: TrackSort.Alphabetical, direction: SortDirection.Ascending }}
+        dateLabel="Date added"
+        onSelect={() => {}}
+        viewMenu={{
+          views: [LibraryView.Tracks, LibraryView.Albums, LibraryView.Artists],
+          selection: LibraryView.Tracks,
+          onSelect: (view) => {
+            chosenView = view;
+          },
+        }}
+      />,
+    );
+
+    // When Albums is chosen from the menu
+    fireEvent.click(screen.getByText('Albums'));
+
+    // Then the albums view is reported
+    expect(chosenView).toBe(LibraryView.Albums);
+  });
+
+  it('marks the current view as selected', () => {
+    // Given a menu with the artists view selected
+    render(
+      <SortButton
+        options={[]}
+        selection={{ sort: TrackSort.Alphabetical, direction: SortDirection.Ascending }}
+        dateLabel="Date added"
+        onSelect={() => {}}
+        viewMenu={{
+          views: [LibraryView.Tracks, LibraryView.Albums, LibraryView.Artists],
+          selection: LibraryView.Artists,
+          onSelect: () => {},
+        }}
+      />,
+    );
+
+    // When the menu renders
+
+    // Then only Artists is announced as selected
+    expect(screen.getByLabelText('Artists, selected')).toBeTruthy();
+    expect(screen.queryByLabelText('Albums, selected')).toBeNull();
   });
 });

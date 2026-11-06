@@ -13,7 +13,7 @@ export function AppTabs() {
       labelStyle={{ selected: { color: colors.text } }}
       disableTransparentOnScrollEdge
     >
-      <NativeTabs.Trigger name="index" disableAutomaticContentInsets>
+      <NativeTabs.Trigger name="(home)" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
       </NativeTabs.Trigger>

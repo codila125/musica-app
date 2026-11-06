@@ -7,7 +7,8 @@ import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 
 type TrackArtworkProps = {
-  readonly track: Track;
+  /** Anything with optional cover art: a track, album or artist. */
+  readonly track: Pick<Track, 'id' | 'artworkUrl'>;
   readonly testID?: string;
 };
 

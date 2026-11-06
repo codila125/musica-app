@@ -3,7 +3,9 @@ import { describe, expect, it } from 'bun:test';
 import type { Track } from '@/shared/types/track';
 import {
   getOfflineSortOptions,
+  getSortMenuLabel,
   getSortOptions,
+  isSameSortSelection,
   SORT_OPTIONS,
   SortDirection,
   sortTracks,
@@ -120,5 +122,45 @@ describe('offline sorting', () => {
 
     // Then the most recently downloaded track comes first
     expect(sorted.map((track) => track.id)).toEqual(['new', 'old']);
+  });
+});
+
+describe('getSortMenuLabel', () => {
+  it('names the current order when tracks can be sorted', () => {
+    // Given sort options with newest first selected
+    const selection = { sort: TrackSort.Date, direction: SortDirection.Descending };
+
+    // When the menu label is built
+    const label = getSortMenuLabel(SORT_OPTIONS, selection);
+
+    // Then it announces the current order
+    expect(label).toBe('Sort tracks, currently Newest first');
+  });
+
+  it('describes view options when there is nothing to sort', () => {
+    // Given no sort options
+    const selection = { sort: TrackSort.Date, direction: SortDirection.Descending };
+
+    // When the menu label is built
+    const label = getSortMenuLabel([], selection);
+
+    // Then it describes the menu as view options
+    expect(label).toBe('View options');
+  });
+});
+
+describe('isSameSortSelection', () => {
+  it('matches only the same sort in the same direction', () => {
+    // Given title order ascending
+    const selection = { sort: TrackSort.Alphabetical, direction: SortDirection.Ascending };
+
+    // When compared with the same and the reversed order
+    const matches = [
+      isSameSortSelection(selection, { ...selection }),
+      isSameSortSelection(selection, { ...selection, direction: SortDirection.Descending }),
+    ];
+
+    // Then only the identical order matches
+    expect(matches).toEqual([true, false]);
   });
 });

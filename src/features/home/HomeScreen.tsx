@@ -1,16 +1,18 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { BrowseTarget } from '@/features/library/browse-target';
+import { LibraryBrowseView } from '@/features/library/components/LibraryBrowseView';
+import { LibraryPlayerBar } from '@/features/library/components/LibraryPlayerBar';
+import { ListLoadState } from '@/features/library/components/ListLoadState';
+import { useLibraryTrackActions } from '@/features/library/hooks/use-library-track-actions';
+import { useLibraryView } from '@/features/library/hooks/use-library-view';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
+import { LibraryView } from '@/features/library/library-view';
 import { fetchRandomTracks } from '@/features/library/random-tracks.service';
-import type { TrackMenuAction } from '@/features/offline/components/TrackActionMenu';
-import { useDownloads } from '@/features/offline/hooks/use-downloads';
-import type { TrackDownloadActions } from '@/features/offline/offline.types';
-import { PlayerBarController } from '@/features/player/components/PlayerBarController';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
-import { usePlaylistCollections } from '@/features/playlists/hooks/use-playlist-collections';
 import { RandomButton } from '@/shared/components/RandomButton';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
@@ -25,22 +27,20 @@ import { getSortOptions } from './sort.service';
 
 type HomeScreenProps = {
   readonly isFocused?: boolean;
+  readonly onOpenAlbum?: (target: BrowseTarget) => void;
+  readonly onOpenArtist?: (target: BrowseTarget) => void;
 };
 
-export function HomeScreen({ isFocused = true }: HomeScreenProps) {
+export function HomeScreen({ isFocused = true, onOpenAlbum, onOpenArtist }: HomeScreenProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
   const { sortSelection, setSortSelection } = usePersistentSortSelection('online');
   const { activeSource, tracks, isLoading, isLoadingMore, hasMore, error, retry, loadMore } =
     useMusicSource(sortSelection, isFocused, searchQuery);
-  const downloads = useDownloads();
-  const collections = usePlaylistCollections(activeSource, isFocused);
-  const favoriteTrackIds = useMemo(
-    () => new Set(collections.favoriteIds),
-    [collections.favoriteIds],
-  );
-  const sortOptions = getSortOptions(activeSource);
+  const library = useLibraryView(activeSource);
+  const trackActions = useLibraryTrackActions(activeSource, isFocused);
+  const sortOptions = library.view === LibraryView.Tracks ? getSortOptions(activeSource) : [];
   const loadRandomTracks = useCallback(
     (excludedTrackId: string | null): Promise<readonly Track[]> =>
       activeSource === null
@@ -49,85 +49,15 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
     [activeSource],
   );
   const randomQueue = useRandomQueue(activeSource, loadRandomTracks);
-  const {
-    currentTrack,
-    isPlaying,
-    queueTracks,
-    hasNext,
-    hasPrevious,
-    playbackMode,
-    seekTo,
-    toggleCurrentTrack,
-    toggleTrack,
-    playTrackNext,
-    removeQueueTrack,
-    reorderQueueTrack,
-    playNext,
-    playPrevious,
-    cyclePlaybackMode,
-  } = usePlayerControls(randomQueue.tracks ?? tracks, activeSource, isFocused);
+  // Tracks stay registered in every view so a queue started from them keeps its next tracks.
+  const controls = usePlayerControls(randomQueue.tracks ?? tracks, activeSource, isFocused);
+  const { currentTrack, toggleTrack, playTrackNext } = controls;
   const handlePressTrack = useCallback(
     (track: Track): void => {
       randomQueue.clear();
       toggleTrack(track);
     },
     [randomQueue.clear, toggleTrack],
-  );
-
-  const downloadActions = useMemo<TrackDownloadActions>(
-    () => ({
-      allowRemoveDownload: false,
-      isDownloaded: downloads.isDownloaded,
-      isDownloading: downloads.isDownloading,
-      onDownload: downloads.download,
-      onRemoveDownload: downloads.remove,
-    }),
-    [downloads.download, downloads.isDownloaded, downloads.isDownloading, downloads.remove],
-  );
-  const toggleFavorite = useCallback(
-    (track: Track): void => {
-      void collections.setFavorite(track.id, !favoriteTrackIds.has(track.id)).then((updated) => {
-        if (!updated) Alert.alert('Favorites', 'Could not update this favorite.');
-      });
-    },
-    [collections.setFavorite, favoriteTrackIds],
-  );
-  const playlistActions = useMemo<readonly TrackMenuAction[]>(
-    () =>
-      collections.playlists.map((playlist) => ({
-        id: `playlist-${playlist.id}`,
-        title: `Add to ${playlist.name}`,
-        onPress: (track) => {
-          void collections.addTrack(playlist.id, track.id).then((added) => {
-            if (!added) Alert.alert('Playlists', 'Could not add this track to the playlist.');
-          });
-        },
-      })),
-    [collections.addTrack, collections.playlists],
-  );
-  const favoriteActions = useMemo<readonly TrackMenuAction[]>(
-    () => [
-      {
-        id: 'favorite',
-        title: 'Remove from Favorites',
-        isDestructive: true,
-        onPress: toggleFavorite,
-      },
-      ...playlistActions,
-    ],
-    [playlistActions, toggleFavorite],
-  );
-  const addFavoriteActions = useMemo<readonly TrackMenuAction[]>(
-    () => [
-      { id: 'favorite', title: 'Add to Favorites', onPress: toggleFavorite },
-      ...playlistActions,
-    ],
-    [playlistActions, toggleFavorite],
-  );
-  const getTrackActions = useCallback(
-    (track: Track): readonly TrackMenuAction[] =>
-      favoriteTrackIds.has(track.id) ? favoriteActions : addFavoriteActions,
-    [addFavoriteActions, favoriteActions, favoriteTrackIds],
   );
 
   if (activeSource === null) {
@@ -152,40 +82,34 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
 
   return (
     <ThemedView style={styles.container}>
-      {isLoading ? (
-        <ActivityIndicator style={{ marginTop: contentPaddingTop }} />
-      ) : error ? (
-        <ThemedView
-          style={[
-            styles.errorState,
-            {
-              paddingTop: contentPaddingTop,
-            },
-          ]}
-        >
-          <ThemedText type="small" themeColor="textSecondary">
-            {error}
-          </ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            onPress={retry}
-            style={[styles.retryButton, { backgroundColor: theme.backgroundSelected }]}
-          >
-            <ThemedText type="smallBold">Try again</ThemedText>
-          </Pressable>
-        </ThemedView>
-      ) : (
-        <TrackList
-          tracks={tracks}
-          currentTrackId={currentTrack?.id ?? null}
-          isLoadingMore={isLoadingMore}
-          hasMore={hasMore}
+      {library.view === LibraryView.Tracks || activeSource === 'local' ? (
+        <ListLoadState
+          isLoading={isLoading}
+          error={error}
           contentPaddingTop={contentPaddingTop}
-          onLoadMore={loadMore}
-          onTrackPress={handlePressTrack}
-          onPlayNext={playTrackNext}
-          downloadActions={activeSource === 'local' ? undefined : downloadActions}
-          getTrackActions={getTrackActions}
+          onRetry={retry}
+        >
+          <TrackList
+            tracks={tracks}
+            currentTrackId={currentTrack?.id ?? null}
+            isLoadingMore={isLoadingMore}
+            hasMore={hasMore}
+            contentPaddingTop={contentPaddingTop}
+            onLoadMore={loadMore}
+            onTrackPress={handlePressTrack}
+            onPlayNext={playTrackNext}
+            downloadActions={trackActions.downloadActions}
+            getTrackActions={trackActions.getTrackActions}
+          />
+        </ListLoadState>
+      ) : (
+        <LibraryBrowseView
+          view={library.view}
+          source={activeSource}
+          query={searchQuery}
+          contentPaddingTop={contentPaddingTop}
+          onOpenAlbum={onOpenAlbum}
+          onOpenArtist={onOpenArtist}
         />
       )}
 
@@ -194,40 +118,7 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
         colors={[theme.background, `${theme.background}00`]}
         style={[styles.fade, { top: 0, height: contentPaddingTop }]}
       />
-      {currentTrack ? (
-        <PlayerBarController
-          track={currentTrack}
-          isPlaying={isPlaying}
-          hasNext={hasNext}
-          hasPrevious={hasPrevious}
-          isLiked={favoriteTrackIds.has(currentTrack.id)}
-          playbackMode={playbackMode}
-          onSeek={seekTo}
-          onPressPlayPause={toggleCurrentTrack}
-          onPressNext={playNext}
-          onPressPrevious={playPrevious}
-          onPressLike={() => {
-            const isLiked = favoriteTrackIds.has(currentTrack.id);
-            void collections.setFavorite(currentTrack.id, !isLiked).then((updated) => {
-              if (!updated) Alert.alert('Favorites', 'Could not update this favorite.');
-            });
-          }}
-          onPressPlaybackMode={cyclePlaybackMode}
-          queueTracks={queueTracks}
-          onSelectQueueTrack={toggleTrack}
-          onRemoveQueueTrack={removeQueueTrack}
-          onReorderQueueTrack={reorderQueueTrack}
-          downloadAction={
-            activeSource === 'local'
-              ? undefined
-              : {
-                  isDownloaded: downloads.isDownloaded(currentTrack),
-                  isDownloading: downloads.isDownloading(currentTrack),
-                  onDownload: () => downloads.download(currentTrack),
-                }
-          }
-        />
-      ) : null}
+      <LibraryPlayerBar controls={controls} trackActions={trackActions} />
 
       <View style={[styles.controlsOverlay, { top: overlayTop }]} pointerEvents="box-none">
         <RandomButton
@@ -237,12 +128,17 @@ export function HomeScreen({ isFocused = true }: HomeScreenProps) {
           }
           style={styles.randomHost}
         />
-        {sortOptions.length > 0 ? (
+        {sortOptions.length > 0 || library.views.length > 0 ? (
           <SortButton
             options={sortOptions}
             selection={sortSelection}
             dateLabel="Date added"
             onSelect={setSortSelection}
+            viewMenu={
+              library.views.length > 0
+                ? { views: library.views, selection: library.view, onSelect: library.setView }
+                : undefined
+            }
             style={styles.sortHost}
           />
         ) : null}
@@ -276,18 +172,6 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
     paddingVertical: Spacing.half,
     paddingHorizontal: Spacing.two,
-  },
-  errorState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
-  },
-  retryButton: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.three,
   },
   fade: {
     position: 'absolute',
