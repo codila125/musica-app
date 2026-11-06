@@ -18,11 +18,11 @@ import { cachedUri, markCachedTrackActive } from '@/lib/track-cache';
 import { createTrackPrefetcher } from '@/lib/track-prefetch';
 import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
-import { shuffle } from '@/shared/utils/shuffle';
 import { useLockScreenResync } from './hooks/use-lock-screen-resync';
 import { usePlaybackSession } from './hooks/use-playback-session';
 import { usePlaylistWindow } from './hooks/use-playlist-window';
 import { useQueueContinuation } from './hooks/use-queue-continuation';
+import { type PlayerSourceKey, useQueueRegistry } from './hooks/use-queue-registry';
 import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
 import { MAX_WINDOW_SIZE, type TrackNeighbours } from './playlist-window.service';
 import { tracksToPrefetch } from './prefetch.service';
@@ -39,19 +39,12 @@ import {
   removeUpcomingTrack,
   splitQueueAt,
   stepQueue,
-  tracksMatch,
 } from './queue.service';
 
 /** How many tracks ahead of the current one are downloaded in the background. */
 const PREFETCH_COUNT = 1;
 
-export type PlayerSourceKey = string | null;
-
-type QueueState = {
-  readonly tracks: readonly Track[];
-  readonly playbackMode: PlaybackMode;
-  readonly playbackTracks: readonly Track[];
-};
+export type { PlayerSourceKey };
 
 type SharedPlayer = {
   readonly currentTrack: Track | null;
@@ -103,70 +96,20 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   }, []);
   const { playlist, status } = useAudioPlaylistController();
   const prefetcher = useMemo(() => createTrackPrefetcher(), []);
-  const [queues, setQueues] = useState<ReadonlyMap<PlayerSourceKey, QueueState>>(() => new Map());
-  const [activeSourceKey, setActiveSourceKey] = useState<PlayerSourceKey>(null);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const currentTrackRef = useRef<Track | null>(null);
   const currentSourceKeyRef = useRef<PlayerSourceKey>(null);
   const advancedFromRef = useRef<string | null>(null);
-
-  const registerQueue = useCallback(
-    (sourceKey: PlayerSourceKey, tracks: readonly Track[], playbackMode: PlaybackMode): void => {
-      setQueues((currentQueues) => {
-        const currentQueue = currentQueues.get(sourceKey);
-        if (
-          currentQueue &&
-          currentQueue.playbackMode === playbackMode &&
-          tracksMatch(currentQueue.tracks, tracks)
-        ) {
-          return currentQueues;
-        }
-
-        const nextQueues = new Map(currentQueues);
-        nextQueues.set(sourceKey, {
-          tracks,
-          playbackMode,
-          playbackTracks: playbackMode === 'shuffle' ? shuffle(tracks) : tracks,
-        });
-        return nextQueues;
-      });
-    },
-    [],
-  );
-
-  const releaseQueue = useCallback((sourceKey: PlayerSourceKey): void => {
-    if (currentSourceKeyRef.current === sourceKey) return;
-
-    setQueues((currentQueues) => {
-      if (!currentQueues.has(sourceKey)) return currentQueues;
-      const nextQueues = new Map(currentQueues);
-      nextQueues.delete(sourceKey);
-      return nextQueues;
-    });
-  }, []);
-
-  const activateQueue = useCallback((sourceKey: PlayerSourceKey): void => {
-    setActiveSourceKey((currentSourceKey) =>
-      currentSourceKey === sourceKey ? currentSourceKey : sourceKey,
-    );
-  }, []);
-
-  const updatePlaybackTracks = useCallback(
-    (sourceKey: PlayerSourceKey, update: (queue: QueueState) => readonly Track[]): void => {
-      setQueues((currentQueues) => {
-        const queue = currentQueues.get(sourceKey);
-        if (!queue) return currentQueues;
-
-        const playbackTracks = update(queue);
-        if (playbackTracks === queue.playbackTracks) return currentQueues;
-
-        const nextQueues = new Map(currentQueues);
-        nextQueues.set(sourceKey, { ...queue, playbackTracks });
-        return nextQueues;
-      });
-    },
-    [],
-  );
+  const {
+    queues,
+    setQueues,
+    activeSourceKey,
+    setActiveSourceKey,
+    registerQueue,
+    releaseQueue,
+    activateQueue,
+    updatePlaybackTracks,
+  } = useQueueRegistry(currentSourceKeyRef);
 
   const { playbackTracksOf, continuedQueue, drawUpcoming } = useQueueContinuation({
     queues,
@@ -174,13 +117,16 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     updatePlaybackTracks,
   });
 
-  const setPlayingTrack = useCallback((track: Track, sourceKey: PlayerSourceKey): void => {
-    currentTrackRef.current = track;
-    currentSourceKeyRef.current = sourceKey;
-    setActiveSourceKey(sourceKey);
-    setCurrentTrack(track);
-    markCachedTrackActive(cachedUri(track) ? track : null);
-  }, []);
+  const setPlayingTrack = useCallback(
+    (track: Track, sourceKey: PlayerSourceKey): void => {
+      currentTrackRef.current = track;
+      currentSourceKeyRef.current = sourceKey;
+      setActiveSourceKey(sourceKey);
+      setCurrentTrack(track);
+      markCachedTrackActive(cachedUri(track) ? track : null);
+    },
+    [setActiveSourceKey],
+  );
 
   const neighbours = useCallback(
     (track: Track): TrackNeighbours => {
@@ -225,7 +171,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       markCachedTrackActive(null);
       unload();
     },
-    [unload],
+    [unload, setActiveSourceKey, setQueues],
   );
 
   const playTrack = useCallback(
@@ -251,7 +197,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       const track = stepQueue(queue, currentTrackRef.current?.id ?? null, step);
       if (track) replaceTrack(track, sourceKey);
     },
-    [continuedQueue, playbackTracksOf, replaceTrack],
+    [continuedQueue, playbackTracksOf, replaceTrack, setActiveSourceKey],
   );
 
   const playTrackNext = useCallback(
@@ -335,7 +281,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       }
       replaceTrack(track, sourceKey);
     },
-    [replaceTrack, toggleCurrentTrack],
+    [replaceTrack, toggleCurrentTrack, setActiveSourceKey],
   );
 
   const activeQueueState = queues.get(activeSourceKey);
