@@ -1,10 +1,11 @@
-import { describe, expect, it, mock } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { ColorScheme } from '@/shared/palettes';
 import { saveThemePreference } from '@/shared/theme-preference.store';
 
 const appliedAppearances: (ColorScheme | 'unspecified')[] = [];
-mock.module('@/lib/appearance', () => ({
+await mockModuleForFile('@/lib/appearance', () => ({
   setNativeAppearance: (scheme: ColorScheme | 'unspecified') => appliedAppearances.push(scheme),
 }));
 

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 type FakeAssetInfo = {
   readonly uri: string;
@@ -59,7 +60,7 @@ class FakeQuery {
   }
 }
 
-mock.module('expo-media-library', () => ({
+await mockModuleForFile('expo-media-library', () => ({
   AssetField: { MEDIA_TYPE: 'mediaType' },
   Asset: FakeExpoAsset,
   MediaType: { AUDIO: 'audio' },

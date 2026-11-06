@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
-
 import type {
   ConnectOutcome,
   ReconnectOutcome,
@@ -24,7 +24,7 @@ let reconnectOutcome: ReconnectOutcome = { ok: false };
 let reconnectError: Error | null = null;
 let reconnectCount = 0;
 
-mock.module('@/lib/secure-credentials', () => ({
+await mockModuleForFile('@/lib/secure-credentials', () => ({
   loadConnection: async <C>(): Promise<C | null> => {
     if (loadError !== null) throw loadError;
     return storedConnection as C | null;

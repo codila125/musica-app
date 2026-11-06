@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { SortSelection } from '@/shared/types/track-sort';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
@@ -11,7 +12,7 @@ let savedScope = '';
 let loadError: Error | null = null;
 let saveError: Error | null = null;
 
-mock.module('../playback-preferences.store', () => ({
+await mockModuleForFile('@/features/player/playback-preferences.store', () => ({
   DEFAULT_SORT_SELECTION: { sort: TrackSort.Alphabetical, direction: SortDirection.Ascending },
   loadSortSelection: async () => {
     if (loadError !== null) throw loadError;

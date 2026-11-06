@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { View } from 'react-native';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 type MockTextFieldProps = {
   readonly children?: ReactNode;
@@ -94,8 +95,9 @@ const TextField = Object.assign(MockTextField, {
   TrailingIcon: MockSlot,
 });
 
-mock.module('@expo/material-symbols/close.xml', () => ({ default: 'close' }));
-mock.module('@expo/material-symbols/search.xml', () => ({ default: 'search' }));
+await mockModuleForFile('@expo/material-symbols/close.xml', () => ({ default: 'close' }));
+await mockModuleForFile('@expo/material-symbols/search.xml', () => ({ default: 'search' }));
+// The real module cannot load under Bun, so there is nothing to restore after this file.
 mock.module('@expo/ui/jetpack-compose', () => ({
   ExtendedFloatingActionButton,
   Host: ({ children }: { readonly children?: ReactNode }) => <View>{children}</View>,
@@ -105,7 +107,7 @@ mock.module('@expo/ui/jetpack-compose', () => ({
   Text: ({ children }: { readonly children?: ReactNode }) => <>{children}</>,
   TextField,
 }));
-mock.module('@expo/ui/jetpack-compose/modifiers', () => ({
+await mockModuleForFile('@expo/ui/jetpack-compose/modifiers', () => ({
   clip: (shape: unknown) => ({ kind: 'clip', shape }),
   height: () => ({ kind: 'height' }),
   size: (width: number, height: number) => ({ kind: 'size', width, height }),

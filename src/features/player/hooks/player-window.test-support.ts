@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, mock } from 'bun:test';
+import { afterAll, beforeEach, expect } from 'bun:test';
 import { act, type RenderHookResult, renderHook, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 
@@ -10,7 +10,6 @@ import {
   spyOnAudioPlaylist,
 } from '@/lib/audio-playlist.test-support';
 import type { Track } from '@/shared/types/track';
-import type { PlaybackMode } from '../player.service';
 import { PlayerProvider } from '../player-provider';
 import { makeQueue } from '../test-helpers';
 import { usePlayer } from './use-player';
@@ -25,12 +24,6 @@ export type PlayerWindowHarness = {
 
 /** Registers per-test hooks that back the player with a fresh fake native playlist. */
 export function setupPlayerWindowHarness(): PlayerWindowHarness {
-  // Registered per test file: this module is evaluated once, after which another file's
-  // preference mock (one that saves modes) could otherwise leak a saved mode into these tests.
-  mock.module('../playback-preferences.store', () => ({
-    loadPlaybackMode: async (): Promise<PlaybackMode> => 'normal',
-    savePlaybackMode: async (): Promise<void> => {},
-  }));
   const spies = spyOnAudioPlaylist();
   let fake = makeFakeAudioPlaylist();
   let publishStatus: (status: AudioPlaylistStatus) => void = () => {};

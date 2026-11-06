@@ -1,13 +1,13 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { beforeEach, describe, expect, it } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { TrackCacheStats } from '@/lib/track-cache';
 
 let stats: TrackCacheStats = { trackCount: 2, sizeBytes: 2 * 1024 * 1024 };
 let clearCalls = 0;
 let notifyStatsChanged = (): void => {};
 
-mock.module('@/lib/track-cache', () => ({
+await mockModuleForFile('@/lib/track-cache', () => ({
   cacheTrack: async () => null,
   cachedUri: () => null,
   clearTrackCache: () => {

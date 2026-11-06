@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import type { AudioAssetRecord, MusicSource } from '@/features/library/library.types';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
 let audioAssets: readonly AudioAssetRecord[] = [];
@@ -18,7 +19,7 @@ type AudioPageOptions = {
   readonly limit?: number;
 };
 
-mock.module('@/lib/media-library', () => ({
+await mockModuleForFile('@/lib/media-library', () => ({
   fetchAudioAssetsByIds: async (ids: readonly string[]) =>
     audioAssets.filter((asset) => ids.includes(asset.id)),
   fetchAudioAssetMetadata: async (options: AudioPageOptions = {}) => {
@@ -48,7 +49,7 @@ mock.module('@/lib/media-library', () => ({
   },
 }));
 
-mock.module('@/lib/secure-credentials', () => ({
+await mockModuleForFile('@/lib/secure-credentials', () => ({
   loadConnection: async <C>(): Promise<C | null> => savedConnection as C | null,
 }));
 

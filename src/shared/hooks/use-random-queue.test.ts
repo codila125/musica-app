@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { Alert } from 'react-native';
 
@@ -19,6 +19,11 @@ const loadRandomTracks = async (): Promise<readonly Track[]> => RANDOM_TRACKS;
 afterEach(() => {
   alertSpy.mockClear();
   warnSpy.mockClear();
+});
+
+afterAll(() => {
+  alertSpy.mockRestore();
+  warnSpy.mockRestore();
 });
 
 describe('useRandomQueue', () => {

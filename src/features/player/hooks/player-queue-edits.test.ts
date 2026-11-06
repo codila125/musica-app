@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
 
 import {
@@ -6,11 +6,12 @@ import {
   makeFakeAudioPlaylist,
   spyOnAudioPlaylist,
 } from '@/lib/audio-playlist.test-support';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { Track } from '@/shared/types/track';
 import type { PlaybackMode } from '../player.service';
 import { PlayerProvider } from '../player-provider';
 
-mock.module('../playback-preferences.store', () => ({
+await mockModuleForFile('@/features/player/playback-preferences.store', () => ({
   loadPlaybackMode: async (): Promise<PlaybackMode> => 'normal',
   savePlaybackMode: async (): Promise<void> => {},
 }));

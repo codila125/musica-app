@@ -5,7 +5,7 @@ import type { Track } from '@/shared/types/track';
 import type { PlaybackSession } from '../playback-session.service';
 import { makeQueue } from '../test-helpers';
 
-mockSecureStore();
+await mockSecureStore();
 
 const { loadPlaybackSession, savePlaybackSession } = await import('../playback-session.store');
 const { usePlaybackSession } = await import('./use-playback-session');

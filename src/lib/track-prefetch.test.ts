@@ -2,11 +2,14 @@ import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import type { Track } from '@/shared/types/track';
 import {
+  mockFileSystem,
   originalFetch,
   resetFileSystem,
   trackCache,
   trackCacheTestState,
 } from './track-cache.test-support';
+
+await mockFileSystem();
 
 const { createTrackPrefetcher } = await import('./track-prefetch');
 

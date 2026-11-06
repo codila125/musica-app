@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
 import type { Track } from '@/shared/types/track';
-import { originalFetch, resetFileSystem, trackCache } from './track-cache.test-support';
+import {
+  mockFileSystem,
+  originalFetch,
+  resetFileSystem,
+  trackCache,
+} from './track-cache.test-support';
+
+await mockFileSystem();
 
 const { useDownloads } = await import('@/features/offline/hooks/use-downloads');
 

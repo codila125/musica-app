@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 let savedText: string | null = null;
 
@@ -20,7 +21,7 @@ class MockFile {
   }
 }
 
-mock.module('expo-file-system', () => ({ File: MockFile, Paths: { document: {} } }));
+await mockModuleForFile('expo-file-system', () => ({ File: MockFile, Paths: { document: {} } }));
 
 const { getLocalFavoriteIds, setLocalFavoriteMembership } = await import(
   './device-collections.store'

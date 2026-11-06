@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
 import type { PlaylistSummary } from '@/shared/types/playlist';
@@ -18,10 +18,11 @@ const connections: Readonly<Record<string, JellyfinConnection | SubsonicConnecti
   },
 };
 
-mock.module('@/lib/secure-credentials', () => ({
+await mockModuleForFile('@/lib/secure-credentials', () => ({
   loadConnection: async (key: string) => connections[key] ?? null,
 }));
 
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
 
 const {

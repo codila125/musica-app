@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import * as playerHook from '@/features/player/hooks/use-player';
@@ -25,6 +25,11 @@ let downloadedTracks: readonly Track[] = [TRACK];
 
 const useDownloadsSpy = spyOn(downloadsHook, 'useDownloads');
 const playerControlsSpy = spyOn(playerHook, 'usePlayerControls');
+
+afterAll(() => {
+  useDownloadsSpy.mockRestore();
+  playerControlsSpy.mockRestore();
+});
 
 useDownloadsSpy.mockImplementation(() => ({
   downloadedTracks,

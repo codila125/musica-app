@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 let permissionGranted = false;
 let requestPermissionGranted = false;
@@ -7,7 +8,7 @@ let permissionError: Error | null = null;
 let requestPermissionError: Error | null = null;
 let audioAssetFetchCount = 0;
 
-mock.module('@/lib/media-library', () => ({
+await mockModuleForFile('@/lib/media-library', () => ({
   getAudioPermission: async (): Promise<boolean> => {
     if (permissionError !== null) throw permissionError;
     return permissionGranted;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { mockSecureStore } from '@/lib/secure-store.test-support';
 
-mockSecureStore();
+await mockSecureStore();
 
 const { savePlaybackSession } = await import('../playback-session.store');
 const { renderPlayer, setupPlayerWindowHarness } = await import('./player-window.test-support');

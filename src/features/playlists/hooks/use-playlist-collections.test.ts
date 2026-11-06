@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { PlaylistSummary } from '@/shared/types/playlist';
 
 const playlistSummaries: PlaylistSummary[] = [
@@ -13,7 +14,7 @@ let favoriteFetchCount = 0;
 let favorited: { source: string; trackId: string; isFavorite: boolean } | null = null;
 let deletedPlaylist: { source: string; playlistId: string } | null = null;
 
-mock.module('../remote-playlists.service', () => ({
+await mockModuleForFile('@/features/playlists/remote-playlists.service', () => ({
   fetchPlaylists: async (source: string) => {
     loadedSource = source;
     playlistFetchCount += 1;
@@ -36,7 +37,7 @@ mock.module('../remote-playlists.service', () => ({
   },
 }));
 
-mock.module('../device-collections.store', () => ({
+await mockModuleForFile('@/features/playlists/device-collections.store', () => ({
   getLocalFavoriteIds: () => localFavoriteIds,
   setLocalFavoriteMembership: (trackId: string, include: boolean) => {
     const nextIds = include

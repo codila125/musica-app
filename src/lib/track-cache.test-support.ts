@@ -1,4 +1,4 @@
-import { mock } from 'bun:test';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 let downloadCalls = 0;
 let holdDownload = false;
@@ -120,14 +120,17 @@ export class FakeFile {
   }
 }
 
-mock.module('expo-file-system', () => ({
-  Directory: FakeDirectory,
-  File: FakeFile,
-  Paths: {
-    cache: new FakeDirectory('file:///cache'),
-    document: new FakeDirectory('file:///documents'),
-  },
-}));
+/** Backs expo-file-system with the in-memory fakes for the calling test file. */
+export function mockFileSystem(): Promise<void> {
+  return mockModuleForFile('expo-file-system', () => ({
+    Directory: FakeDirectory,
+    File: FakeFile,
+    Paths: {
+      cache: new FakeDirectory('file:///cache'),
+      document: new FakeDirectory('file:///documents'),
+    },
+  }));
+}
 
 export const trackCacheTestState = {
   requestedUrls,

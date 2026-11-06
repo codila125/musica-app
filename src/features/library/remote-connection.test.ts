@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 const secureCredentials = { ...(await import('@/lib/secure-credentials')) };
 let savedConnections: Readonly<Record<string, unknown>> = {};
 
-mock.module('@/lib/secure-credentials', () => ({
+await mockModuleForFile('@/lib/secure-credentials', () => ({
   ...secureCredentials,
   loadConnection: async <C>(key: string): Promise<C | null> =>
     (savedConnections[key] as C | undefined) ?? null,

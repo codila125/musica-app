@@ -1,16 +1,17 @@
-import { afterAll, afterEach, describe, expect, it, mock } from 'bun:test';
+import { afterAll, afterEach, describe, expect, it } from 'bun:test';
 
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import * as secureCredentials from '@/lib/secure-credentials';
 import type { Track } from '@/shared/types/track';
 
 const savedConnections = new Map<string, unknown>();
 
 // Other files replace this module too, and Bun keeps module mocks for later files.
-mock.module('@/lib/secure-credentials', () => ({
+await mockModuleForFile('@/lib/secure-credentials', () => ({
   ...secureCredentials,
   loadConnection: async <C>(key: string): Promise<C | null> =>
     (savedConnections.get(key) as C | undefined) ?? null,

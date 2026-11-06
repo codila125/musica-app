@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 let storedValue: string | null = null;
 let deletedKeys: string[] = [];
 
-mock.module('expo-secure-store', () => ({
+await mockModuleForFile('expo-secure-store', () => ({
   getItemAsync: async (): Promise<string | null> => storedValue,
   setItemAsync: async (_key: string, value: string): Promise<void> => {
     storedValue = value;

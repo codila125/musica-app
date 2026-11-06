@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 
 import type { AudioAssetRecord } from '@/features/library/library.types';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 let audioAssets: readonly AudioAssetRecord[] = [];
 let savedConnection: unknown = null;
@@ -8,14 +9,14 @@ const originalFetch = globalThis.fetch;
 const mediaLibrary = { ...(await import('@/lib/media-library')) };
 const secureCredentials = { ...(await import('@/lib/secure-credentials')) };
 
-mock.module('@/lib/media-library', () => ({
+await mockModuleForFile('@/lib/media-library', () => ({
   ...mediaLibrary,
   fetchAudioAssetMetadata: async () => audioAssets,
   fetchAudioAssetsByIds: async (ids: readonly string[]) =>
     audioAssets.filter((asset) => ids.includes(asset.id)),
 }));
 
-mock.module('@/lib/secure-credentials', () => ({
+await mockModuleForFile('@/lib/secure-credentials', () => ({
   ...secureCredentials,
   loadConnection: async <C>(): Promise<C | null> => savedConnection as C | null,
 }));

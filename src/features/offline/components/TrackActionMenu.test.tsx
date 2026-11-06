@@ -1,8 +1,8 @@
-import { describe, expect, it, mock } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Children, isValidElement, type ReactElement, type ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { Track } from '@/shared/types/track';
 
 type MenuAction = {
@@ -17,7 +17,7 @@ type MenuViewProps = {
   readonly onPressAction?: (event: { readonly nativeEvent: { readonly event: string } }) => void;
 };
 
-mock.module('@expo/ui/community/menu', () => ({
+await mockModuleForFile('@expo/ui/community/menu', () => ({
   MenuView({ actions, children, onPressAction }: MenuViewProps): ReactElement {
     const [isOpen, setIsOpen] = useState(false);
     const trigger = Children.only(children);

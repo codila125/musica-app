@@ -35,6 +35,7 @@ function MockLabel({ children }: NativeTabsProps): ReactElement {
 const Trigger = Object.assign(MockTrigger, { Icon: MockIcon, Label: MockLabel });
 const NativeTabs = Object.assign(MockNativeTabs, { Trigger });
 
+// The real module cannot load under Bun, so there is nothing to restore after this file.
 mock.module('expo-router/native-tabs', () => ({ NativeTabs }));
 
 const { AppTabs } = await import('./AppTabs');

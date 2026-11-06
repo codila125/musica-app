@@ -1,7 +1,7 @@
-import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { AppState, type AppStateStatus } from 'react-native';
-
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { MusicSource } from '../library.types';
 
 let audioPermission = true;
@@ -12,22 +12,22 @@ let sourceAvailabilityListener: (() => void) | null = null;
 let appStateListener: ((state: AppStateStatus) => void) | null = null;
 let appStateRemoveCount = 0;
 
-mock.module('@/features/jellyfin/jellyfin.adapter', () => ({
+await mockModuleForFile('@/features/jellyfin/jellyfin.adapter', () => ({
   jellyfinAdapter: { storageKey: 'jellyfin.connection' },
 }));
 
-mock.module('@/features/subsonic/subsonic.adapter', () => ({
+await mockModuleForFile('@/features/subsonic/subsonic.adapter', () => ({
   subsonicAdapter: { storageKey: 'subsonic.connection' },
 }));
 
-mock.module('@/lib/media-library', () => ({
+await mockModuleForFile('@/lib/media-library', () => ({
   getAudioPermission: async (): Promise<boolean> => {
     if (audioPermissionError !== null) throw audioPermissionError;
     return audioPermission;
   },
 }));
 
-mock.module('@/lib/secure-credentials', () => ({
+await mockModuleForFile('@/lib/secure-credentials', () => ({
   loadConnection: async <Connection>(storageKey: string): Promise<Connection | null> => {
     const error = connectionErrors.get(storageKey);
     if (error) throw error;
@@ -35,7 +35,7 @@ mock.module('@/lib/secure-credentials', () => ({
   },
 }));
 
-mock.module('@/shared/source-availability-events', () => ({
+await mockModuleForFile('@/shared/source-availability-events', () => ({
   subscribeToSourceAvailability: (listener: () => void): (() => void) => {
     sourceAvailabilityListener = listener;
     return () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { mockSecureStore } from '@/lib/secure-store.test-support';
 
-mockSecureStore();
+await mockSecureStore();
 
 const { loadPlaybackSession, savePlaybackSession } = await import('./playback-session.store');
 

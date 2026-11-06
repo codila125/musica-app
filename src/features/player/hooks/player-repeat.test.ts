@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import {
@@ -8,6 +8,7 @@ import {
   makeFakeAudioPlaylist,
   spyOnAudioPlaylist,
 } from '@/lib/audio-playlist.test-support';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { Track } from '@/shared/types/track';
 import type { PlaybackMode } from '../player.service';
 
@@ -15,14 +16,14 @@ let savedPlaybackMode: PlaybackMode = 'normal';
 let audioStatus: AudioPlaylistStatus;
 let publishStatus: (status: AudioPlaylistStatus) => void = () => {};
 
-mock.module('../playback-preferences.store', () => ({
+await mockModuleForFile('@/features/player/playback-preferences.store', () => ({
   loadPlaybackMode: async (): Promise<PlaybackMode> => savedPlaybackMode,
   savePlaybackMode: async (_scope: string, mode: PlaybackMode): Promise<void> => {
     savedPlaybackMode = mode;
   },
 }));
 
-mock.module('@/lib/track-cache', () => ({
+await mockModuleForFile('@/lib/track-cache', () => ({
   cachedUri: (_track: Track): null => null,
   cacheTrack: async (_track: Track): Promise<null> => null,
   markCachedTrackActive: (_track: Track | null): void => {},

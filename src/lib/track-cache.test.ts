@@ -5,11 +5,14 @@ import type { Track } from '@/shared/types/track';
 import {
   FakeFile,
   fakeFiles,
+  mockFileSystem,
   originalFetch,
   resetFileSystem,
   trackCache,
   trackCacheTestState,
 } from './track-cache.test-support';
+
+await mockFileSystem();
 
 const {
   cacheTrack,

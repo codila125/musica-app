@@ -1,9 +1,10 @@
-import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 
 import * as activeSourceHook from '@/features/library/hooks/use-active-music-source';
 import type { MusicSource } from '@/features/library/library.types';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { PlaylistSummary } from '@/shared/types/playlist';
 import * as collectionsHook from './hooks/use-playlist-collections';
 import type { PlaylistCollectionRoute } from './playlist.types';
@@ -65,7 +66,7 @@ function MockNativeHost({ children }: { readonly children?: ReactNode }): ReactE
   return <>{children}</>;
 }
 
-mock.module('@expo/ui', () => ({ Button: MockNativeButton, Host: MockNativeHost }));
+await mockModuleForFile('@expo/ui', () => ({ Button: MockNativeButton, Host: MockNativeHost }));
 
 const activeSourceSpy = spyOn(activeSourceHook, 'useActiveMusicSource');
 const collectionsSpy = spyOn(collectionsHook, 'usePlaylistCollections');

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import type { Track } from '@/shared/types/track';
-import { resetFileSystem, trackCache, trackCacheTestState } from './track-cache.test-support';
+import {
+  mockFileSystem,
+  resetFileSystem,
+  trackCache,
+  trackCacheTestState,
+} from './track-cache.test-support';
+
+await mockFileSystem();
 
 function makeTrack(id: string): Track {
   return {

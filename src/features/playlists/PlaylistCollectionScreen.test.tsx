@@ -67,6 +67,7 @@ beforeEach(() => {
 });
 
 afterAll(() => {
+  downloadsSpy.mockRestore();
   collectionsSpy.mockRestore();
   fetchPlaylistTracksSpy.mockRestore();
   fetchFavoriteTracksSpy.mockRestore();

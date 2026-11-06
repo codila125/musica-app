@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
-
+import { beforeEach, describe, expect, it } from 'bun:test';
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
 let invalidValue: string | null = null;
 const storedValues = new Map<string, string>();
 
-mock.module('expo-secure-store', () => ({
+await mockModuleForFile('expo-secure-store', () => ({
   getItemAsync: async (key: string): Promise<string | null> =>
     invalidValue ?? storedValues.get(key) ?? null,
   setItemAsync: async (key: string, value: string): Promise<void> => {

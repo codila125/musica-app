@@ -1,6 +1,6 @@
-import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
-
+import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { MusicSource } from '../library.types';
 import * as availableSourcesHook from './use-available-sources';
 
@@ -11,7 +11,7 @@ let loadError: Error | null = null;
 let saveError: Error | null = null;
 let loadCalls = 0;
 
-mock.module('../active-source.store', () => ({
+await mockModuleForFile('@/features/library/active-source.store', () => ({
   loadActiveSource: async (): Promise<MusicSource | null> => {
     loadCalls += 1;
     if (loadError !== null) throw loadError;

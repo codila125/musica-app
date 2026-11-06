@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 
 let isFocused = false;
 
+// The real module cannot load under Bun, so there is nothing to restore after this file.
 mock.module('expo-router', () => ({
   useIsFocused: () => isFocused,
 }));

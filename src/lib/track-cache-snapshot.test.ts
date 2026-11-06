@@ -2,7 +2,15 @@ import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { Track } from '@/shared/types/track';
-import { FakeFile, originalFetch, resetFileSystem, trackCache } from './track-cache.test-support';
+import {
+  FakeFile,
+  mockFileSystem,
+  originalFetch,
+  resetFileSystem,
+  trackCache,
+} from './track-cache.test-support';
+
+await mockFileSystem();
 
 const { useDownloads } = await import('@/features/offline/hooks/use-downloads');
 const TRACK: Track = {
