@@ -68,18 +68,19 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
   };
   // Lives with the controls so a new playlist instance starts inactive.
   let lockScreen: LockScreenState = { status: 'inactive' };
-  // Never read `playlist.loop`: in expo-audio 58.0.10 its Android getter skips runOnMain and
-  // throws "Player is accessed on the wrong thread". New playlists start at 'none'.
+  // Never read `playlist.loop`: in expo-audio 58.0.10-58.0.11 its Android getter skips runOnMain
+  // and throws "Player is accessed on the wrong thread". New playlists start at 'none'.
   let loopMode: AudioPlaylistLoopMode = 'none';
   let lastMetadata: LockScreenMetadata | null = null;
   // The native item count, and the count the active media session last cached.
   let nativeCount = 0;
   let activatedCount = 0;
 
-  // expo-audio 58.0.10 wraps the session's player listener so only metadata events reach it; a
-  // connected media3 controller therefore keeps the timeline it saw at connect. Re-activating is
-  // the only JS-side way to hand it a longer timeline, and it drops the shade card while the
-  // session rebuilds, so the player keeps native moves inside the loaded timeline (ADR-9).
+  // expo-audio 58.0.10-58.0.11 wraps the session's player listener so only metadata events reach
+  // it; a connected media3 controller therefore keeps the timeline it saw at connect.
+  // Re-activating is the only JS-side way to hand it a longer timeline, and it drops the shade
+  // card while the session rebuilds, so the player keeps native moves inside the loaded timeline
+  // (ADR-9).
   const activateLockScreen = (metadata: LockScreenMetadata): void => {
     playlist.setActiveForLockScreen(true, metadata, LOCK_SCREEN_OPTIONS);
     lockScreen = { status: 'active' };
