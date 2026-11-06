@@ -18,6 +18,7 @@ import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
 import { shuffle } from '@/shared/utils/shuffle';
 import { useLockScreenResync } from './hooks/use-lock-screen-resync';
+import { usePlaybackSession } from './hooks/use-playback-session';
 import { usePlaylistWindow } from './hooks/use-playlist-window';
 import { useQueueContinuation } from './hooks/use-queue-continuation';
 import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
@@ -296,6 +297,15 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [playlist],
   );
 
+  const restoreTrack = useCallback(
+    (track: Track, sourceKey: PlayerSourceKey, positionSeconds: number): void => {
+      setPlayingTrack(track, sourceKey);
+      loadTrack(track, { autoplay: false });
+      seekTo(positionSeconds);
+    },
+    [loadTrack, seekTo, setPlayingTrack],
+  );
+
   const toggleCurrentTrack = useCallback((): void => {
     const currentTrack = currentTrackRef.current;
     if (currentTrack === null) return;
@@ -343,6 +353,15 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   useEffect(() => {
     playlist.setRepeatsCurrent(isRepeatingCurrent);
   }, [isRepeatingCurrent, playlist]);
+
+  usePlaybackSession({
+    currentTrack,
+    currentSourceKey: currentSourceKeyRef.current,
+    currentTime: status.currentTime,
+    isPlaying: status.isPlaying,
+    queues,
+    restoreTrack,
+  });
 
   useLockScreenResync({
     refreshLockScreen: playlist.refreshLockScreen,
