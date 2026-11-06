@@ -19,7 +19,7 @@ function streamUrl(connection: JellyfinConnection, itemId: string): string {
   return `${connection.serverUrl}/Audio/${itemId}/stream?${query.toString()}`;
 }
 
-function artworkUrl(connection: JellyfinConnection, itemId: string): string {
+export function artworkUrl(connection: JellyfinConnection, itemId: string): string {
   return `${connection.serverUrl}/Items/${itemId}/Images/Primary?fillHeight=${COVER_ART_SIZE}&fillWidth=${COVER_ART_SIZE}&ApiKey=${connection.token}`;
 }
 
@@ -31,7 +31,7 @@ function lyricsUrl(connection: JellyfinConnection, itemId: string): string {
   return `${connection.serverUrl}/Audio/${itemId}/Lyrics?${query.toString()}`;
 }
 
-function hasPrimaryImage(item: Record<string, unknown>): boolean {
+export function hasPrimaryImage(item: Record<string, unknown>): boolean {
   const tags = item.ImageTags;
   return typeof tags === 'object' && tags !== null && 'Primary' in tags;
 }
@@ -70,25 +70,8 @@ function toTrack(item: Record<string, unknown>, connection: JellyfinConnection):
   };
 }
 
-export function parseItemsResponse(
-  payload: unknown,
-  connection: JellyfinConnection,
-): ParseResult<readonly Track[]> {
-  if (typeof payload !== 'object' || payload === null) {
-    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
-  }
-  const items = (payload as Record<string, unknown>).Items;
-  if (!Array.isArray(items)) {
-    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
-  }
-  const tracks = items
-    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
-    .map((item) => toTrack(item, connection))
-    .filter((track): track is Track => track !== null);
-  return { ok: true, value: tracks };
-}
-
-export function parseItemIdsResponse(payload: unknown): ParseResult<readonly string[]> {
+/** The object entries of an item listing's `Items` array. */
+export function readItemRecords(payload: unknown): ParseResult<readonly Record<string, unknown>[]> {
   if (typeof payload !== 'object' || payload === null) {
     return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
   }
@@ -98,11 +81,32 @@ export function parseItemIdsResponse(payload: unknown): ParseResult<readonly str
   }
   return {
     ok: true,
-    value: items.flatMap((item): string[] => {
-      if (typeof item !== 'object' || item === null) return [];
-      const record = item as Record<string, unknown>;
-      return typeof record.Id === 'string' && typeof record.Name === 'string' ? [record.Id] : [];
-    }),
+    value: items.filter(
+      (item): item is Record<string, unknown> => typeof item === 'object' && item !== null,
+    ),
+  };
+}
+
+export function parseItemsResponse(
+  payload: unknown,
+  connection: JellyfinConnection,
+): ParseResult<readonly Track[]> {
+  const records = readItemRecords(payload);
+  if (!records.ok) return records;
+  const tracks = records.value
+    .map((item) => toTrack(item, connection))
+    .filter((track): track is Track => track !== null);
+  return { ok: true, value: tracks };
+}
+
+export function parseItemIdsResponse(payload: unknown): ParseResult<readonly string[]> {
+  const records = readItemRecords(payload);
+  if (!records.ok) return records;
+  return {
+    ok: true,
+    value: records.value.flatMap((record): string[] =>
+      typeof record.Id === 'string' && typeof record.Name === 'string' ? [record.Id] : [],
+    ),
   };
 }
 
@@ -152,18 +156,11 @@ export function parseCountResponse(payload: unknown): ParseResult<number> {
 }
 
 export function parsePlaylistsResponse(payload: unknown): ParseResult<readonly PlaylistSummary[]> {
-  if (typeof payload !== 'object' || payload === null) {
-    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
-  }
-  const items = (payload as Record<string, unknown>).Items;
-  if (!Array.isArray(items)) {
-    return { ok: false, error: RemoteSourceMessage.unexpectedResponse };
-  }
+  const records = readItemRecords(payload);
+  if (!records.ok) return records;
   return {
     ok: true,
-    value: items.flatMap((item): PlaylistSummary[] => {
-      if (typeof item !== 'object' || item === null) return [];
-      const record = item as Record<string, unknown>;
+    value: records.value.flatMap((record): PlaylistSummary[] => {
       if (typeof record.Id !== 'string' || typeof record.Name !== 'string') return [];
       return [
         {

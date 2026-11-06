@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-
+import { connectionAuth, requestSubsonic } from '@/features/subsonic/subsonic.request';
 import {
   buildAuthParams,
   parsePingResponse,
@@ -28,35 +28,6 @@ export async function createAuth(password: string): Promise<{ salt: string; toke
   const salt = toHex(Crypto.getRandomBytes(8));
   const token = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.MD5, password + salt);
   return { salt, token };
-}
-
-async function requestSubsonic<T>(
-  serverUrl: string,
-  method: string,
-  auth: { readonly username: string; readonly token: string; readonly salt: string },
-  query: Readonly<Record<string, string>>,
-  parse: (payload: unknown) => ParseResult<T>,
-  signal?: AbortSignal,
-): Promise<ParseResult<T>> {
-  const params = new URLSearchParams(buildAuthParams(auth));
-  for (const [key, value] of Object.entries(query)) params.set(key, value);
-  try {
-    const response = await fetch(`${serverUrl}/rest/${method}.view?${params.toString()}`, {
-      signal,
-    });
-    if (!response.ok) return { ok: false, error: RemoteSourceMessage.invalidSession };
-    return parse(await readJson(response));
-  } catch {
-    return { ok: false, error: RemoteSourceMessage.unreachable };
-  }
-}
-
-function connectionAuth(connection: SubsonicConnection) {
-  return {
-    username: connection.username,
-    token: connection.token,
-    salt: connection.salt,
-  };
 }
 
 export async function ping(

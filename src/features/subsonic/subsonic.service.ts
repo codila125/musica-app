@@ -22,7 +22,7 @@ export function buildAuthParams(auth: { username: string; token: string; salt: s
   return params.toString();
 }
 
-function readResponse(payload: unknown): Record<string, unknown> | null {
+export function readResponse(payload: unknown): Record<string, unknown> | null {
   if (typeof payload !== 'object' || payload === null) {
     return null;
   }
@@ -62,7 +62,7 @@ function streamUrl(connection: SubsonicConnection, songId: string): string {
   return `${connection.serverUrl}/rest/stream.view?id=${encodeURIComponent(songId)}&${auth}`;
 }
 
-function coverArtUrl(connection: SubsonicConnection, coverArtId: string): string {
+export function coverArtUrl(connection: SubsonicConnection, coverArtId: string): string {
   const auth = buildAuthParams({
     username: connection.username,
     token: connection.token,
@@ -122,7 +122,7 @@ function toTrack(
   };
 }
 
-function recordsFrom(value: unknown): readonly Record<string, unknown>[] | null {
+export function recordsFrom(value: unknown): readonly Record<string, unknown>[] | null {
   if (value === undefined) return [];
   if (Array.isArray(value)) {
     return value.filter(
@@ -132,7 +132,7 @@ function recordsFrom(value: unknown): readonly Record<string, unknown>[] | null 
   return typeof value === 'object' && value !== null ? [value as Record<string, unknown>] : null;
 }
 
-function parseTrackRecords(
+export function parseTrackRecords(
   value: unknown,
   connection: SubsonicConnection,
   withPlaylistIndex = false,

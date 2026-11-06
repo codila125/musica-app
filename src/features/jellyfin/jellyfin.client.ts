@@ -1,3 +1,4 @@
+import { requestJellyfin } from '@/features/jellyfin/jellyfin.request';
 import {
   buildAuthHeader,
   parseAuthResponse,
@@ -206,25 +207,17 @@ export function fetchRandomItems(
   return requestItems(connection, params);
 }
 
-async function requestItems(
+function requestItems(
   connection: JellyfinConnection,
   params: URLSearchParams,
   signal?: AbortSignal,
 ): Promise<ParseResult<readonly Track[]>> {
-  try {
-    const response = await fetch(`${connection.serverUrl}/Items?${params.toString()}`, {
-      signal,
-      headers: {
-        Authorization: buildAuthHeader({ deviceId: connection.deviceId, token: connection.token }),
-      },
-    });
-    if (!response.ok) {
-      return { ok: false, error: RemoteSourceMessage.invalidSession };
-    }
-    return parseItemsResponse(await readJson(response), connection);
-  } catch {
-    return { ok: false, error: RemoteSourceMessage.unreachable };
-  }
+  return requestJellyfin(connection, {
+    path: '/Items',
+    params,
+    parse: (payload) => parseItemsResponse(payload, connection),
+    signal,
+  });
 }
 
 export function fetchPlaylists(
