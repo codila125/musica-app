@@ -16,6 +16,25 @@ describe('native app configuration', () => {
     expect(appConfig.name).toBe('musica');
   });
 
+  it('identifies the app under the owned psbaral.com.np domain on both platforms', () => {
+    // Given the Expo app configuration
+
+    // When the store identifiers are inspected
+
+    // Then iOS and Android share the reverse-domain identifier
+    expect(appConfig.ios?.bundleIdentifier).toBe('np.com.psbaral.musica');
+    expect(appConfig.android?.package).toBe('np.com.psbaral.musica');
+  });
+
+  it('builds production as an app bundle for Google Play', () => {
+    // Given the EAS build configuration
+
+    // When the production Android build type is inspected
+
+    // Then it produces the AAB that Google Play requires
+    expect(easConfig.build.production.android.buildType).toBe('app-bundle');
+  });
+
   it('takes the app version from package.json', () => {
     // Given the version recorded in package.json
 

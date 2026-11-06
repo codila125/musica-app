@@ -19,6 +19,8 @@ const FONT_WEIGHTS = [
 const FONT_PATHS = FONT_WEIGHTS.map(({ file }) => `${FONT_DIRECTORY}/${file}`);
 
 const EAS_PROJECT_ID = '33d08153-c33e-4b7f-b47b-ec8f03618c05';
+// Reverse of the owned psbaral.com.np domain; permanent once published to a store.
+const APP_IDENTIFIER = 'np.com.psbaral.musica';
 
 function iconPath(name: string, file: string): string {
   return `./assets/images/icons/${name}/${file}.png`;
@@ -47,7 +49,7 @@ const config: ExpoConfig = {
       NSLocalNetworkUsageDescription:
         'Musica connects to Jellyfin and Subsonic servers on your local network.',
     },
-    bundleIdentifier: 'com.anonymous.musicaapp',
+    bundleIdentifier: APP_IDENTIFIER,
   },
   android: {
     adaptiveIcon: {
@@ -56,7 +58,7 @@ const config: ExpoConfig = {
       monochromeImage: iconPath(APP_ICON.name, 'android-icon-monochrome'),
     },
     predictiveBackGestureEnabled: false,
-    package: 'com.anonymous.musicaapp',
+    package: APP_IDENTIFIER,
     permissions: [
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
