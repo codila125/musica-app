@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'bun:test';
+import { act, renderHook, waitFor } from '@testing-library/react';
+
+import { type PageLoader, usePagedList } from './use-paged-list';
+
+const PAGE_SIZE = 2;
+const LOAD_ERROR = 'Could not load.';
+
+function makeLoader(items: readonly string[]): PageLoader<string> {
+  return async ({ offset, limit }) => items.slice(offset, offset + limit);
+}
+
+function renderList(loader: PageLoader<string> | null) {
+  return renderHook(
+    ({ load }: { load: PageLoader<string> | null }) =>
+      usePagedList(load, { pageSize: PAGE_SIZE, errorMessage: LOAD_ERROR }),
+    { initialProps: { load: loader } },
+  );
+}
+
+describe('usePagedList', () => {
+  it('loads the first page', async () => {
+    // Given a loader with three items
+    const { result } = renderList(makeLoader(['a', 'b', 'c']));
+
+    // When the first page settles
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    // Then the first full page is shown and more are expected
+    expect(result.current.items).toEqual(['a', 'b']);
+    expect(result.current.hasMore).toBe(true);
+  });
+
+  it('appends the next page and stops after a short page', async () => {
+    // Given the first page of three items has loaded
+    const { result } = renderList(makeLoader(['a', 'b', 'c']));
+    await waitFor(() => expect(result.current.items).toEqual(['a', 'b']));
+
+    // When the next page is requested
+    act(() => result.current.loadMore());
+
+    // Then the remaining item is appended and paging ends
+    await waitFor(() => expect(result.current.items).toEqual(['a', 'b', 'c']));
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('stays idle without a loader', () => {
+    // Given no loader
+
+    // When the list renders
+    const { result } = renderList(null);
+
+    // Then nothing loads
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.items).toEqual([]);
+  });
+
+  it('shows the error message and recovers after a retry', async () => {
+    // Given a loader that fails once
+    let calls = 0;
+    const { result } = renderList(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('offline');
+      return ['a'];
+    });
+    await waitFor(() => expect(result.current.error).toBe(LOAD_ERROR));
+
+    // When the load is retried
+    act(() => result.current.retry());
+
+    // Then the error clears and the item loads
+    await waitFor(() => expect(result.current.items).toEqual(['a']));
+    expect(result.current.error).toBeNull();
+  });
+
+  it('aborts the running request and drops its result when the loader changes', async () => {
+    // Given a first loader whose page never settles until released
+    let release: (items: readonly string[]) => void = () => {};
+    let firstSignal: AbortSignal | undefined;
+    const { result, rerender } = renderList(({ signal }) => {
+      firstSignal = signal;
+      return new Promise((resolve) => {
+        release = resolve;
+      });
+    });
+
+    // When a new loader replaces it and the old page then resolves
+    rerender({ load: makeLoader(['new']) });
+    await waitFor(() => expect(result.current.items).toEqual(['new']));
+    release(['stale']);
+
+    // Then the first request was aborted and its page is ignored
+    expect(firstSignal?.aborted).toBe(true);
+    await waitFor(() => expect(result.current.items).toEqual(['new']));
+  });
+});
