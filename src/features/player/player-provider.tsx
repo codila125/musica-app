@@ -13,6 +13,7 @@ import {
 
 import { usePlayReporting } from '@/features/play-reporting/hooks/use-play-reporting';
 import { reportPlay } from '@/features/play-reporting/play-report.service';
+import { useSleepTimerEnforcement } from '@/features/sleep-timer/hooks/use-sleep-timer-enforcement';
 import { useAudioPlaylistController } from '@/lib/audio-playlist';
 import { cachedUri, markCachedTrackActive } from '@/lib/track-cache';
 import { createTrackPrefetcher } from '@/lib/track-prefetch';
@@ -414,9 +415,14 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
 
   usePlayReporting({ currentTrack, ...progress, reportPlay });
 
+  const sleepFadeFactor = useSleepTimerEnforcement({
+    isPlaying: status.isPlaying,
+    ...progress,
+    pause: playlist.pause,
+  });
   usePlaybackVolume({
     gainDb: currentTrack?.gainDb,
-    fadeFactor: 1,
+    fadeFactor: sleepFadeFactor,
     setVolume: playlist.setVolume,
   });
 

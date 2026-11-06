@@ -19,6 +19,8 @@ export type PlayerWindowHarness = {
   readonly fake: FakeAudioPlaylist;
   /** Publishes a native status reporting that the current item finished. */
   readonly finishTrack: () => void;
+  /** Publishes a native status with `overrides` over the defaults. */
+  readonly publishStatus: (overrides: Partial<AudioPlaylistStatus>) => void;
   readonly callMethods: () => readonly string[];
 };
 
@@ -49,6 +51,7 @@ export function setupPlayerWindowHarness(): PlayerWindowHarness {
     },
     finishTrack: () =>
       act(() => publishStatus(makeAudioPlaylistStatus({ didJustFinish: true, currentTime: 1 }))),
+    publishStatus: (overrides) => act(() => publishStatus(makeAudioPlaylistStatus(overrides))),
     callMethods: () => fake.calls.map((call) => call.method),
   };
 }

@@ -1,48 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { Children, isValidElement, type ReactElement, type ReactNode, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { mockModuleForFile } from '@/lib/mock-module.test-support';
+import { mockMenuView } from '@/lib/menu-view.test-support';
 import type { Track } from '@/shared/types/track';
 
-type MenuAction = {
-  readonly id?: string;
-  readonly title: string;
-  readonly attributes?: { readonly disabled?: boolean };
-};
-
-type MenuViewProps = {
-  readonly actions: readonly MenuAction[];
-  readonly children?: ReactNode;
-  readonly onPressAction?: (event: { readonly nativeEvent: { readonly event: string } }) => void;
-};
-
-await mockModuleForFile('@expo/ui/community/menu', () => ({
-  MenuView({ actions, children, onPressAction }: MenuViewProps): ReactElement {
-    const [isOpen, setIsOpen] = useState(false);
-    const trigger = Children.only(children);
-    const isInteractiveTrigger = isValidElement(trigger) && trigger.type === Pressable;
-
-    return (
-      <View>
-        <Pressable onPress={() => !isInteractiveTrigger && setIsOpen(true)}>{trigger}</Pressable>
-        {isOpen
-          ? actions.map((action) => (
-              <Pressable
-                key={action.id ?? action.title}
-                disabled={action.attributes?.disabled}
-                onPress={() =>
-                  onPressAction?.({ nativeEvent: { event: action.id ?? action.title } })
-                }
-              >
-                <Text>{action.title}</Text>
-              </Pressable>
-            ))
-          : null}
-      </View>
-    );
-  },
-}));
+await mockMenuView();
 
 const { TrackActionMenu } = await import('./TrackActionMenu');
 

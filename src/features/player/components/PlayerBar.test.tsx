@@ -63,8 +63,6 @@ describe('PlayerBar', () => {
     expect(topControls.contains(lyricsToggle)).toBe(true);
     expect(topControls.contains(shuffleButton)).toBe(true);
     expect(Array.from(topControls.children).indexOf(lyricsToggle)).toBe(1);
-    expect(getComputedStyle(topControls.children[0]).width).toBe('28px');
-    expect(getComputedStyle(topControls.children[2]).width).toBe('28px');
     expect(getComputedStyle(shuffleButton).width).toBe('28px');
     expect(getComputedStyle(shuffleButton).height).toBe('28px');
     expect(getComputedStyle(screen.getByTestId('shuffle-icon')).width).toBe('28px');

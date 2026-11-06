@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { DownloadButton } from '@/features/offline/components/DownloadButton';
 import type { TrackDownloadAction } from '@/features/offline/offline.types';
 import { useTrackLyrics } from '@/features/player/hooks/use-track-lyrics';
+import { SleepTimerButton } from '@/features/sleep-timer/components/SleepTimerButton';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { useTheme } from '@/shared/hooks/use-theme';
@@ -140,31 +141,31 @@ export function PlayerBar({
       glassEffectStyle="regular"
     >
       <View testID="player-top-controls" style={styles.topControls}>
-        {isLiked !== undefined && onPressLike ? (
-          <Pressable
-            testID="like-button"
-            onPress={onPressLike}
-            hitSlop={Spacing.two}
-            accessibilityRole="button"
-            accessibilityLabel={isLiked ? 'Unlike track' : 'Like track'}
-            accessibilityState={{ checked: isLiked }}
-            style={styles.topControlAction}
-          >
-            <SymbolView
-              testID="like-icon"
-              name={{
-                ios: isLiked ? 'heart.fill' : 'heart',
-                android: isLiked ? 'favorite' : 'favorite_border',
-                web: isLiked ? 'favorite' : 'favorite_border',
-              }}
-              size={SHUFFLE_BUTTON_SIZE}
-              style={styles.likeIcon}
-              tintColor={isLiked ? theme.liked : theme.textSecondary}
-            />
-          </Pressable>
-        ) : (
-          <View style={styles.topControlSpacer} />
-        )}
+        <View style={styles.leadingControls}>
+          {isLiked !== undefined && onPressLike ? (
+            <Pressable
+              testID="like-button"
+              onPress={onPressLike}
+              hitSlop={Spacing.two}
+              accessibilityRole="button"
+              accessibilityLabel={isLiked ? 'Unlike track' : 'Like track'}
+              accessibilityState={{ checked: isLiked }}
+              style={styles.topControlAction}
+            >
+              <SymbolView
+                testID="like-icon"
+                name={{
+                  ios: isLiked ? 'heart.fill' : 'heart',
+                  android: isLiked ? 'favorite' : 'favorite_border',
+                  web: isLiked ? 'favorite' : 'favorite_border',
+                }}
+                size={SHUFFLE_BUTTON_SIZE}
+                style={styles.likeIcon}
+                tintColor={isLiked ? theme.liked : theme.textSecondary}
+              />
+            </Pressable>
+          ) : null}
+        </View>
         <Pressable
           testID="lyrics-toggle"
           onPress={() => setExpandedPanel((panel) => (panel === null ? 'lyrics' : null))}
@@ -190,11 +191,12 @@ export function PlayerBar({
             tintColor={theme.text}
           />
         </Pressable>
-        {playbackMode !== undefined && onPressPlaybackMode ? (
-          <ShuffleButton playbackMode={playbackMode} onPress={onPressPlaybackMode} />
-        ) : (
-          <View style={styles.topControlSpacer} />
-        )}
+        <View style={styles.trailingControls}>
+          <SleepTimerButton />
+          {playbackMode !== undefined && onPressPlaybackMode ? (
+            <ShuffleButton playbackMode={playbackMode} onPress={onPressPlaybackMode} />
+          ) : null}
+        </View>
       </View>
       {expandedContent}
       <View style={styles.content}>
@@ -323,9 +325,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  topControlSpacer: {
-    width: SHUFFLE_BUTTON_SIZE,
-    height: ControlButtonSize,
+  // Equal flexible sides keep the lyrics arrow centred whatever each side holds.
+  leadingControls: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+  },
+  trailingControls: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: Spacing.three,
   },
   topControlAction: {
     width: SHUFFLE_BUTTON_SIZE,

@@ -45,9 +45,9 @@ describe('PlayerBar like control', () => {
     fireEvent.click(likeButton);
 
     // Then like is opposite shuffle, sized like a player action, and invokes its handler
-    expect(Array.from(topControls.children).indexOf(likeButton)).toBe(0);
+    expect(topControls.children[0]?.contains(likeButton)).toBe(true);
     expect(Array.from(topControls.children).indexOf(lyricsToggle)).toBe(1);
-    expect(Array.from(topControls.children).indexOf(shuffleButton)).toBe(2);
+    expect(topControls.children[2]?.contains(shuffleButton)).toBe(true);
     expect(getComputedStyle(likeButton).width).toBe('28px');
     expect(getComputedStyle(likeButton).height).toBe('28px');
     expect(likeCount).toBe(1);
