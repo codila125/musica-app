@@ -332,3 +332,15 @@ export function setTrackFavorite(
     { userId: connection.userId },
   );
 }
+
+/** Marks a heard track played, which updates its play count and last-played date. */
+export function markTrackPlayed(
+  connection: JellyfinConnection,
+  trackId: string,
+  playedAtMs: number,
+): Promise<ParseResult<true>> {
+  return mutateCollection(connection, `/UserPlayedItems/${encodeURIComponent(trackId)}`, 'POST', {
+    userId: connection.userId,
+    datePlayed: new Date(playedAtMs).toISOString(),
+  });
+}

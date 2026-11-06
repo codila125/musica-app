@@ -241,3 +241,18 @@ export function setTrackFavorite(
     parsePingResponse,
   );
 }
+
+/** Submits a heard track, which updates its play count and relays it to Last.fm when set up. */
+export function scrobbleTrack(
+  connection: SubsonicConnection,
+  trackId: string,
+  playedAtMs: number,
+): Promise<ParseResult<true>> {
+  return requestSubsonic(
+    connection.serverUrl,
+    'scrobble',
+    connectionAuth(connection),
+    { id: trackId, time: String(playedAtMs), submission: 'true' },
+    parsePingResponse,
+  );
+}

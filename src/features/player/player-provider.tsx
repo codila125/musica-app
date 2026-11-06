@@ -11,6 +11,8 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import { usePlayReporting } from '@/features/play-reporting/hooks/use-play-reporting';
+import { reportPlay } from '@/features/play-reporting/play-report.service';
 import { useAudioPlaylistController } from '@/lib/audio-playlist';
 import { cachedUri, markCachedTrackActive } from '@/lib/track-cache';
 import { createTrackPrefetcher } from '@/lib/track-prefetch';
@@ -462,6 +464,8 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     }),
     [currentTrack, status.currentTime, status.duration],
   );
+
+  usePlayReporting({ currentTrack, ...progress, reportPlay });
 
   return (
     <PlayerContext.Provider value={controls}>

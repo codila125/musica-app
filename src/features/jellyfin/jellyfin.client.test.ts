@@ -15,6 +15,7 @@ import {
   fetchPlaylists,
   fetchPlaylistTracks,
   fetchRandomItems,
+  markTrackPlayed,
   removeTrackFromPlaylist,
   setTrackFavorite,
 } from './jellyfin.client';
@@ -462,5 +463,22 @@ describe('fetchRandomItems', () => {
 
     // Then the session error is returned
     expect(result).toEqual({ ok: false, error: RemoteSourceMessage.invalidSession });
+  });
+});
+
+describe('markTrackPlayed', () => {
+  it('marks the item played for the connected user at the time it was heard', async () => {
+    // Given the server accepts the update
+    respondWithCapturedUrl(new Response('', { status: 200 }));
+
+    // When a play heard at a known time is reported
+    await markTrackPlayed(makeConnection(), 'track-1', Date.UTC(2026, 10, 6, 12));
+
+    // Then the played-item endpoint receives a POST for that user and time
+    const url = new URL(requestedUrl);
+    expect(url.pathname).toBe('/UserPlayedItems/track-1');
+    expect(url.searchParams.get('userId')).toBe('user-1');
+    expect(url.searchParams.get('datePlayed')).toBe('2026-11-06T12:00:00.000Z');
+    expect(requestedInit?.method).toBe('POST');
   });
 });

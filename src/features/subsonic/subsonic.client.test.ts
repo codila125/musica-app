@@ -15,6 +15,7 @@ import {
   fetchSongs,
   ping,
   removeTrackFromPlaylist,
+  scrobbleTrack,
   setTrackFavorite,
 } from './subsonic.client';
 
@@ -434,5 +435,25 @@ describe('fetchRandomSongs', () => {
     expect(new URL(requestedUrl).pathname).toBe('/rest/getRandomSongs.view');
     expect(new URL(requestedUrl).searchParams.get('size')).toBe('2');
     expect(result.ok && result.value.map((track) => track.id)).toEqual(['song-7']);
+  });
+});
+
+describe('scrobbleTrack', () => {
+  it('submits the song as played at the time it was heard', async () => {
+    // Given Subsonic accepts the scrobble
+    respondWithCapturedUrl(
+      new Response(JSON.stringify({ 'subsonic-response': { status: 'ok' } }), { status: 200 }),
+    );
+
+    // When a play heard at a known time is reported
+    const result = await scrobbleTrack(makeConnection(), 'song-1', 1_700_000_000_000);
+
+    // Then scrobble receives a submission for that song and time
+    const url = new URL(requestedUrl);
+    expect(result.ok).toBe(true);
+    expect(url.pathname).toBe('/rest/scrobble.view');
+    expect(url.searchParams.get('id')).toBe('song-1');
+    expect(url.searchParams.get('time')).toBe('1700000000000');
+    expect(url.searchParams.get('submission')).toBe('true');
   });
 });
