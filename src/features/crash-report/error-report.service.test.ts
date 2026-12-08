@@ -114,6 +114,21 @@ describe('buildErrorReport', () => {
     // Then the error line shows only the name
     expect(body).toContain('Error: TypeError\n');
   });
+
+  it('redacts credentials from both the error message and the stack', () => {
+    // Given an error whose message and stack both carry a server URL and a password
+    const error = new Error('request to https://music.example.com/rest failed');
+    error.stack = 'Error: x\n    at login (password=hunter2)';
+
+    // When the report is built
+    const body = buildBody(error);
+
+    // Then neither the URL nor the password remains
+    expect(body).toContain('Error: Error: request to [redacted] failed');
+    expect(body).toContain('at login (password=[redacted])');
+    expect(body).not.toContain('music.example.com');
+    expect(body).not.toContain('hunter2');
+  });
 });
 
 describe('mailDraftUrl', () => {
