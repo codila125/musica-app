@@ -59,6 +59,17 @@ describe('redactSensitiveText', () => {
     expect(redacted).toBe('{"AccessToken":"[redacted]"}');
   });
 
+  it('replaces the Jellyfin login body Username and Pw values', () => {
+    // Given text holding the Jellyfin login body
+    const text = '{"Username":"jelly-user","Pw":"jelly-secret"}';
+
+    // When it is redacted
+    const redacted = redactSensitiveText(text);
+
+    // Then both values are replaced
+    expect(redacted).toBe('{"Username":"[redacted]","Pw":"[redacted]"}');
+  });
+
   it('replaces bare api_key and password params', () => {
     // Given text holding the credential shape
     const text = 'api_key=k3y&password=hunter2';
