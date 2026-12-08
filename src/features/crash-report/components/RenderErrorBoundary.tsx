@@ -1,18 +1,20 @@
 import { Component, type ReactNode } from 'react';
-
 import { ErrorScreen } from '@/features/crash-report/components/ErrorScreen';
+import type { CaughtError } from '@/features/crash-report/crash-report.types';
 
 type RenderErrorBoundaryProps = {
   readonly children: ReactNode;
 };
 
-type BoundaryState = { readonly status: 'rendering' } | { readonly status: 'failed' };
+type BoundaryState =
+  | { readonly status: 'rendering' }
+  | { readonly status: 'failed'; readonly caught: CaughtError };
 
 export class RenderErrorBoundary extends Component<RenderErrorBoundaryProps, BoundaryState> {
   state: BoundaryState = { status: 'rendering' };
 
-  static getDerivedStateFromError(): BoundaryState {
-    return { status: 'failed' };
+  static getDerivedStateFromError(error: unknown): BoundaryState {
+    return { status: 'failed', caught: { error, occurredAt: new Date() } };
   }
 
   private readonly handlePressTryAgain = (): void => {
@@ -21,7 +23,7 @@ export class RenderErrorBoundary extends Component<RenderErrorBoundaryProps, Bou
 
   render(): ReactNode {
     if (this.state.status === 'failed') {
-      return <ErrorScreen onPressTryAgain={this.handlePressTryAgain} />;
+      return <ErrorScreen caught={this.state.caught} onPressTryAgain={this.handlePressTryAgain} />;
     }
     return this.props.children;
   }
