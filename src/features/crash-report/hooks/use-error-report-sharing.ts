@@ -5,7 +5,10 @@ import { buildErrorReport } from '@/features/crash-report/error-report.service';
 import { shareErrorReport } from '@/features/crash-report/share-error-report';
 import { readAppEnvironment } from '@/lib/app-environment';
 
-export type ShareState = { readonly status: 'idle' } | { readonly status: 'sharing' };
+export type ShareState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'sharing' }
+  | { readonly status: 'failed' };
 
 type ErrorReportSharing = {
   readonly state: ShareState;
@@ -18,7 +21,9 @@ export function useErrorReportSharing(caught: CaughtError): ErrorReportSharing {
   const share = useCallback((): void => {
     setState({ status: 'sharing' });
     const report = buildErrorReport({ caught, environment: readAppEnvironment() });
-    void shareErrorReport(report).finally(() => setState({ status: 'idle' }));
+    void shareErrorReport(report).then((outcome) =>
+      setState({ status: outcome === 'opened' ? 'idle' : 'failed' }),
+    );
   }, [caught]);
 
   return { state, share };

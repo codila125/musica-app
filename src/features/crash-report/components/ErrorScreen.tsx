@@ -44,6 +44,11 @@ export function ErrorScreen({ caught, onPressTryAgain }: ErrorScreenProps): Reac
       >
         <ThemedText type="smallBold">Share error report</ThemedText>
       </Pressable>
+      {state.status === 'failed' ? (
+        <ThemedText type="small" themeColor="textSecondary" accessibilityRole="alert">
+          Couldn't open an app to share the report.
+        </ThemedText>
+      ) : null}
     </ThemedView>
   );
 }
