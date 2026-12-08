@@ -1,4 +1,5 @@
 import type { CaughtError } from '@/features/crash-report/crash-report.types';
+import { redactSensitiveText } from '@/features/crash-report/redact-sensitive-text';
 import type { AppEnvironment } from '@/lib/app-environment';
 
 export const SUPPORT_EMAIL_ADDRESS = 'psb@psbaral.com.np';
@@ -24,7 +25,7 @@ export function buildErrorReport(input: {
   const body = [
     'Musica error report',
     '',
-    `Error: ${describeError(caught.error)}`,
+    `Error: ${redactSensitiveText(describeError(caught.error))}`,
     `Time: ${caught.occurredAt.toISOString()}`,
     `App version: ${appVersion}`,
     `Update: ${environment.updateId ?? 'embedded'}`,
@@ -32,7 +33,7 @@ export function buildErrorReport(input: {
     `OS: ${environment.platformName} ${environment.platformVersion}`,
     '',
     'Stack:',
-    describeStack(caught.error),
+    redactSensitiveText(describeStack(caught.error)),
   ].join('\n');
   return { subject: `Musica error report ${appVersion}`, body };
 }

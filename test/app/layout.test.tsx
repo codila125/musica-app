@@ -270,6 +270,32 @@ describe('RootLayout', () => {
     ).toBe(false);
   });
 
+  it('replaces server URLs and credentials in the shared report with [redacted]', async () => {
+    // Given a screen whose error message and stack carry every credential shape
+    const error = new Error(
+      [
+        'GET https://music.example.com:4533/rest/ping.view?u=alice&t=abc123&s=salt99 failed',
+        'http://192.168.1.10:8096/Audio/x/stream?ApiKey=k3y',
+        'Authorization: MediaBrowser Client="Musica", Token="secret-token"',
+        'password=hunter2',
+      ].join('\n'),
+    );
+    error.stack = 'Error: boom\n    at login (api_key=k3y&password=hunter2)';
+    makeScreenThrow(error);
+    render(<RootLayout />);
+
+    // When Share error report is pressed
+    pressShare();
+
+    // Then the shared text is redacted and keeps none of the original values
+    await act(async () => {});
+    const { body } = readMailDraft();
+    expect(body).toContain('[redacted]');
+    expect(body).not.toMatch(
+      /music\.example\.com|alice|abc123|salt99|k3y|secret-token|hunter2|192\.168\.1\.10/,
+    );
+  });
+
   it('shows the error screen and reports a fatal error raised outside rendering in a release build', async () => {
     // Given the routes are showing in a release build
     render(<RootLayout />);
