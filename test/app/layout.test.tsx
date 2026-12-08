@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, mock, setSystemTime } from 'bun:test';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 
 import { PassthroughThemeProvider } from '@/app-shell/theme-provider.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
@@ -19,6 +19,18 @@ function Nothing(): null {
   return null;
 }
 
+const openURL = mock(async (_url: string): Promise<true> => true);
+
+type ConstantsState = { expoConfig: { version: string } | null };
+type UpdatesState = { updateId: string | null; channel: string | null; isEmbeddedLaunch: boolean };
+
+const constantsState: ConstantsState = { expoConfig: { version: '1.4.0' } };
+const updatesState: UpdatesState = {
+  updateId: 'update-1',
+  channel: 'production',
+  isEmbeddedLaunch: false,
+};
+
 const NativeTabs = Object.assign(ScreenUnderTest, {
   Trigger: Object.assign(Nothing, { Icon: Nothing, Label: Nothing }),
 });
@@ -28,6 +40,20 @@ mock.module('expo-router', () => ({
   ThemeProvider: PassthroughThemeProvider,
 }));
 mock.module('expo-router/native-tabs', () => ({ NativeTabs }));
+mock.module('expo-linking', () => ({ openURL }));
+mock.module('expo-constants', () => ({
+  default: {
+    get expoConfig() {
+      return constantsState.expoConfig;
+    },
+  },
+}));
+function mockUpdates(): void {
+  mock.module('expo-updates', () => ({ ...updatesState }));
+}
+
+mockUpdates();
+
 // react-native-web has no Appearance.setColorScheme, which the remounted shell calls in an effect.
 await mockModuleForFile('@/lib/appearance', () => ({ setNativeAppearance: () => undefined }));
 
@@ -38,9 +64,25 @@ function makeScreenThrow(error: unknown): void {
   screenBehaviour.error = error;
 }
 
+function readMailDraft(): { url: URL; body: string } {
+  const url = new URL(openURL.mock.calls[0]?.[0] ?? '');
+  return { url, body: url.searchParams.get('body') ?? '' };
+}
+
+function pressShare(): void {
+  fireEvent.click(screen.getByText('Share error report'));
+}
+
 afterEach(() => {
   screenBehaviour.shouldThrow = false;
   screenBehaviour.error = undefined;
+  constantsState.expoConfig = { version: '1.4.0' };
+  updatesState.updateId = 'update-1';
+  updatesState.channel = 'production';
+  updatesState.isEmbeddedLaunch = false;
+  mockUpdates();
+  openURL.mockClear();
+  setSystemTime();
 });
 
 describe('RootLayout', () => {
@@ -80,5 +122,79 @@ describe('RootLayout', () => {
 
     // Then the error screen is shown again
     expect(screen.getByText('Something went wrong')).toBeTruthy();
+  });
+
+  it('shows the error screen with Try again and Share error report when a screen throws while rendering', () => {
+    // Given a screen that throws an Error while rendering
+    makeScreenThrow(new Error('boom'));
+
+    // When the root layout renders
+    render(<RootLayout />);
+
+    // Then the error screen offers both buttons
+    expect(screen.getByText('Something went wrong')).toBeTruthy();
+    expect(screen.getByText('Try again')).toBeTruthy();
+    expect(screen.getByText('Share error report')).toBeTruthy();
+  });
+
+  it('opens a mail draft to the support address with the error, stack, version, update, OS and time', async () => {
+    // Given a throwing screen caught at a known time
+    setSystemTime(new Date('2026-12-08T09:30:00.000Z'));
+    const error = new Error('boom');
+    makeScreenThrow(error);
+    render(<RootLayout />);
+
+    // When Share error report is pressed
+    pressShare();
+
+    // Then one mail draft opens addressed to support with the full report
+    await act(async () => {});
+    const { url, body } = readMailDraft();
+    expect(openURL).toHaveBeenCalledTimes(1);
+    expect(url.protocol).toBe('mailto:');
+    expect(url.pathname).toBe('psb@psbaral.com.np');
+    expect(url.searchParams.get('subject')).toBe('Musica error report 1.4.0');
+    expect(body).toContain('Error: Error: boom');
+    expect(body).toContain('Time: 2026-12-08T09:30:00.000Z');
+    expect(body).toContain('App version: 1.4.0');
+    expect(body).toContain('Update: update-1');
+    expect(body).toContain('Channel: production');
+    expect(body).toContain(`OS: ${Platform.OS} ${String(Platform.Version)}`);
+    expect(body).toContain(String(error.stack).split('\n')[0]);
+  });
+
+  it('uses the embedded and none placeholders when running the embedded bundle without a channel', async () => {
+    // Given the embedded bundle with no channel and no version
+    updatesState.isEmbeddedLaunch = true;
+    updatesState.updateId = null;
+    updatesState.channel = null;
+    mockUpdates();
+    constantsState.expoConfig = null;
+    makeScreenThrow(new Error('boom'));
+    render(<RootLayout />);
+
+    // When Share error report is pressed
+    pressShare();
+
+    // Then the report uses the placeholders
+    await act(async () => {});
+    const { url, body } = readMailDraft();
+    expect(url.searchParams.get('subject')).toBe('Musica error report unknown');
+    expect(body).toContain('App version: unknown');
+    expect(body).toContain('Update: embedded');
+    expect(body).toContain('Channel: none');
+  });
+
+  it('exposes the error heading and both buttons to screen readers', () => {
+    // Given a throwing screen
+    makeScreenThrow(new Error('boom'));
+
+    // When the error screen shows
+    render(<RootLayout />);
+
+    // Then the heading and both buttons carry their roles and names
+    expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Share error report' })).toBeTruthy();
   });
 });
