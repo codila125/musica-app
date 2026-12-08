@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, mock, setSystemTime } from 'bun:test';
+import { afterEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { Platform, Text } from 'react-native';
+import { Platform, Share, Text } from 'react-native';
 
 import { PassthroughThemeProvider } from '@/app-shell/theme-provider.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
@@ -20,6 +20,7 @@ function Nothing(): null {
 }
 
 const openURL = mock(async (_url: string): Promise<true> => true);
+const shareSpy = spyOn(Share, 'share');
 
 type ConstantsState = { expoConfig: { version: string } | null };
 type UpdatesState = { updateId: string | null; channel: string | null; isEmbeddedLaunch: boolean };
@@ -82,6 +83,7 @@ afterEach(() => {
   updatesState.isEmbeddedLaunch = false;
   mockUpdates();
   openURL.mockClear();
+  shareSpy.mockReset();
   setSystemTime();
 });
 
@@ -196,5 +198,44 @@ describe('RootLayout', () => {
     expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Share error report' })).toBeTruthy();
+  });
+
+  it('opens the share sheet with the same report when the mail draft cannot open', async () => {
+    // Given no mail app can open the draft and the share sheet works
+    openURL.mockRejectedValueOnce(new Error('no mail app'));
+    shareSpy.mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    makeScreenThrow(new Error('boom'));
+    render(<RootLayout />);
+
+    // When Share error report is pressed
+    pressShare();
+
+    // Then the share sheet opens with the report text that the mail draft carried
+    await act(async () => {});
+    const { body } = readMailDraft();
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+    expect(shareSpy.mock.calls[0]?.[0]).toEqual({
+      message: body,
+      title: 'Musica error report 1.4.0',
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('tells the user when neither a mail draft nor the share sheet can open', async () => {
+    // Given neither the mail draft nor the share sheet can open
+    openURL.mockRejectedValueOnce(new Error('no mail app'));
+    shareSpy.mockRejectedValue(new Error('no share sheet'));
+    makeScreenThrow(new Error('boom'));
+    render(<RootLayout />);
+
+    // When Share error report is pressed
+    pressShare();
+
+    // Then the screen says so and Share can be pressed again
+    await act(async () => {});
+    expect(screen.getByRole('alert').textContent).toBe("Couldn't open an app to share the report.");
+    expect(
+      screen.getByRole('button', { name: 'Share error report' }).hasAttribute('disabled'),
+    ).toBe(false);
   });
 });
