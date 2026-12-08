@@ -1,11 +1,14 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { act, render, screen } from '@testing-library/react';
 
+import { PassthroughThemeProvider } from '@/app-shell/theme-provider.test-support';
+
 let isFocused = false;
 
 // The real module cannot load under Bun, so there is nothing to restore after this file.
 mock.module('expo-router', () => ({
   useIsFocused: () => isFocused,
+  ThemeProvider: PassthroughThemeProvider,
 }));
 
 const { default: SettingsScreen } = await import('@/app/settings');
