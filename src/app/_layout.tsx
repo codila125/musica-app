@@ -1,10 +1,10 @@
 import { AppShell } from '@/app-shell/AppShell';
-import { RenderErrorBoundary } from '@/features/crash-report/components/RenderErrorBoundary';
+import { CrashBoundary } from '@/features/crash-report/components/CrashBoundary';
 
 export default function RootLayout() {
   return (
-    <RenderErrorBoundary>
+    <CrashBoundary>
       <AppShell />
-    </RenderErrorBoundary>
+    </CrashBoundary>
   );
 }

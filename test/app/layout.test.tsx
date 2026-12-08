@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Platform, Share, Text } from 'react-native';
 
+import { clearFatalError } from '@/features/crash-report/fatal-error.store';
 import { PassthroughThemeProvider } from '@/app-shell/theme-provider.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
@@ -74,7 +75,37 @@ function pressShare(): void {
   fireEvent.click(screen.getByText('Share error report'));
 }
 
+type GlobalHandler = (error: unknown, isFatal?: boolean) => void;
+
+const previousHandler = mock<GlobalHandler>();
+let installedHandler: GlobalHandler = previousHandler;
+
+function setDevelopmentBuild(isDevelopment: boolean): void {
+  (globalThis as { __DEV__?: boolean }).__DEV__ = isDevelopment;
+}
+
+function raiseGlobalError(error: unknown, isFatal: boolean): void {
+  act(() => installedHandler(error, isFatal));
+}
+
+beforeEach(() => {
+  installedHandler = previousHandler;
+  Object.defineProperty(globalThis, 'ErrorUtils', {
+    configurable: true,
+    writable: true,
+    value: {
+      getGlobalHandler: () => installedHandler,
+      setGlobalHandler: (handler: GlobalHandler) => {
+        installedHandler = handler;
+      },
+    },
+  });
+});
+
 afterEach(() => {
+  clearFatalError();
+  setDevelopmentBuild(false);
+  previousHandler.mockReset();
   screenBehaviour.shouldThrow = false;
   screenBehaviour.error = undefined;
   constantsState.expoConfig = { version: '1.4.0' };
@@ -237,5 +268,61 @@ describe('RootLayout', () => {
     expect(
       screen.getByRole('button', { name: 'Share error report' }).hasAttribute('disabled'),
     ).toBe(false);
+  });
+
+  it('shows the error screen and reports a fatal error raised outside rendering in a release build', async () => {
+    // Given the routes are showing in a release build
+    render(<RootLayout />);
+    const error = new Error('timer exploded');
+
+    // When a fatal error is raised outside rendering
+    raiseGlobalError(error, true);
+
+    // Then the error screen shows, the previous handler is skipped and the report describes it
+    expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeTruthy();
+    expect(previousHandler).not.toHaveBeenCalled();
+    pressShare();
+    await act(async () => {});
+    expect(readMailDraft().body).toContain('timer exploded');
+  });
+
+  it('renders the routes again when Try again is pressed after a fatal error', () => {
+    // Given the error screen is showing for a fatal error
+    render(<RootLayout />);
+    raiseGlobalError(new Error('timer exploded'), true);
+
+    // When Try again is pressed
+    fireEvent.click(screen.getByText('Try again'));
+
+    // Then the routes are back
+    expect(screen.getByText('Home screen')).toBeTruthy();
+    expect(screen.queryByText('Something went wrong')).toBeNull();
+  });
+
+  it('passes a non-fatal error unchanged to the previously installed handler', () => {
+    // Given the routes are showing
+    render(<RootLayout />);
+    const error = new Error('minor');
+
+    // When a non-fatal error is raised
+    raiseGlobalError(error, false);
+
+    // Then the previous handler receives it and the routes still show
+    expect(previousHandler).toHaveBeenCalledWith(error, false);
+    expect(screen.getByText('Home screen')).toBeTruthy();
+  });
+
+  it('passes a fatal error unchanged to the previously installed handler in a development build', () => {
+    // Given the routes are showing in a development build
+    setDevelopmentBuild(true);
+    render(<RootLayout />);
+    const error = new Error('dev crash');
+
+    // When a fatal error is raised
+    raiseGlobalError(error, true);
+
+    // Then the previous handler receives it and the routes still show
+    expect(previousHandler).toHaveBeenCalledWith(error, true);
+    expect(screen.getByText('Home screen')).toBeTruthy();
   });
 });
