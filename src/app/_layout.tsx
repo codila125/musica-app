@@ -1,19 +1,10 @@
-import { ThemeProvider } from 'expo-router';
+import { AppShell } from '@/app-shell/AppShell';
+import { CrashBoundary } from '@/features/crash-report/components/CrashBoundary';
 
-import { AppTabs } from '@/app-shell/AppTabs';
-import { navigationThemeFor } from '@/app-shell/navigation-theme';
-import { useApplyThemePreference } from '@/app-shell/use-apply-theme-preference';
-import { PlayerProvider } from '@/features/player/player-provider';
-import { usePalette } from '@/shared/hooks/use-theme';
-
-export default function TabLayout() {
-  useApplyThemePreference();
-  const palette = usePalette();
+export default function RootLayout() {
   return (
-    <ThemeProvider value={navigationThemeFor(palette)}>
-      <PlayerProvider>
-        <AppTabs />
-      </PlayerProvider>
-    </ThemeProvider>
+    <CrashBoundary>
+      <AppShell />
+    </CrashBoundary>
   );
 }
