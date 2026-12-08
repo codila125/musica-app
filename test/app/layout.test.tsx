@@ -174,6 +174,7 @@ describe('RootLayout', () => {
     // Given a throwing screen caught at a known time
     setSystemTime(new Date('2026-12-08T09:30:00.000Z'));
     const error = new Error('boom');
+    error.stack = 'Error: boom\n    at HomeScreen (home.tsx:12:3)';
     makeScreenThrow(error);
     render(<RootLayout />);
 
@@ -193,13 +194,13 @@ describe('RootLayout', () => {
     expect(body).toContain('Update: update-1');
     expect(body).toContain('Channel: production');
     expect(body).toContain(`OS: ${Platform.OS} ${String(Platform.Version)}`);
-    expect(body).toContain(String(error.stack).split('\n')[0]);
+    expect(body).toContain('Stack:\nError: boom\n    at HomeScreen (home.tsx:12:3)');
   });
 
   it('uses the embedded and none placeholders when running the embedded bundle without a channel', async () => {
     // Given the embedded bundle with no channel and no version
     updatesState.isEmbeddedLaunch = true;
-    updatesState.updateId = null;
+    updatesState.updateId = 'embedded-manifest-id';
     updatesState.channel = null;
     mockUpdates();
     constantsState.expoConfig = null;
@@ -215,6 +216,7 @@ describe('RootLayout', () => {
     expect(url.searchParams.get('subject')).toBe('Musica error report unknown');
     expect(body).toContain('App version: unknown');
     expect(body).toContain('Update: embedded');
+    expect(body).not.toContain('embedded-manifest-id');
     expect(body).toContain('Channel: none');
   });
 
@@ -278,6 +280,11 @@ describe('RootLayout', () => {
         'http://192.168.1.10:8096/Audio/x/stream?ApiKey=k3y',
         'Authorization: MediaBrowser Client="Musica", Token="secret-token"',
         'password=hunter2',
+        'X-Emby-Token=emby-secret',
+        '{"AccessToken":"tok\\"en-secret"}',
+        'u=bare-user&p=enc:6869',
+        'Authorization: Bearer bearer-secret',
+        '{"Username":"jelly-user","Pw":"jelly-secret"}',
       ].join('\n'),
     );
     error.stack = 'Error: boom\n    at login (api_key=k3y&password=hunter2)';
@@ -292,7 +299,7 @@ describe('RootLayout', () => {
     const { body } = readMailDraft();
     expect(body).toContain('[redacted]');
     expect(body).not.toMatch(
-      /music\.example\.com|alice|abc123|salt99|k3y|secret-token|hunter2|192\.168\.1\.10/,
+      /music\.example\.com|alice|abc123|salt99|k3y|secret-token|hunter2|192\.168\.1\.10|emby-secret|en-secret|bare-user|6869|bearer-secret|jelly-user|jelly-secret/,
     );
   });
 
