@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["src/**", "test/**", "scripts/**"]
+    "includes": ["**", "!**/.claude", "!coverage", "!ios", "!android"]
   },
   "formatter": {
     "enabled": true,
@@ -96,7 +96,7 @@
       }
     },
     {
-      "includes": ["src/app/**"],
+      "includes": ["src/app/**", "app.config.ts"],
       "linter": {
         "rules": {
           "style": {

@@ -35,31 +35,31 @@ Use Bun only — never npm, pnpm, yarn, or npx.
 
 ## How each rule is enforced
 
-| AGENTS.md rule | Checked by |
-|---|---|
-| Bun only, `bun.lock` only | `check:rules` (foreign lockfiles, npm/npx/yarn/pnpm in scripts and workflows), CI `--frozen-lockfile` |
-| TypeScript only, `strict` on | `check:rules` (no `.js`, `strict: true`), `allowJs: false` |
-| No `any`, no unexplained `@ts-` suppressions | Biome `noExplicitAny`, `noTsIgnore`; `check:rules` (reason + issue link) |
-| 500-line cap | `check:rules` |
-| Explicit return types on exports | TypeScript `isolatedDeclarations` |
-| Null handling explicit | TypeScript `noUncheckedIndexedAccess`, Biome `noNonNullAssertion` |
-| Named exports (default only in `src/app/`) | Biome `noDefaultExport` |
-| `@/` alias, no parent-relative imports in `src/` | Biome `noRestrictedImports` |
-| `type` over `interface`, no enums | Biome `useConsistentTypeDefinitions`, `noEnum` |
-| Max 3 parameters | Biome `useMaxParams` |
-| File naming (kebab-case / PascalCase) | Biome `useFilenamingConvention` |
-| No dead code | knip, TypeScript `noUnusedLocals`/`noUnusedParameters`, Biome `noUnused*` |
-| DRY | jscpd (zero clones anywhere, tests included) |
-| TDD | coverage floor in `scripts/repo-rules/check-coverage.ts` (only ever raised), PR checklist |
-| `bun:test`, Given-When-Then | `check:rules` |
-| TODOs have an owner or issue | `check:rules` |
-| Formatting | Biome formatter |
-| Conventional Commits, no co-author trailers | `commit-msg` hook, CI `check:commits` |
-| Secure dependencies, Expo SDK alignment | `bun audit` (high and critical), `expo-doctor`, Dependabot |
-| Secure workflows | actionlint, zizmor (pedantic) |
+| AGENTS.md rule                                   | Checked by                                                                                            |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Bun only, `bun.lock` only                        | `check:rules` (foreign lockfiles, npm/npx/yarn/pnpm in scripts and workflows), CI `--frozen-lockfile` |
+| TypeScript only, `strict` on                     | `check:rules` (no `.js`, `strict: true`), `allowJs: false`                                            |
+| No `any`, no unexplained `@ts-` suppressions     | Biome `noExplicitAny`, `noTsIgnore`; `check:rules` (reason + issue link)                              |
+| 500-line cap                                     | `check:rules`                                                                                         |
+| Explicit return types on exports                 | TypeScript `isolatedDeclarations`                                                                     |
+| Null handling explicit                           | TypeScript `noUncheckedIndexedAccess`, Biome `noNonNullAssertion`                                     |
+| Named exports (default only in `src/app/`)       | Biome `noDefaultExport`                                                                               |
+| `@/` alias, no parent-relative imports in `src/` | Biome `noRestrictedImports`                                                                           |
+| `type` over `interface`, no enums                | Biome `useConsistentTypeDefinitions`, `noEnum`                                                        |
+| Max 3 parameters                                 | Biome `useMaxParams`                                                                                  |
+| File naming (kebab-case / PascalCase)            | Biome `useFilenamingConvention`                                                                       |
+| No dead code                                     | knip, TypeScript `noUnusedLocals`/`noUnusedParameters`, Biome `noUnused*`                             |
+| DRY                                              | jscpd (zero clones anywhere, tests included)                                                          |
+| TDD                                              | coverage floor in `scripts/repo-rules/check-coverage.ts` (only ever raised), PR checklist             |
+| `bun:test`, Given-When-Then                      | `check:rules`                                                                                         |
+| TODOs have an owner or issue                     | `check:rules`                                                                                         |
+| Formatting                                       | Biome formatter                                                                                       |
+| Conventional Commits, no co-author trailers      | `commit-msg` hook, CI `check:commits`                                                                 |
+| Secure dependencies, Expo SDK alignment          | `bun audit` (high and critical), `expo-doctor`, Dependabot                                            |
+| Secure workflows                                 | actionlint, zizmor (pedantic)                                                                         |
 
 Rules no tool can judge — naming by intent, no abbreviations, one job per
-function, comments that explain *why*, dumb components, checking the Expo v58
+function, comments that explain _why_, dumb components, checking the Expo v58
 docs — are on the pull request checklist and enforced in review.
 
 ## Reporting bugs and security issues
