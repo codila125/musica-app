@@ -2,6 +2,7 @@
   "name": "musica",
   "main": "expo-router/entry",
   "version": "1.0.0",
+  "packageManager": "bun@1.4.5",
   "dependencies": {
     "@expo-google-fonts/instrument-sans": "^0.4.2",
     "@expo/material-symbols": "^0.1.1",
