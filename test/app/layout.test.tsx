@@ -380,8 +380,8 @@ describe('RootLayout', () => {
     render(<RootLayout />);
     await act(async () => {});
 
-    // Then usage monitoring is told the listener shares data
-    expect(setUsageSharingSpy).toHaveBeenCalledWith(true);
+    // Then usage monitoring is told not to collect until the listener agrees
+    expect(setUsageSharingSpy).toHaveBeenCalledWith(false);
   });
 
   it('renders the routes again when Try again is pressed after a fatal error', () => {

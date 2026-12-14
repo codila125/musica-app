@@ -1,24 +1,43 @@
 import { createPersistedPreference } from '@/lib/persisted-preference';
 import { setUsageSharing } from '@/lib/usage-monitoring';
 
-const usageSharingPreference = createPersistedPreference<boolean>({
+export type UsageSharingChoice = 'undecided' | 'shared' | 'declined';
+
+// Builds before the first-launch prompt stored a boolean under this key.
+const usageSharingPreference = createPersistedPreference<UsageSharingChoice>({
   key: 'privacy.usage-sharing-enabled',
-  fallback: true,
-  parse: (stored) => stored !== 'false',
+  fallback: 'undecided',
+  parse: (stored) => {
+    if (stored === 'shared' || stored === 'true') return 'shared';
+    if (stored === 'declined' || stored === 'false') return 'declined';
+    return 'undecided';
+  },
 });
 
-export const getUsageSharingEnabled: () => boolean = usageSharingPreference.get;
+export const getUsageSharingChoice: () => UsageSharingChoice = usageSharingPreference.get;
 export const subscribeToUsageSharingPreference: (listener: () => void) => () => void =
   usageSharingPreference.subscribe;
 
-/** Saves the listener's choice and applies it to usage monitoring straight away. */
-export async function saveUsageSharingEnabled(isEnabled: boolean): Promise<void> {
-  await usageSharingPreference.save(isEnabled);
-  await setUsageSharing(isEnabled);
+/** Only an explicit agreement counts as sharing. */
+export function getUsageSharingEnabled(): boolean {
+  return usageSharingPreference.get() === 'shared';
 }
 
-/** Applies the saved choice at launch, so a withdrawal survives restarts and reinstalls of updates. */
-export async function applySavedUsageSharing(): Promise<void> {
+/** Saves the listener's answer and applies it to usage monitoring straight away. */
+export async function saveUsageSharingChoice(choice: UsageSharingChoice): Promise<void> {
+  await usageSharingPreference.save(choice);
+  await setUsageSharing(choice === 'shared');
+}
+
+/** The Settings toggle: on means shared, off means declined. */
+export function saveUsageSharingEnabled(isEnabled: boolean): Promise<void> {
+  return saveUsageSharingChoice(isEnabled ? 'shared' : 'declined');
+}
+
+/** Applies the saved choice at launch and returns it, so the app can ask when it is undecided. */
+export async function applySavedUsageSharing(): Promise<UsageSharingChoice> {
   await usageSharingPreference.load();
-  await setUsageSharing(usageSharingPreference.get());
+  const choice = usageSharingPreference.get();
+  await setUsageSharing(choice === 'shared');
+  return choice;
 }

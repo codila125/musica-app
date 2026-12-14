@@ -97,6 +97,8 @@ const config: ExpoConfig = {
       },
     ],
     'expo-secure-store',
+    // Nothing is collected until the listener agrees to the first-launch prompt.
+    ['expo-observe', { consent: 'not-granted' }],
     [
       'expo-build-properties',
       {
