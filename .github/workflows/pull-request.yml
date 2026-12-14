@@ -60,6 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read # check out the code to fingerprint
       pull-requests: write # comment whether the change needs a new APK
     steps:
       - name: Checkout
