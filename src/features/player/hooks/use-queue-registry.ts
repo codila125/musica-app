@@ -1,13 +1,12 @@
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useState } from 'react';
-
+import type { PlaybackMode } from '@/features/player/player.service';
+import { tracksMatch } from '@/features/player/queue.service';
 import type { Track } from '@/shared/types/track';
 import { shuffle } from '@/shared/utils/shuffle';
-import type { PlaybackMode } from '../player.service';
-import { tracksMatch } from '../queue.service';
 
 export type PlayerSourceKey = string | null;
 
-export type QueueState = {
+type QueueState = {
   readonly tracks: readonly Track[];
   readonly playbackMode: PlaybackMode;
   readonly playbackTracks: readonly Track[];

@@ -2,36 +2,34 @@ version: 2
 updates:
   - package-ecosystem: bun
     directory: /
+    target-branch: preview
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     commit-message:
-      prefix: chore(deps)
+      # Runtime updates ship in the next release; tooling updates do not trigger one.
+      prefix: fix(deps)
+      prefix-development: chore(deps)
     groups:
-      # Expo pins compatible versions per SDK; bump these together.
-      expo-sdk:
-        patterns:
-          - expo
-          - expo-*
-          - "@expo/*"
-          - react
-          - react-dom
-          - react-native
-          - react-native-*
-          - "@types/react"
       dev-tooling:
         dependency-type: development
     ignore:
-      # SDK upgrades go through `bunx expo install --fix`, not Dependabot.
+      # The Expo SDK pins these to versions it has tested together; they move
+      # only through `bunx expo install --fix` or an SDK upgrade, which
+      # expo-doctor in CI enforces.
       - dependency-name: expo
-        update-types: [version-update:semver-major]
-      - dependency-name: react-native
-        update-types: [version-update:semver-minor, version-update:semver-major]
+      - dependency-name: expo-*
+      - dependency-name: "@expo/*"
       - dependency-name: react
-        update-types: [version-update:semver-minor, version-update:semver-major]
+      - dependency-name: react-dom
+      - dependency-name: react-native
+      - dependency-name: react-native-*
+      - dependency-name: "@types/react"
+      - dependency-name: typescript
 
   - package-ecosystem: github-actions
     directory: /
+    target-branch: preview
     schedule:
       interval: weekly
     commit-message:

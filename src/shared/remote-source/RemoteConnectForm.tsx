@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
@@ -6,6 +6,9 @@ import { ThemedTextInput } from '@/shared/components/ThemedTextInput';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 
+import { isLocalServerUrl } from './is-local-host';
+import { RemoteSourceMessage } from './messages';
+import { validateServerUrl } from './normalize-url';
 import type { RemoteCredentials } from './remote-source.contract';
 import type { ConnectResult } from './remote-source.state';
 import { REMOTE_SOURCE_STYLES } from './remote-source.styles';
@@ -18,10 +21,21 @@ type RemoteConnectFormProps = {
 
 type SubmitState =
   | { status: 'idle' }
+  | { status: 'confirmingInsecure'; serverUrl: string }
   | { status: 'submitting' }
   | { status: 'error'; message: string };
 
-export function RemoteConnectForm({ name, onConnect, onConnected }: RemoteConnectFormProps) {
+function connectLabel(submit: SubmitState): string {
+  if (submit.status === 'submitting') return 'Connecting…';
+  if (submit.status === 'confirmingInsecure') return 'Connect anyway';
+  return 'Connect';
+}
+
+export function RemoteConnectForm({
+  name,
+  onConnect,
+  onConnected,
+}: RemoteConnectFormProps): ReactElement {
   const theme = useTheme();
   const [serverUrl, setServerUrl] = useState('');
   const [username, setUsername] = useState('');
@@ -29,10 +43,10 @@ export function RemoteConnectForm({ name, onConnect, onConnected }: RemoteConnec
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [submit, setSubmit] = useState<SubmitState>({ status: 'idle' });
 
-  const handleConnect = async () => {
+  const connectTo = async (validatedUrl: string) => {
     setSubmit({ status: 'submitting' });
     try {
-      const result = await onConnect({ serverUrl, username, password });
+      const result = await onConnect({ serverUrl: validatedUrl, username, password });
       if (result.ok) {
         setPassword('');
         setSubmit({ status: 'idle' });
@@ -46,6 +60,24 @@ export function RemoteConnectForm({ name, onConnect, onConnected }: RemoteConnec
     }
   };
 
+  const handlePressConnect = () => {
+    const validation = validateServerUrl(serverUrl);
+    if (validation.status === 'invalid') {
+      setSubmit({ status: 'error', message: validation.reason });
+      return;
+    }
+    if (validation.url.startsWith('http:') && !isLocalServerUrl(validation.url)) {
+      setSubmit({ status: 'confirmingInsecure', serverUrl: validation.url });
+      return;
+    }
+    void connectTo(validation.url);
+  };
+
+  const handleChangeServerUrl = (text: string) => {
+    setServerUrl(text);
+    if (submit.status === 'confirmingInsecure') setSubmit({ status: 'idle' });
+  };
+
   const inputStyle = [styles.input, { backgroundColor: theme.backgroundElement }];
 
   return (
@@ -57,7 +89,7 @@ export function RemoteConnectForm({ name, onConnect, onConnected }: RemoteConnec
         autoCorrect={false}
         keyboardType="url"
         value={serverUrl}
-        onChangeText={setServerUrl}
+        onChangeText={handleChangeServerUrl}
       />
       <ThemedTextInput
         style={inputStyle}
@@ -94,15 +126,23 @@ export function RemoteConnectForm({ name, onConnect, onConnected }: RemoteConnec
         </ThemedText>
       )}
 
+      {submit.status === 'confirmingInsecure' && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {RemoteSourceMessage.insecureHttp}
+        </ThemedText>
+      )}
+
       <Pressable
         accessibilityRole="button"
         disabled={submit.status === 'submitting'}
-        onPress={handleConnect}
+        onPress={
+          submit.status === 'confirmingInsecure'
+            ? () => void connectTo(submit.serverUrl)
+            : handlePressConnect
+        }
         style={[REMOTE_SOURCE_STYLES.button, { backgroundColor: theme.backgroundSelected }]}
       >
-        <ThemedText type="smallBold">
-          {submit.status === 'submitting' ? 'Connecting…' : 'Connect'}
-        </ThemedText>
+        <ThemedText type="smallBold">{connectLabel(submit)}</ThemedText>
       </Pressable>
     </>
   );

@@ -4,17 +4,17 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { SHUFFLE_BUTTON_SIZE } from '@/features/player/components/shuffle-button.types';
-import { ThemedText } from '@/shared/components/ThemedText';
-import { useTheme } from '@/shared/hooks/use-theme';
-import { Spacing } from '@/shared/theme';
-import { useSleepTimer } from '../hooks/use-sleep-timer';
+import { useSleepTimer } from '@/features/sleep-timer/hooks/use-sleep-timer';
 import {
   describeSleepTimer,
   END_OF_TRACK_CHOICE,
   SLEEP_TIMER_MINUTES,
   sleepTimerFromChoice,
-} from '../sleep-timer.service';
-import { setSleepTimer } from '../sleep-timer.store';
+} from '@/features/sleep-timer/sleep-timer.service';
+import { setSleepTimer } from '@/features/sleep-timer/sleep-timer.store';
+import { ThemedText } from '@/shared/components/ThemedText';
+import { useTheme } from '@/shared/hooks/use-theme';
+import { Spacing } from '@/shared/theme';
 
 const OFF_CHOICE = 'off';
 

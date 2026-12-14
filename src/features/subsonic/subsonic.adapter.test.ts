@@ -1,28 +1,15 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 
+import { respondInOrder, restoreFetch } from '@/shared/remote-source/fetch.test-support';
 import type { RemoteCredentials } from '@/shared/remote-source/remote-source.contract';
 
 import { subsonicAdapter } from './subsonic.adapter';
 
-const originalFetch = globalThis.fetch;
 const CREDENTIALS: RemoteCredentials = {
   serverUrl: 'https://sonic.example.com/',
   username: 'ana',
   password: 'secret',
 };
-
-function respondInOrder(responses: readonly Response[]): void {
-  let responseIndex = 0;
-  globalThis.fetch = Object.assign(
-    async () => {
-      const response = responses[responseIndex];
-      if (response === undefined) throw new Error('unexpected request');
-      responseIndex += 1;
-      return response;
-    },
-    { preconnect: originalFetch.preconnect },
-  );
-}
 
 function makeCountResponse(count: number): Response {
   return new Response(JSON.stringify({ 'subsonic-response': { scanStatus: { count } } }), {
@@ -30,9 +17,7 @@ function makeCountResponse(count: number): Response {
   });
 }
 
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-});
+afterEach(restoreFetch);
 
 describe('subsonicAdapter.connect', () => {
   it('returns a stored connection after ping and count succeed', async () => {
@@ -63,6 +48,23 @@ describe('subsonicAdapter.connect', () => {
     expect(result).toEqual({
       ok: false,
       error: 'Login failed. Check the server URL and your credentials.',
+    });
+  });
+});
+
+describe('subsonicAdapter.connect with an invalid address', () => {
+  it('returns the validation reason without contacting the server', async () => {
+    // Given a server address with embedded credentials
+    const credentials = { ...CREDENTIALS, serverUrl: 'https://ana:secret@host.example.com' };
+
+    // When the adapter connects
+    const result = await subsonicAdapter.connect(credentials);
+
+    // Then the address is rejected before any request is made
+    expect(result).toEqual({
+      ok: false,
+      error:
+        'Remove the username and password from the address and enter them in the login fields instead.',
     });
   });
 });

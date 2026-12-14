@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-import { normalizeServerUrl } from '@/shared/remote-source/normalize-url';
+import { validateServerUrl } from '@/shared/remote-source/normalize-url';
 import { unwrapParseResult } from '@/shared/remote-source/parse-result';
 import type {
   RemoteCredentials,
@@ -19,7 +19,11 @@ export const jellyfinAdapter: RemoteSourceAdapter<JellyfinConnection> = {
   storageKey: 'jellyfin.connection',
 
   async connect(credentials: RemoteCredentials) {
-    const serverUrl = normalizeServerUrl(credentials.serverUrl);
+    const validation = validateServerUrl(credentials.serverUrl);
+    if (validation.status === 'invalid') {
+      return { ok: false, error: validation.reason };
+    }
+    const serverUrl = validation.url;
     const deviceId = createDeviceId();
 
     const auth = await authenticate({ ...credentials, serverUrl }, deviceId);

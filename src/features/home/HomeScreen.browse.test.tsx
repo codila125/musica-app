@@ -6,9 +6,11 @@ import type { BrowseTarget } from '@/features/library/browse-target';
 import * as libraryViewHook from '@/features/library/hooks/use-library-view';
 import * as musicSourceHook from '@/features/library/hooks/use-music-source';
 import { LibraryView } from '@/features/library/library-view';
+import { makePlayerControls } from '@/features/player/hooks/player-controls.test-support';
 import * as sortHook from '@/features/player/hooks/use-persistent-sort-selection';
 import * as playerHook from '@/features/player/hooks/use-player';
 import * as playlistCollectionsHook from '@/features/playlists/hooks/use-playlist-collections';
+import { makeCollections } from '@/features/playlists/playlist-collections.test-support';
 import type { Track } from '@/shared/types/track';
 
 const TRACK: Track = {
@@ -38,40 +40,15 @@ const libraryViewSpy = spyOn(libraryViewHook, 'useLibraryView').mockImplementati
     chosenView = view;
   },
 }));
-const playerControlsSpy = spyOn(playerHook, 'usePlayerControls').mockImplementation(() => ({
-  currentTrack: null,
-  isPlaying: false,
-  queueTracks: [],
-  hasNext: false,
-  hasPrevious: false,
-  playbackMode: 'normal',
-  seekTo: () => {},
-  toggleCurrentTrack: () => {},
-  cyclePlaybackMode: () => {},
-  toggleTrack: () => {},
-  playTrackNext: () => {},
-  removeQueueTrack: () => {},
-  reorderQueueTrack: () => {},
-  playNext: () => {},
-  playPrevious: () => {},
-}));
+const playerControlsSpy = spyOn(playerHook, 'usePlayerControls').mockImplementation(() =>
+  makePlayerControls(),
+);
 const sortSpy = spyOn(sortHook, 'usePersistentSortSelection').mockImplementation(() => ({
   sortSelection: { sort: 'alphabetical', direction: 'ascending' },
   setSortSelection: () => {},
 }));
 const collectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollections').mockImplementation(
-  () => ({
-    playlists: [],
-    favoriteIds: [],
-    isLoading: false,
-    error: null,
-    refresh: () => {},
-    create: async () => true,
-    deletePlaylist: async () => true,
-    addTrack: async () => true,
-    removeTrack: async () => true,
-    setFavorite: async () => true,
-  }),
+  () => makeCollections(),
 );
 const albumsSpy = spyOn(browseService, 'fetchAlbumsPage').mockImplementation(async () => [
   { id: 'album-1', name: 'Blue', artist: 'Joni Mitchell' },

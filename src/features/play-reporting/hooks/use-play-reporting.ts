@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
-
+import { EMPTY_LISTEN, recordListen } from '@/features/play-reporting/listen-tracker';
 import type { Track } from '@/shared/types/track';
-import { EMPTY_LISTEN, recordListen } from '../listen-tracker';
 
 export type PlayReportingOptions = {
   readonly currentTrack: Track | null;

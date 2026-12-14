@@ -1,25 +1,15 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
-
-import * as shuffleModule from '@/shared/utils/shuffle';
-import { MAX_WINDOW_SIZE } from '../playlist-window.service';
-import { renderPlayer, setupPlayerWindowHarness } from './player-window.test-support';
+import { MAX_WINDOW_SIZE } from '@/features/player/playlist-window.service';
+import {
+  cycleModeTo,
+  pinShuffleOrder,
+  renderPlayer,
+  setupPlayerWindowHarness,
+} from './player-window.test-support';
 
 const harness = setupPlayerWindowHarness();
-const shuffleSpy = spyOn(shuffleModule, 'shuffle');
-
-beforeEach(() => {
-  // Reversing pins the shuffled order so shuffle-mode expectations are fixed.
-  shuffleSpy.mockImplementation(<T>(items: readonly T[]): readonly T[] => [...items].reverse());
-});
-
-afterEach(() => {
-  shuffleSpy.mockClear();
-});
-
-afterAll(() => {
-  shuffleSpy.mockRestore();
-});
+const shuffleSpy = pinShuffleOrder();
 
 describe('player remote controls', () => {
   it('loads a full window around the current track and selects it', async () => {
@@ -100,8 +90,7 @@ describe('player remote controls', () => {
   it('keeps one media session through native moves after a mode change lengthens the upcoming order', async () => {
     // Given shuffle mode, which orders [a..f] as [f, e, d, c, b, a], with c playing
     const { result, track } = await renderPlayer(['a', 'b', 'c', 'd', 'e', 'f']);
-    act(() => result.current.cyclePlaybackMode());
-    await waitFor(() => expect(result.current.playbackMode).toBe('shuffle'));
+    await cycleModeTo({ result }, 'shuffle');
     act(() => result.current.toggleTrack(track('c')));
 
     // When the mode cycles back to normal, then native moves forward twice
@@ -127,8 +116,7 @@ describe('player remote controls', () => {
   it('follows the shuffled order on a forward move in shuffle mode', async () => {
     // Given shuffle mode, which orders [a, b, c] as [c, b, a], with c playing
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
-    act(() => result.current.cyclePlaybackMode());
-    await waitFor(() => expect(result.current.playbackMode).toBe('shuffle'));
+    await cycleModeTo({ result }, 'shuffle');
     act(() => result.current.toggleTrack(track('c')));
 
     // When native moves forward
@@ -170,8 +158,7 @@ describe('player remote controls', () => {
     // Given b playing after a, then shuffle reorders the queue to [c, b, a]
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
     act(() => result.current.toggleTrack(track('b')));
-    act(() => result.current.cyclePlaybackMode());
-    await waitFor(() => expect(result.current.playbackMode).toBe('shuffle'));
+    await cycleModeTo({ result }, 'shuffle');
     harness.fake.calls.length = 0;
 
     // When native moves back onto the stale history entry a
@@ -188,8 +175,7 @@ describe('player remote controls', () => {
     const { result, track } = await renderPlayer(['a', 'b']);
     act(() => result.current.toggleTrack(track('a')));
     act(() => harness.fake.moveNatively(1));
-    act(() => result.current.cyclePlaybackMode());
-    await waitFor(() => expect(result.current.playbackMode).toBe('shuffle'));
+    await cycleModeTo({ result }, 'shuffle');
     harness.fake.calls.length = 0;
 
     // When native moves back onto a
@@ -295,8 +281,7 @@ describe('player remote controls', () => {
     act(() => result.current.playNext());
 
     // When the mode cycles to repeat, re-registering [a, b, c], and in-app Next is pressed
-    act(() => result.current.cyclePlaybackMode());
-    await waitFor(() => expect(result.current.playbackMode).toBe('shuffle'));
+    await cycleModeTo({ result }, 'shuffle');
     act(() => result.current.cyclePlaybackMode());
     await waitFor(() => expect(result.current.playbackMode).toBe('repeat'));
     act(() => result.current.playNext());

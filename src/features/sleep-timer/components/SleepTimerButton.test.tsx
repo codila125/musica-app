@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { SLEEP_TIMER_OFF } from '@/features/sleep-timer/sleep-timer.service';
+import { getSleepTimer, setSleepTimer } from '@/features/sleep-timer/sleep-timer.store';
 import { mockMenuView } from '@/lib/menu-view.test-support';
-import { SLEEP_TIMER_OFF } from '../sleep-timer.service';
-import { getSleepTimer, setSleepTimer } from '../sleep-timer.store';
 
 await mockMenuView();
 

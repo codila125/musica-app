@@ -38,7 +38,10 @@ These are hard rules. A change that violates one is rejected, no exceptions.
 
 ## Commands
 
-Before any commit: `bun run typecheck && bun run lint && bun test` must pass.
+Before any commit: `bun run typecheck && bun run lint && bun test` must pass
+(the `pre-commit` hook runs them). Before pushing: `bun run verify` — the full
+gate CI enforces, including dead code, duplication, coverage and dependency
+checks. Never bypass the hooks with `--no-verify`.
 
 ---
 
@@ -48,6 +51,7 @@ Organize by feature, not by type. A feature owns its components, hooks, logic,
 and tests together.
 
 Rules:
+
 - Routes in `app/` are thin. They wire features together, hold no business logic.
 - `shared/` is for code used by 2+ features. One feature using it → it lives in
   that feature.
@@ -58,20 +62,20 @@ Rules:
 
 ## Naming conventions
 
-| Thing                     | Convention            | Example                     |
-|---------------------------|-----------------------|-----------------------------|
-| Files (code)              | kebab-case            | `player-service.ts`         |
-| React components (file)   | PascalCase            | `TrackRow.tsx`              |
-| Component name            | PascalCase            | `function TrackRow()`       |
-| Hooks                     | camelCase, `use`      | `usePlaybackState`          |
-| Variables / functions     | camelCase             | `currentTrack`, `playNext`  |
-| Types / interfaces        | PascalCase, no `I`    | `Track`, `PlayerState`      |
-| Enums / enum-likes        | PascalCase members    | `RepeatMode.All`            |
-| Constants (module-level)  | UPPER_SNAKE_CASE      | `MAX_QUEUE_SIZE`            |
-| Booleans                  | `is`/`has`/`should`   | `isPlaying`, `hasArtwork`   |
-| Event handlers            | `handle` + event      | `handlePressPlay`           |
-| Handler props             | `on` + event          | `onPressPlay`               |
-| Test files                | `*.test.ts(x)`        | `player-service.test.ts`    |
+| Thing                    | Convention          | Example                    |
+| ------------------------ | ------------------- | -------------------------- |
+| Files (code)             | kebab-case          | `player-service.ts`        |
+| React components (file)  | PascalCase          | `TrackRow.tsx`             |
+| Component name           | PascalCase          | `function TrackRow()`      |
+| Hooks                    | camelCase, `use`    | `usePlaybackState`         |
+| Variables / functions    | camelCase           | `currentTrack`, `playNext` |
+| Types / interfaces       | PascalCase, no `I`  | `Track`, `PlayerState`     |
+| Enums / enum-likes       | PascalCase members  | `RepeatMode.All`           |
+| Constants (module-level) | UPPER_SNAKE_CASE    | `MAX_QUEUE_SIZE`           |
+| Booleans                 | `is`/`has`/`should` | `isPlaying`, `hasArtwork`  |
+| Event handlers           | `handle` + event    | `handlePressPlay`          |
+| Handler props            | `on` + event        | `onPressPlay`              |
+| Test files               | `*.test.ts(x)`      | `player-service.test.ts`   |
 
 - No abbreviations. `button` not `btn`, `configuration` not `cfg`, `index` not `idx`.
 - Name by intent, not implementation. `retryLimit` not `threeTimes`.
@@ -119,25 +123,25 @@ test, make it pass with the minimum code, then clean up.
 **Given-When-Then structure.** Every test names the scenario in GWT terms.
 
 ```ts
-import { describe, expect, it } from "bun:test";
-import { advanceQueue } from "./player-service";
+import { describe, expect, it } from 'bun:test';
+import { advanceQueue } from './player-service';
 
-describe("advanceQueue", () => {
-  it("plays the next track when one exists", () => {
+describe('advanceQueue', () => {
+  it('plays the next track when one exists', () => {
     // Given a queue positioned before the last track
-    const queue = makeQueue(["a", "b", "c"], { index: 0 });
+    const queue = makeQueue(['a', 'b', 'c'], { index: 0 });
 
     // When the queue advances
     const next = advanceQueue(queue);
 
     // Then it moves to the following track
     expect(next.index).toBe(1);
-    expect(next.currentTrackId).toBe("b");
+    expect(next.currentTrackId).toBe('b');
   });
 
-  it("stops at the end when repeat is off", () => {
+  it('stops at the end when repeat is off', () => {
     // Given the queue on its last track with repeat disabled
-    const queue = makeQueue(["a", "b"], { index: 1, repeat: RepeatMode.Off });
+    const queue = makeQueue(['a', 'b'], { index: 1, repeat: RepeatMode.Off });
 
     // When the queue advances
     const next = advanceQueue(queue);
@@ -150,6 +154,7 @@ describe("advanceQueue", () => {
 ```
 
 Rules:
+
 - Use `bun:test` (`describe` / `it` / `expect`). No Jest, no Vitest.
 - Each `it` is one behavior. The description reads as "it <does something>".
 - The three GWT phases separated by blank lines, each with a one-line comment.
@@ -182,7 +187,7 @@ Rules:
 
 ## Comments
 
-- Code explains *what*; comments explain *why* when it isn't obvious.
+- Code explains _what_; comments explain _why_ when it isn't obvious.
 - No comments restating the code. No commented-out code. No TODO without an
   owner or issue link.
 
@@ -193,7 +198,8 @@ Rules:
 - Conventional Commits: `feat:`, `fix:`, `refactor:`, `test:`, `chore:`, `docs:`.
 - Small, focused commits. One logical change each.
 - Never commit failing tests, `any`, or files over 500 lines.
-- No `Co-Authored-By` trailers.
+- No AI attribution: no `Co-Authored-By` trailers crediting an AI tool, no
+  "generated with" footers. Co-author trailers for people are fine.
 
 ---
 

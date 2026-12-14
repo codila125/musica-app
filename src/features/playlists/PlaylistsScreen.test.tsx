@@ -8,25 +8,13 @@ import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { PlaylistSummary } from '@/shared/types/playlist';
 import * as collectionsHook from './hooks/use-playlist-collections';
 import type { PlaylistCollectionRoute } from './playlist.types';
-
-type CollectionsState = {
-  readonly playlists: readonly PlaylistSummary[];
-  readonly favoriteIds: readonly string[];
-  readonly isLoading: boolean;
-  readonly error: string | null;
-  readonly refresh: () => void;
-  readonly create: (name: string) => Promise<boolean>;
-  readonly deletePlaylist: (playlistId: string) => Promise<boolean>;
-  readonly addTrack: (playlistId: string, trackId: string) => Promise<boolean>;
-  readonly removeTrack: (playlistId: string, entryId: string) => Promise<boolean>;
-  readonly setFavorite: (trackId: string, isFavorite: boolean) => Promise<boolean>;
-};
+import { makeCollections } from './playlist-collections.test-support';
 
 let activeSource: MusicSource | null = 'jellyfin';
 let openedCollection: PlaylistCollectionRoute | null = null;
 let createdName = '';
 let deletedPlaylistId = '';
-let collections: CollectionsState;
+let collections: ReturnType<typeof makeCollections>;
 
 type NativeButtonProps = {
   readonly disabled?: boolean;
@@ -85,12 +73,9 @@ beforeEach(() => {
   openedCollection = null;
   createdName = '';
   deletedPlaylistId = '';
-  collections = {
+  collections = makeCollections({
     playlists: [{ id: 'road-trip', name: 'Road trip', trackCount: 3 }],
     favoriteIds: ['track-1'],
-    isLoading: false,
-    error: null,
-    refresh: () => {},
     create: async (name) => {
       createdName = name;
       return true;
@@ -99,10 +84,7 @@ beforeEach(() => {
       deletedPlaylistId = playlistId;
       return true;
     },
-    addTrack: async () => true,
-    removeTrack: async () => true,
-    setFavorite: async () => true,
-  };
+  });
   activeSourceSpy.mockImplementation(() => ({
     available: ['local', 'jellyfin'],
     activeSource,

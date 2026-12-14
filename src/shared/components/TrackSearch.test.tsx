@@ -3,6 +3,16 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { TrackSearch } from './TrackSearch';
 
+function openSearch(): { readonly input: HTMLElement; readonly submittedQuery: () => string } {
+  let submittedQuery = '';
+  render(<TrackSearch onSubmit={(query) => (submittedQuery = query)} />);
+  fireEvent.click(screen.getByTestId('search-button'));
+  return {
+    input: screen.getByPlaceholderText('Search tracks'),
+    submittedQuery: () => submittedQuery,
+  };
+}
+
 describe('TrackSearch', () => {
   it('opens a native search input from the centered button', () => {
     // Given a closed track search control
@@ -33,32 +43,26 @@ describe('TrackSearch', () => {
 
   it('submits the entered query', () => {
     // Given an open track search control
-    let submittedQuery = '';
-    render(<TrackSearch onSubmit={(query) => (submittedQuery = query)} />);
-    fireEvent.click(screen.getByTestId('search-button'));
-    const input = screen.getByPlaceholderText('Search tracks');
+    const { input, submittedQuery } = openSearch();
 
     // When the user enters a query and submits it
     fireEvent.change(input, { target: { value: 'night drive' } });
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
 
     // Then the query is reported to the screen
-    expect(submittedQuery).toBe('night drive');
+    expect(submittedQuery()).toBe('night drive');
   });
 
   it('clears an active query', () => {
     // Given an open search input containing a query
-    let submittedQuery = '';
-    render(<TrackSearch onSubmit={(query) => (submittedQuery = query)} />);
-    fireEvent.click(screen.getByTestId('search-button'));
-    const input = screen.getByPlaceholderText('Search tracks');
+    const { input, submittedQuery } = openSearch();
     fireEvent.change(input, { target: { value: 'night drive' } });
 
     // When the clear control is pressed
     fireEvent.click(screen.getByLabelText('Clear search'));
 
     // Then an empty query is reported
-    expect(submittedQuery).toBe('');
+    expect(submittedQuery()).toBe('');
     expect((input as HTMLInputElement).value).toBe('');
   });
 });

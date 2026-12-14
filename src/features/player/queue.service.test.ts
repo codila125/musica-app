@@ -14,7 +14,7 @@ import {
   stepQueue,
   tracksMatch,
 } from './queue.service';
-import { makeQueue } from './test-helpers';
+import { makeQueue, makeTrack } from './test-helpers';
 
 describe('stepQueue', () => {
   it('moves to the following track', () => {
@@ -185,7 +185,7 @@ describe('moveUpcomingTrack', () => {
     const queue = makeQueue(['a', 'b', 'c', 'd']);
 
     // When track d is moved to the start of Up Next
-    const nextQueue = moveUpcomingTrack(queue, 'a', 'd', 0);
+    const nextQueue = moveUpcomingTrack(queue, 'a', { trackIdToMove: 'd', targetIndex: 0 });
 
     // Then it is first while the remaining tracks keep their order
     expect(nextQueue.map((track) => track.id)).toEqual(['a', 'd', 'b', 'c']);
@@ -196,7 +196,7 @@ describe('moveUpcomingTrack', () => {
     const queue = makeQueue(['a', 'b', 'c', 'd']);
 
     // When the previous track is moved to Up Next
-    const nextQueue = moveUpcomingTrack(queue, 'c', 'a', 0);
+    const nextQueue = moveUpcomingTrack(queue, 'c', { trackIdToMove: 'a', targetIndex: 0 });
 
     // Then the queue remains unchanged
     expect(nextQueue).toBe(queue);
@@ -237,7 +237,7 @@ describe('continueQueue', () => {
     const queue = makeQueue(['b', 'c']);
 
     // When the queue is continued
-    const nextQueue = continueQueue(queue, tracks, 'c', keepOrder);
+    const nextQueue = continueQueue(queue, tracks, { currentTrackId: 'c', random: keepOrder });
 
     // Then the current track is followed by every other source track
     expect(nextQueue.map((track) => track.id)).toEqual(['c', 'a', 'b']);
@@ -248,7 +248,7 @@ describe('continueQueue', () => {
     const tracks = makeQueue(['a', 'b', 'c']);
 
     // When the queue is continued with a random source that swaps tracks
-    const nextQueue = continueQueue(tracks, tracks, 'c', () => 0);
+    const nextQueue = continueQueue(tracks, tracks, { currentTrackId: 'c', random: () => 0 });
 
     // Then the new round follows the shuffled order
     expect(nextQueue.map((track) => track.id)).toEqual(['c', 'b', 'a']);
@@ -259,7 +259,7 @@ describe('continueQueue', () => {
     const queue = makeQueue(['a', 'b']);
 
     // When the queue is continued
-    const nextQueue = continueQueue(queue, queue, 'a', keepOrder);
+    const nextQueue = continueQueue(queue, queue, { currentTrackId: 'a', random: keepOrder });
 
     // Then the original queue is reused
     expect(nextQueue).toBe(queue);
@@ -270,7 +270,7 @@ describe('continueQueue', () => {
     const queue = makeQueue(['a']);
 
     // When the queue is continued
-    const nextQueue = continueQueue(queue, queue, 'a', keepOrder);
+    const nextQueue = continueQueue(queue, queue, { currentTrackId: 'a', random: keepOrder });
 
     // Then the original queue is reused
     expect(nextQueue).toBe(queue);
@@ -281,7 +281,7 @@ describe('continueQueue', () => {
     const queue = makeQueue(['a', 'b']);
 
     // When the queue is continued
-    const nextQueue = continueQueue(queue, queue, 'gone', keepOrder);
+    const nextQueue = continueQueue(queue, queue, { currentTrackId: 'gone', random: keepOrder });
 
     // Then the original queue is reused
     expect(nextQueue).toBe(queue);
@@ -373,7 +373,7 @@ describe('tracksMatch', () => {
 
   it('treats an artist change as a different track', () => {
     // Given the same track before and after its artist changed
-    const [track] = makeQueue(['a']);
+    const track = makeTrack('a');
     const left = [{ ...track, artist: 'Old Band' }] as const;
     const right = [{ ...track, artist: 'New Band' }] as const;
 

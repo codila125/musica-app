@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -34,7 +35,7 @@ export function RemoteConnectModal({
   onClose,
   onConnect,
   onDisconnect,
-}: RemoteConnectModalProps) {
+}: RemoteConnectModalProps): ReactElement {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
 

@@ -22,7 +22,7 @@ export type LockScreenMetadata = {
   readonly artworkUrl?: string;
 };
 
-export type PlaybackStatus = {
+type PlaybackStatus = {
   readonly isPlaying: boolean;
   /** Seconds. */
   readonly currentTime: number;

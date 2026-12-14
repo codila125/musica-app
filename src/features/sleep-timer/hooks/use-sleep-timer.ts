@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import type { SleepTimer } from '../sleep-timer.service';
-import { getSleepTimer, subscribeToSleepTimer } from '../sleep-timer.store';
+import type { SleepTimer } from '@/features/sleep-timer/sleep-timer.service';
+import { getSleepTimer, subscribeToSleepTimer } from '@/features/sleep-timer/sleep-timer.store';
 
 /** Fine enough for a smooth fade-out and a live countdown. */
 const TICK_MS = 250;

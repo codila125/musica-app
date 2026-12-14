@@ -2,13 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
+import type { MusicSource } from '@/features/library/library.types';
+import { buildAvailableSources } from '@/features/library/source.service';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import { getAudioPermission } from '@/lib/media-library';
 import { loadConnection } from '@/lib/secure-credentials';
 import { subscribeToSourceAvailability } from '@/shared/source-availability-events';
-
-import type { MusicSource } from '../library.types';
-import { buildAvailableSources } from '../source.service';
 
 type UseAvailableSources = {
   readonly available: readonly MusicSource[];

@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 
-import { useAudioPlaylistController } from './audio-playlist';
+import { type LockScreenMetadata, useAudioPlaylistController } from './audio-playlist';
 import {
   type AudioPlaylistStatus,
   type FakeAudioPlaylist,
@@ -27,6 +27,18 @@ beforeEach(() => {
 afterAll(() => {
   spies.restore();
 });
+
+function renderShowing(
+  uris: readonly string[],
+  index: number,
+  metadata: LockScreenMetadata,
+): ReturnType<typeof renderHook<ReturnType<typeof useAudioPlaylistController>, unknown>> {
+  const view = renderHook(() => useAudioPlaylistController());
+  view.result.current.playlist.load(uris, index);
+  view.result.current.playlist.showOnLockScreen(metadata);
+  fake.calls.length = 0;
+  return view;
+}
 
 describe('useAudioPlaylistController', () => {
   it('creates the playlist with a 500ms status interval and no sources', () => {
@@ -180,10 +192,9 @@ describe('useAudioPlaylistController', () => {
 
   it('re-activates the lock screen when the upcoming tail outgrows the cached timeline', () => {
     // Given a three-item window with the middle track showing on the lock screen
-    const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
-    result.current.playlist.showOnLockScreen({ title: 'Song' });
-    fake.calls.length = 0;
+    const { result } = renderShowing(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1, {
+      title: 'Song',
+    });
 
     // When two upcoming items replace the single queued one
     result.current.playlist.replaceUpcoming(['file:///d.mp3', 'file:///e.mp3']);
@@ -198,10 +209,9 @@ describe('useAudioPlaylistController', () => {
 
   it('keeps the session connected when the upcoming tail keeps the same size', () => {
     // Given a three-item window with the middle track showing
-    const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
-    result.current.playlist.showOnLockScreen({ title: 'Song' });
-    fake.calls.length = 0;
+    const { result } = renderShowing(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1, {
+      title: 'Song',
+    });
 
     // When the queued item is swapped for another
     result.current.playlist.replaceUpcoming(['file:///d.mp3']);
@@ -212,10 +222,7 @@ describe('useAudioPlaylistController', () => {
 
   it('re-activates after a load that grows past the cached timeline', () => {
     // Given a two-item window showing
-    const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3'], 0);
-    result.current.playlist.showOnLockScreen({ title: 'A' });
-    fake.calls.length = 0;
+    const { result } = renderShowing(['file:///a.mp3', 'file:///b.mp3'], 0, { title: 'A' });
 
     // When a three-item window loads and shows another track
     result.current.playlist.load(['file:///b.mp3', 'file:///c.mp3', 'file:///d.mp3'], 1);
@@ -230,10 +237,9 @@ describe('useAudioPlaylistController', () => {
 
   it('updates metadata after a load that fits the cached timeline', () => {
     // Given a three-item window showing
-    const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
-    result.current.playlist.showOnLockScreen({ title: 'B' });
-    fake.calls.length = 0;
+    const { result } = renderShowing(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1, {
+      title: 'B',
+    });
 
     // When another three-item window loads and shows another track
     result.current.playlist.load(['file:///b.mp3', 'file:///c.mp3', 'file:///d.mp3'], 1);
@@ -248,10 +254,9 @@ describe('useAudioPlaylistController', () => {
 
   it('keeps the session connected when the same track is reloaded', () => {
     // Given a three-item window showing
-    const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
-    result.current.playlist.showOnLockScreen({ title: 'B' });
-    fake.calls.length = 0;
+    const { result } = renderShowing(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1, {
+      title: 'B',
+    });
 
     // When the same window loads again with unchanged metadata
     result.current.playlist.load(['file:///a.mp3', 'file:///b.mp3', 'file:///c.mp3'], 1);
@@ -294,10 +299,7 @@ describe('useAudioPlaylistController', () => {
 
   it('skips the lock screen refresh when native has already stopped playing', () => {
     // Given a track showing on the lock screen that native has paused, before JS status catches up
-    const { result } = renderHook(() => useAudioPlaylistController());
-    result.current.playlist.load(['file:///a.mp3'], 0);
-    result.current.playlist.showOnLockScreen({ title: 'Song' });
-    fake.calls.length = 0;
+    const { result } = renderShowing(['file:///a.mp3'], 0, { title: 'Song' });
 
     // When a refresh is requested
     result.current.playlist.refreshLockScreen();

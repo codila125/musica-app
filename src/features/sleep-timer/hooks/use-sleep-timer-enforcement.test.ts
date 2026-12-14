@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, jest, mock } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
 
-import { SLEEP_TIMER_OFF, startTimedSleep } from '../sleep-timer.service';
-import { getSleepTimer, setSleepTimer } from '../sleep-timer.store';
+import { SLEEP_TIMER_OFF, startTimedSleep } from '@/features/sleep-timer/sleep-timer.service';
+import { getSleepTimer, setSleepTimer } from '@/features/sleep-timer/sleep-timer.store';
 import {
   type SleepTimerEnforcementOptions,
   useSleepTimerEnforcement,

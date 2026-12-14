@@ -1,23 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { fireEvent, render, screen } from '@testing-library/react';
-
-import type { Track } from '@/shared/types/track';
-
-import { PlayerBar } from './PlayerBar';
-
-const TRACK: Track = {
-  id: 'track-1',
-  uri: 'file:///music/track-1.mp3',
-  title: 'Track One',
-  durationMs: 1000,
-};
-
-const NEXT_TRACK: Track = {
-  id: 'track-2',
-  uri: 'file:///music/track-2.mp3',
-  title: 'Track Two',
-  durationMs: 1000,
-};
+import { fireEvent, screen } from '@testing-library/react';
+import { NEXT_TRACK, renderPlayerBar, TRACK } from './PlayerBar.test-support';
+import { dragTouch } from './touch-drag.test-support';
 
 const originalFetch = globalThis.fetch;
 
@@ -29,24 +13,13 @@ describe('PlayerBar', () => {
   it('shows shuffle in the top player row beside the centered lyrics arrow', () => {
     // Given a player with shuffle disabled
     let shuffleCount = 0;
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext
-        hasPrevious={false}
-        playbackMode="normal"
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-        onPressPlaybackMode={() => {
-          shuffleCount += 1;
-        }}
-      />,
-    );
+    renderPlayerBar({
+      hasNext: true,
+      playbackMode: 'normal',
+      onPressPlaybackMode: () => {
+        shuffleCount += 1;
+      },
+    });
 
     // When the shuffle control is pressed
     const topControls = screen.getByTestId('player-top-controls');
@@ -71,22 +44,11 @@ describe('PlayerBar', () => {
 
   it('shows the upcoming tracks from the player queue', () => {
     // Given a player bar with one upcoming track
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext
-        hasPrevious={false}
-        queueTracks={[TRACK, NEXT_TRACK]}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-        onSelectQueueTrack={() => {}}
-      />,
-    );
+    renderPlayerBar({
+      hasNext: true,
+      queueTracks: [TRACK, NEXT_TRACK],
+      onSelectQueueTrack: () => {},
+    });
 
     // When the Up Next control is opened
     fireEvent.click(screen.getByLabelText('Open Up Next'));
@@ -101,59 +63,39 @@ describe('PlayerBar', () => {
 
   it('disables queue scrolling while the drag handle is active', () => {
     // Given the Up Next panel open in its shared scroll container
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying
-        currentTime={0}
-        duration={1}
-        hasNext
-        hasPrevious={false}
-        queueTracks={[TRACK, NEXT_TRACK]}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-        onSelectQueueTrack={() => {}}
-        onReorderQueueTrack={() => {}}
-      />,
-    );
+    renderPlayerBar({
+      isPlaying: true,
+      hasNext: true,
+      queueTracks: [TRACK, NEXT_TRACK],
+      onSelectQueueTrack: () => {},
+      onReorderQueueTrack: () => {},
+    });
     fireEvent.click(screen.getByLabelText('Open Up Next'));
     const dragHandle = screen.getByLabelText('Reorder Track Two');
     const scrollView = screen.getByTestId('scroll-panel-scroll');
-    const touch = { identifier: 1, pageX: 0, pageY: 0, target: dragHandle };
+    const drag = dragTouch(dragHandle);
 
     // When the user starts dragging from the queue handle
-    fireEvent.touchStart(dragHandle, { touches: [touch], changedTouches: [touch] });
+    drag.start();
 
     // Then the parent scroll view is disabled for the duration of the drag
     expect(getComputedStyle(scrollView).touchAction).toBe('none');
 
-    fireEvent.touchEnd(dragHandle, { touches: [], changedTouches: [touch] });
+    drag.end();
     expect(getComputedStyle(scrollView).touchAction).not.toBe('none');
   });
 
   it('plays a selected upcoming track and collapses the shared panel', () => {
     // Given the Up Next content open in the lyrics panel
     let selectedTrackId = '';
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying
-        currentTime={0}
-        duration={1}
-        hasNext
-        hasPrevious={false}
-        queueTracks={[TRACK, NEXT_TRACK]}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-        onSelectQueueTrack={(track) => {
-          selectedTrackId = track.id;
-        }}
-      />,
-    );
+    renderPlayerBar({
+      isPlaying: true,
+      hasNext: true,
+      queueTracks: [TRACK, NEXT_TRACK],
+      onSelectQueueTrack: (track) => {
+        selectedTrackId = track.id;
+      },
+    });
     fireEvent.click(screen.getByLabelText('Open Up Next'));
 
     // When the upcoming track is selected
@@ -167,25 +109,15 @@ describe('PlayerBar', () => {
   it('forwards an upcoming track removal and keeps the panel open', () => {
     // Given the Up Next panel open for a queue with one upcoming track
     let removedTrackId = '';
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying
-        currentTime={0}
-        duration={1}
-        hasNext
-        hasPrevious={false}
-        queueTracks={[TRACK, NEXT_TRACK]}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-        onSelectQueueTrack={() => {}}
-        onRemoveQueueTrack={(selectedTrack) => {
-          removedTrackId = selectedTrack.id;
-        }}
-      />,
-    );
+    renderPlayerBar({
+      isPlaying: true,
+      hasNext: true,
+      queueTracks: [TRACK, NEXT_TRACK],
+      onSelectQueueTrack: () => {},
+      onRemoveQueueTrack: (selectedTrack) => {
+        removedTrackId = selectedTrack.id;
+      },
+    });
     fireEvent.click(screen.getByLabelText('Open Up Next'));
 
     // When the upcoming track's remove action is pressed
@@ -198,27 +130,17 @@ describe('PlayerBar', () => {
 
   it('places the queue button left of elapsed time and separates the progress row', () => {
     // Given a player bar with queue and download controls
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying
-        currentTime={0}
-        duration={1}
-        hasNext
-        hasPrevious={false}
-        queueTracks={[TRACK, NEXT_TRACK]}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-        onSelectQueueTrack={() => {}}
-        downloadAction={{
-          isDownloaded: false,
-          isDownloading: false,
-          onDownload: () => {},
-        }}
-      />,
-    );
+    renderPlayerBar({
+      isPlaying: true,
+      hasNext: true,
+      queueTracks: [TRACK, NEXT_TRACK],
+      onSelectQueueTrack: () => {},
+      downloadAction: {
+        isDownloaded: false,
+        isDownloading: false,
+        onDownload: () => {},
+      },
+    });
 
     // When the elapsed time, queue button and download button are inspected
     const elapsedTime = screen.getByTestId('playback-start-time');
@@ -249,20 +171,7 @@ describe('PlayerBar', () => {
     const track = { ...TRACK, artist: 'Artist One' };
 
     // When the player bar renders
-    render(
-      <PlayerBar
-        track={track}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    renderPlayerBar({ track });
 
     // Then the artist is visible below the title
     expect(screen.getByText('Track One')).toBeTruthy();
@@ -276,26 +185,19 @@ describe('PlayerBar', () => {
     let previousCount = 0;
 
     // When each control is pressed
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext
-        hasPrevious
-        onSeek={() => {}}
-        onPressPlayPause={() => {
-          playCount += 1;
-        }}
-        onPressNext={() => {
-          nextCount += 1;
-        }}
-        onPressPrevious={() => {
-          previousCount += 1;
-        }}
-      />,
-    );
+    renderPlayerBar({
+      hasNext: true,
+      hasPrevious: true,
+      onPressPlayPause: () => {
+        playCount += 1;
+      },
+      onPressNext: () => {
+        nextCount += 1;
+      },
+      onPressPrevious: () => {
+        previousCount += 1;
+      },
+    });
     fireEvent.click(screen.getByLabelText('Play'));
     fireEvent.click(screen.getByLabelText('Next track'));
     fireEvent.click(screen.getByLabelText('Previous track'));
@@ -312,24 +214,15 @@ describe('PlayerBar', () => {
     let previousCount = 0;
 
     // When the unavailable controls are pressed
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying
-        currentTime={0}
-        duration={1}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {
-          nextCount += 1;
-        }}
-        onPressPrevious={() => {
-          previousCount += 1;
-        }}
-      />,
-    );
+    renderPlayerBar({
+      isPlaying: true,
+      onPressNext: () => {
+        nextCount += 1;
+      },
+      onPressPrevious: () => {
+        previousCount += 1;
+      },
+    });
     fireEvent.click(screen.getByLabelText('Next track'));
     fireEvent.click(screen.getByLabelText('Previous track'));
 
@@ -342,22 +235,14 @@ describe('PlayerBar', () => {
     // Given a player bar with a loaded track and current playback position
     let soughtTo = -1;
 
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying
-        hasNext={false}
-        hasPrevious={false}
-        currentTime={12}
-        duration={120}
-        onSeek={(seconds) => {
-          soughtTo = seconds;
-        }}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    renderPlayerBar({
+      isPlaying: true,
+      currentTime: 12,
+      duration: 120,
+      onSeek: (seconds) => {
+        soughtTo = seconds;
+      },
+    });
 
     // When the playback slider is dragged
     fireEvent.change(screen.getByRole('slider'), { target: { value: '42' } });
@@ -370,20 +255,7 @@ describe('PlayerBar', () => {
     // Given a player bar with a current position and known duration
 
     // When the player bar renders
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying
-        hasNext={false}
-        hasPrevious={false}
-        currentTime={42}
-        duration={185}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    renderPlayerBar({ isPlaying: true, currentTime: 42, duration: 185 });
 
     // Then it shows elapsed time on the left and total time on the right
     expect(screen.getByText('0:42')).toBeTruthy();
@@ -395,27 +267,18 @@ describe('PlayerBar', () => {
     let downloadCount = 0;
 
     // When the download control beside the total duration is pressed
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying
-        currentTime={42}
-        duration={185}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-        downloadAction={{
-          isDownloaded: false,
-          isDownloading: false,
-          onDownload: () => {
-            downloadCount += 1;
-          },
-        }}
-      />,
-    );
+    renderPlayerBar({
+      isPlaying: true,
+      currentTime: 42,
+      duration: 185,
+      downloadAction: {
+        isDownloaded: false,
+        isDownloading: false,
+        onDownload: () => {
+          downloadCount += 1;
+        },
+      },
+    });
     fireEvent.click(screen.getByLabelText('Download track'));
 
     // Then the current track download is requested
@@ -426,25 +289,16 @@ describe('PlayerBar', () => {
     // Given a player bar with a download action
 
     // When the progress row renders
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying
-        currentTime={42}
-        duration={185}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-        downloadAction={{
-          isDownloaded: false,
-          isDownloading: false,
-          onDownload: () => {},
-        }}
-      />,
-    );
+    renderPlayerBar({
+      isPlaying: true,
+      currentTime: 42,
+      duration: 185,
+      downloadAction: {
+        isDownloaded: false,
+        isDownloading: false,
+        onDownload: () => {},
+      },
+    });
 
     // Then the download control has visible space after the total duration
     expect(getComputedStyle(screen.getByTestId('download-control')).marginLeft).toBe('8px');

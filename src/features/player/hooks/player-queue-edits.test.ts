@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
-import { act, renderHook } from '@testing-library/react';
-
+import { act, type RenderHookResult, renderHook } from '@testing-library/react';
+import type { PlaybackMode } from '@/features/player/player.service';
+import { PlayerProvider } from '@/features/player/player-provider';
 import {
   makeAudioPlaylistStatus,
   makeFakeAudioPlaylist,
@@ -8,8 +9,6 @@ import {
 } from '@/lib/audio-playlist.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { Track } from '@/shared/types/track';
-import type { PlaybackMode } from '../player.service';
-import { PlayerProvider } from '../player-provider';
 
 await mockModuleForFile('@/features/player/playback-preferences.store', () => ({
   loadPlaybackMode: async (): Promise<PlaybackMode> => 'normal',
@@ -34,16 +33,26 @@ afterAll(() => {
   spies.restore();
 });
 
+function renderFirstOfThreePlaying(): {
+  readonly result: RenderHookResult<ReturnType<typeof usePlayer>, unknown>['result'];
+  readonly first: Track;
+  readonly second: Track;
+  readonly third: Track;
+} {
+  const first = makeTrack('first');
+  const second = makeTrack('second');
+  const third = makeTrack('third');
+  const { result } = renderHook(() => usePlayer([first, second, third], 'local'), {
+    wrapper: PlayerProvider,
+  });
+  act(() => result.current.toggleTrack(first));
+  return { result, first, second, third };
+}
+
 describe('player queue edits', () => {
   it('moves a selected track to the front of the upcoming queue', () => {
     // Given the first of three tracks playing
-    const first = makeTrack('first');
-    const second = makeTrack('second');
-    const third = makeTrack('third');
-    const { result } = renderHook(() => usePlayer([first, second, third], 'local'), {
-      wrapper: PlayerProvider,
-    });
-    act(() => result.current.toggleTrack(first));
+    const { result, third } = renderFirstOfThreePlaying();
 
     // When the third track is marked to play next
     act(() => result.current.playTrackNext(third));
@@ -60,13 +69,7 @@ describe('player queue edits', () => {
 
   it('removes a selected upcoming track from the playback queue', () => {
     // Given the first of three tracks playing
-    const first = makeTrack('first');
-    const second = makeTrack('second');
-    const third = makeTrack('third');
-    const { result } = renderHook(() => usePlayer([first, second, third], 'local'), {
-      wrapper: PlayerProvider,
-    });
-    act(() => result.current.toggleTrack(first));
+    const { result, second } = renderFirstOfThreePlaying();
 
     // When the second track is removed from Up Next
     act(() => result.current.removeQueueTrack(second));
@@ -79,13 +82,7 @@ describe('player queue edits', () => {
 
   it('reorders upcoming tracks in the shared playback queue', () => {
     // Given the first of three tracks playing
-    const first = makeTrack('first');
-    const second = makeTrack('second');
-    const third = makeTrack('third');
-    const { result } = renderHook(() => usePlayer([first, second, third], 'local'), {
-      wrapper: PlayerProvider,
-    });
-    act(() => result.current.toggleTrack(first));
+    const { result, third } = renderFirstOfThreePlaying();
 
     // When the third track is moved to the start of Up Next
     act(() => result.current.reorderQueueTrack(third, 0));

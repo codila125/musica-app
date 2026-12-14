@@ -5,13 +5,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { DownloadButton } from '@/features/offline/components/DownloadButton';
 import type { TrackDownloadAction } from '@/features/offline/offline.types';
 import { useTrackLyrics } from '@/features/player/hooks/use-track-lyrics';
+import type { PlaybackMode } from '@/features/player/player.service';
 import { SleepTimerButton } from '@/features/sleep-timer/components/SleepTimerButton';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
-import type { PlaybackMode } from '../player.service';
 import { LyricsText } from './LyricsText';
 import { PlaybackProgress } from './PlaybackProgress';
 import { ScrollPanel } from './ScrollPanel';
@@ -63,7 +63,7 @@ export function PlayerBar({
   onRemoveQueueTrack,
   onReorderQueueTrack,
   downloadAction,
-}: PlayerBarProps) {
+}: PlayerBarProps): ReactElement {
   const theme = useTheme();
   const [expandedPanel, setExpandedPanel] = useState<'lyrics' | 'queue' | null>(null);
   const [isQueueDragging, setIsQueueDragging] = useState(false);

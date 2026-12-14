@@ -47,14 +47,18 @@ function favoriteItemsQuery(connection: JellyfinConnection) {
   };
 }
 
+type PagedRequest<T> = {
+  readonly path: string;
+  readonly query: Readonly<Record<string, string>>;
+  readonly parse: (payload: unknown) => ParseResult<readonly T[]>;
+  readonly page?: TrackPage;
+  readonly signal?: AbortSignal;
+};
+
 async function fetchAllPages<T>(
   connection: JellyfinConnection,
-  path: string,
-  query: Readonly<Record<string, string>>,
-  parse: (payload: unknown) => ParseResult<readonly T[]>,
-  options: { readonly page?: TrackPage; readonly signal?: AbortSignal } = {},
+  { path, query, parse, page, signal }: PagedRequest<T>,
 ): Promise<ParseResult<readonly T[]>> {
-  const page = options.page;
   const items: T[] = [];
   try {
     for (let startIndex = page?.offset ?? 0; ; startIndex += COLLECTION_PAGE_SIZE) {
@@ -64,7 +68,7 @@ async function fetchAllPages<T>(
         limit: String(page?.limit ?? COLLECTION_PAGE_SIZE),
       });
       const response = await fetch(`${connection.serverUrl}${path}?${params.toString()}`, {
-        signal: options.signal ?? page?.signal,
+        signal: signal ?? page?.signal,
         headers: {
           Authorization: buildAuthHeader({
             deviceId: connection.deviceId,
@@ -84,12 +88,16 @@ async function fetchAllPages<T>(
   }
 }
 
+type CollectionMutation = {
+  readonly path: string;
+  readonly method: 'POST' | 'DELETE';
+  readonly query?: Readonly<Record<string, string>>;
+  readonly body?: Readonly<Record<string, string | readonly string[]>>;
+};
+
 async function mutateCollection(
   connection: JellyfinConnection,
-  path: string,
-  method: 'POST' | 'DELETE',
-  query?: Readonly<Record<string, string>>,
-  body?: Readonly<Record<string, string | readonly string[]>>,
+  { path, method, query, body }: CollectionMutation,
 ): Promise<ParseResult<true>> {
   try {
     const queryString = query ? `?${new URLSearchParams(query).toString()}` : '';
@@ -224,33 +232,34 @@ export function fetchPlaylists(
   connection: JellyfinConnection,
   signal?: AbortSignal,
 ): Promise<ParseResult<readonly PlaylistSummary[]>> {
-  return fetchAllPages(
-    connection,
-    '/Items',
-    { includeItemTypes: 'Playlist', recursive: 'true', userId: connection.userId },
-    parsePlaylistsResponse,
-    { signal },
-  );
+  return fetchAllPages(connection, {
+    path: '/Items',
+    query: { includeItemTypes: 'Playlist', recursive: 'true', userId: connection.userId },
+    parse: parsePlaylistsResponse,
+    signal,
+  });
 }
 
 export function fetchFavoriteTracks(
   connection: JellyfinConnection,
   signal?: AbortSignal,
 ): Promise<ParseResult<readonly Track[]>> {
-  return fetchAllPages(
-    connection,
-    '/Items',
-    favoriteItemsQuery(connection),
-    (payload) => parseItemsResponse(payload, connection),
-    { signal },
-  );
+  return fetchAllPages(connection, {
+    path: '/Items',
+    query: favoriteItemsQuery(connection),
+    parse: (payload) => parseItemsResponse(payload, connection),
+    signal,
+  });
 }
 
 export function fetchFavoriteTrackIds(
   connection: JellyfinConnection,
   signal?: AbortSignal,
 ): Promise<ParseResult<readonly string[]>> {
-  return fetchAllPages(connection, '/Items', favoriteItemsQuery(connection), parseItemIdsResponse, {
+  return fetchAllPages(connection, {
+    path: '/Items',
+    query: favoriteItemsQuery(connection),
+    parse: parseItemIdsResponse,
     signal,
   });
 }
@@ -260,23 +269,22 @@ export function fetchPlaylistTracks(
   playlistId: string,
   page?: TrackPage,
 ): Promise<ParseResult<readonly Track[]>> {
-  return fetchAllPages(
-    connection,
-    `/Playlists/${encodeURIComponent(playlistId)}/Items`,
-    { userId: connection.userId },
-    (payload) => parseItemsResponse(payload, connection),
-    { page },
-  );
+  return fetchAllPages(connection, {
+    path: `/Playlists/${encodeURIComponent(playlistId)}/Items`,
+    query: { userId: connection.userId },
+    parse: (payload) => parseItemsResponse(payload, connection),
+    page,
+  });
 }
 
 export function createPlaylist(
   connection: JellyfinConnection,
   name: string,
 ): Promise<ParseResult<true>> {
-  return mutateCollection(connection, '/Playlists', 'POST', undefined, {
-    Name: name,
-    UserId: connection.userId,
-    MediaType: 'Audio',
+  return mutateCollection(connection, {
+    path: '/Playlists',
+    method: 'POST',
+    body: { Name: name, UserId: connection.userId, MediaType: 'Audio' },
   });
 }
 
@@ -284,7 +292,10 @@ export function deletePlaylist(
   connection: JellyfinConnection,
   playlistId: string,
 ): Promise<ParseResult<true>> {
-  return mutateCollection(connection, `/Items/${encodeURIComponent(playlistId)}`, 'DELETE');
+  return mutateCollection(connection, {
+    path: `/Items/${encodeURIComponent(playlistId)}`,
+    method: 'DELETE',
+  });
 }
 
 export function addTrackToPlaylist(
@@ -292,12 +303,11 @@ export function addTrackToPlaylist(
   playlistId: string,
   trackId: string,
 ): Promise<ParseResult<true>> {
-  return mutateCollection(
-    connection,
-    `/Playlists/${encodeURIComponent(playlistId)}/Items`,
-    'POST',
-    { ids: trackId, userId: connection.userId },
-  );
+  return mutateCollection(connection, {
+    path: `/Playlists/${encodeURIComponent(playlistId)}/Items`,
+    method: 'POST',
+    query: { ids: trackId, userId: connection.userId },
+  });
 }
 
 export function removeTrackFromPlaylist(
@@ -305,12 +315,11 @@ export function removeTrackFromPlaylist(
   playlistId: string,
   entryId: string,
 ): Promise<ParseResult<true>> {
-  return mutateCollection(
-    connection,
-    `/Playlists/${encodeURIComponent(playlistId)}/Items`,
-    'DELETE',
-    { entryIds: entryId },
-  );
+  return mutateCollection(connection, {
+    path: `/Playlists/${encodeURIComponent(playlistId)}/Items`,
+    method: 'DELETE',
+    query: { entryIds: entryId },
+  });
 }
 
 export function setTrackFavorite(
@@ -318,12 +327,11 @@ export function setTrackFavorite(
   trackId: string,
   isFavorite: boolean,
 ): Promise<ParseResult<true>> {
-  return mutateCollection(
-    connection,
-    `/UserFavoriteItems/${encodeURIComponent(trackId)}`,
-    isFavorite ? 'POST' : 'DELETE',
-    { userId: connection.userId },
-  );
+  return mutateCollection(connection, {
+    path: `/UserFavoriteItems/${encodeURIComponent(trackId)}`,
+    method: isFavorite ? 'POST' : 'DELETE',
+    query: { userId: connection.userId },
+  });
 }
 
 /** Marks a heard track played, which updates its play count and last-played date. */
@@ -332,8 +340,9 @@ export function markTrackPlayed(
   trackId: string,
   playedAtMs: number,
 ): Promise<ParseResult<true>> {
-  return mutateCollection(connection, `/UserPlayedItems/${encodeURIComponent(trackId)}`, 'POST', {
-    userId: connection.userId,
-    datePlayed: new Date(playedAtMs).toISOString(),
+  return mutateCollection(connection, {
+    path: `/UserPlayedItems/${encodeURIComponent(trackId)}`,
+    method: 'POST',
+    query: { userId: connection.userId, datePlayed: new Date(playedAtMs).toISOString() },
   });
 }

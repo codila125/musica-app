@@ -4,7 +4,7 @@ import { mockSecureStore } from '@/lib/secure-store.test-support';
 
 await mockSecureStore();
 
-const { savePlaybackSession } = await import('../playback-session.store');
+const { savePlaybackSession } = await import('@/features/player/playback-session.store');
 const { renderPlayer, setupPlayerWindowHarness } = await import('./player-window.test-support');
 
 const harness = setupPlayerWindowHarness();

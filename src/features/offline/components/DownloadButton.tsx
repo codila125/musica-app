@@ -1,11 +1,9 @@
 import { SymbolView } from 'expo-symbols';
 import type { ReactElement } from 'react';
 import { Pressable } from 'react-native';
-
+import type { TrackDownloadAction } from '@/features/offline/offline.types';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
-
-import type { TrackDownloadAction } from '../offline.types';
 
 type DownloadButtonProps = TrackDownloadAction;
 

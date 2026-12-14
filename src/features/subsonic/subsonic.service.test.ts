@@ -129,18 +129,18 @@ describe('parseSongsResponse', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const [track] = result.value;
-    expect(track.id).toBe('s1');
-    expect(track.title).toBe('Track One');
-    expect(track.artist).toBe('Artist One');
-    expect(track.durationMs).toBe(200_000);
-    expect(track.uri).toContain('/rest/stream.view?id=s1');
-    expect(track.uri).toContain('t=tok');
-    expect(track.lyricsUri).toContain('/rest/getLyrics.view');
-    expect(track.lyricsUri).toContain('title=Track+One');
-    expect(track.lyricsUri).toContain('artist=Artist+One');
-    expect(track.artworkUrl).toContain('/rest/getCoverArt.view?id=c1');
-    expect(track.artworkUrl).toContain('t=tok');
-    expect(track.format).toBe('FLAC');
+    expect(track?.id).toBe('s1');
+    expect(track?.title).toBe('Track One');
+    expect(track?.artist).toBe('Artist One');
+    expect(track?.durationMs).toBe(200_000);
+    expect(track?.uri).toContain('/rest/stream.view?id=s1');
+    expect(track?.uri).toContain('t=tok');
+    expect(track?.lyricsUri).toContain('/rest/getLyrics.view');
+    expect(track?.lyricsUri).toContain('title=Track+One');
+    expect(track?.lyricsUri).toContain('artist=Artist+One');
+    expect(track?.artworkUrl).toContain('/rest/getCoverArt.view?id=c1');
+    expect(track?.artworkUrl).toContain('t=tok');
+    expect(track?.format).toBe('FLAC');
   });
 
   it('leaves artwork undefined when the song has no cover art', () => {
@@ -176,7 +176,10 @@ describe('parseSongsResponse', () => {
 
   it('fails when the response envelope is missing', () => {
     // Given a payload that is not a subsonic envelope
-    const result = parseSongsResponse({ nope: true }, makeConnection());
+    const payload = { nope: true };
+
+    // When it is parsed
+    const result = parseSongsResponse(payload, makeConnection());
 
     // Then it reports a failure
     expect(result.ok).toBe(false);

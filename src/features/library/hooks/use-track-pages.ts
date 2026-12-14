@@ -1,16 +1,18 @@
 import { useMemo } from 'react';
 
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
+import { toTracks } from '@/features/library/library.service';
+import type { MusicSource } from '@/features/library/library.types';
+import {
+  createLocalTrackSearch,
+  type LocalTrackSearch,
+} from '@/features/library/local-track-search';
+import { type RemoteMusicSource, withRemoteConnection } from '@/features/library/remote-connection';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import { fetchAudioAssets } from '@/lib/media-library';
 import { TRACK_PAGE_SIZE, type TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
-
-import { toTracks } from '../library.service';
-import type { MusicSource } from '../library.types';
-import { createLocalTrackSearch, type LocalTrackSearch } from '../local-track-search';
-import { type RemoteMusicSource, withRemoteConnection } from '../remote-connection';
 import { type PageLoader, usePagedList } from './use-paged-list';
 
 const PAGE_LOAD_ERROR = 'Could not load tracks. Try again.';

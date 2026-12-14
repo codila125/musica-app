@@ -1,2 +1,5 @@
 [test]
 preload = ["./test/setup.ts"]
+coverageReporter = ["text", "lcov"]
+# Test helpers are not shipped code, so they do not count toward coverage.
+coveragePathIgnorePatterns = ["**/*.test-support.ts", "**/*.test-support.tsx", "test/**"]

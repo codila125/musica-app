@@ -1,8 +1,9 @@
 import { NativeTabs } from 'expo-router/native-tabs';
+import type { ReactElement } from 'react';
 
 import { useTheme } from '@/shared/hooks/use-theme';
 
-export function AppTabs() {
+export function AppTabs(): ReactElement {
   const colors = useTheme();
 
   return (

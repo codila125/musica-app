@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-import { connectionAuth, requestSubsonic } from '@/features/subsonic/subsonic.request';
+import { requestSubsonic } from '@/features/subsonic/subsonic.request';
 import {
   buildAuthParams,
   parsePingResponse,
@@ -46,60 +46,48 @@ export async function ping(
 }
 
 export async function fetchScanCount(connection: SubsonicConnection): Promise<ParseResult<number>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'getScanStatus',
-    connectionAuth(connection),
-    {},
-    parseScanCount,
-  );
+  return requestSubsonic(connection, { method: 'getScanStatus', query: {}, parse: parseScanCount });
 }
 
 export async function fetchSongs(
   connection: SubsonicConnection,
   page: TrackPage,
 ): Promise<ParseResult<readonly Track[]>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'search3',
-    connectionAuth(connection),
-    {
+  return requestSubsonic(connection, {
+    method: 'search3',
+    query: {
       query: page.query?.trim() ?? '',
       songCount: String(page.limit),
       songOffset: String(page.offset),
       artistCount: '0',
       albumCount: '0',
     },
-    (payload) => parseSongsResponse(payload, connection),
-    page.signal,
-  );
+    parse: (payload) => parseSongsResponse(payload, connection),
+    signal: page.signal,
+  });
 }
 
 export function fetchRandomSongs(
   connection: SubsonicConnection,
   count: number,
 ): Promise<ParseResult<readonly Track[]>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'getRandomSongs',
-    connectionAuth(connection),
-    { size: String(count) },
-    (payload) => parseRandomSongsResponse(payload, connection),
-  );
+  return requestSubsonic(connection, {
+    method: 'getRandomSongs',
+    query: { size: String(count) },
+    parse: (payload) => parseRandomSongsResponse(payload, connection),
+  });
 }
 
 export function fetchPlaylists(
   connection: SubsonicConnection,
   signal?: AbortSignal,
 ): Promise<ParseResult<readonly PlaylistSummary[]>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'getPlaylists',
-    connectionAuth(connection),
-    {},
-    parsePlaylistsResponse,
+  return requestSubsonic(connection, {
+    method: 'getPlaylists',
+    query: {},
+    parse: parsePlaylistsResponse,
     signal,
-  );
+  });
 }
 
 export function fetchPlaylistTracks(
@@ -107,68 +95,58 @@ export function fetchPlaylistTracks(
   playlistId: string,
   signal?: AbortSignal,
 ): Promise<ParseResult<readonly Track[]>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'getPlaylist',
-    connectionAuth(connection),
-    { id: playlistId },
-    (payload) => parsePlaylistResponse(payload, connection),
+  return requestSubsonic(connection, {
+    method: 'getPlaylist',
+    query: { id: playlistId },
+    parse: (payload) => parsePlaylistResponse(payload, connection),
     signal,
-  );
+  });
 }
 
 export function fetchFavoriteTracks(
   connection: SubsonicConnection,
   signal?: AbortSignal,
 ): Promise<ParseResult<readonly Track[]>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'getStarred2',
-    connectionAuth(connection),
-    {},
-    (payload) => parseStarredTracksResponse(payload, connection),
+  return requestSubsonic(connection, {
+    method: 'getStarred2',
+    query: {},
+    parse: (payload) => parseStarredTracksResponse(payload, connection),
     signal,
-  );
+  });
 }
 
 export function fetchFavoriteTrackIds(
   connection: SubsonicConnection,
   signal?: AbortSignal,
 ): Promise<ParseResult<readonly string[]>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'getStarred2',
-    connectionAuth(connection),
-    {},
-    parseStarredTrackIdsResponse,
+  return requestSubsonic(connection, {
+    method: 'getStarred2',
+    query: {},
+    parse: parseStarredTrackIdsResponse,
     signal,
-  );
+  });
 }
 
 export function createPlaylist(
   connection: SubsonicConnection,
   name: string,
 ): Promise<ParseResult<true>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'createPlaylist',
-    connectionAuth(connection),
-    { name },
-    parsePingResponse,
-  );
+  return requestSubsonic(connection, {
+    method: 'createPlaylist',
+    query: { name },
+    parse: parsePingResponse,
+  });
 }
 
 export function deletePlaylist(
   connection: SubsonicConnection,
   playlistId: string,
 ): Promise<ParseResult<true>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'deletePlaylist',
-    connectionAuth(connection),
-    { id: playlistId },
-    parsePingResponse,
-  );
+  return requestSubsonic(connection, {
+    method: 'deletePlaylist',
+    query: { id: playlistId },
+    parse: parsePingResponse,
+  });
 }
 
 export function addTrackToPlaylist(
@@ -176,13 +154,11 @@ export function addTrackToPlaylist(
   playlistId: string,
   trackId: string,
 ): Promise<ParseResult<true>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'updatePlaylist',
-    connectionAuth(connection),
-    { playlistId, songIdToAdd: trackId },
-    parsePingResponse,
-  );
+  return requestSubsonic(connection, {
+    method: 'updatePlaylist',
+    query: { playlistId, songIdToAdd: trackId },
+    parse: parsePingResponse,
+  });
 }
 
 export function removeTrackFromPlaylist(
@@ -190,13 +166,11 @@ export function removeTrackFromPlaylist(
   playlistId: string,
   entryIndex: string,
 ): Promise<ParseResult<true>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'updatePlaylist',
-    connectionAuth(connection),
-    { playlistId, songIndexToRemove: entryIndex },
-    parsePingResponse,
-  );
+  return requestSubsonic(connection, {
+    method: 'updatePlaylist',
+    query: { playlistId, songIndexToRemove: entryIndex },
+    parse: parsePingResponse,
+  });
 }
 
 export function setTrackFavorite(
@@ -204,13 +178,11 @@ export function setTrackFavorite(
   trackId: string,
   isFavorite: boolean,
 ): Promise<ParseResult<true>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    isFavorite ? 'star' : 'unstar',
-    connectionAuth(connection),
-    { id: trackId },
-    parsePingResponse,
-  );
+  return requestSubsonic(connection, {
+    method: isFavorite ? 'star' : 'unstar',
+    query: { id: trackId },
+    parse: parsePingResponse,
+  });
 }
 
 /** Submits a heard track, which updates its play count and relays it to Last.fm when set up. */
@@ -219,11 +191,9 @@ export function scrobbleTrack(
   trackId: string,
   playedAtMs: number,
 ): Promise<ParseResult<true>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'scrobble',
-    connectionAuth(connection),
-    { id: trackId, time: String(playedAtMs), submission: 'true' },
-    parsePingResponse,
-  );
+  return requestSubsonic(connection, {
+    method: 'scrobble',
+    query: { id: trackId, time: String(playedAtMs), submission: 'true' },
+    parse: parsePingResponse,
+  });
 }

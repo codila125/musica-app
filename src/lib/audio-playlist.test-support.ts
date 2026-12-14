@@ -9,13 +9,13 @@ import * as audio from 'expo-audio';
 
 export type { AudioPlaylistStatus } from 'expo-audio';
 
-export type FakeAudioPlaylistCall = {
+type FakeAudioPlaylistCall = {
   readonly method: string;
   readonly arguments: readonly unknown[];
 };
 
 /** The media session state a media3 controller caches when the session is (re)created. */
-export type FakeLockScreenSession = {
+type FakeLockScreenSession = {
   readonly metadata: unknown;
   readonly timelineCount: number;
   readonly currentIndex: number;

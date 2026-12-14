@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-
-import { createPersistedPreference } from '@/lib/persisted-preference';
-import type { MusicSource } from '../library.types';
+import type { MusicSource } from '@/features/library/library.types';
 import {
   getLibraryViews,
   LibraryView,
   parseLibraryView,
   resolveLibraryView,
-} from '../library-view';
+} from '@/features/library/library-view';
+import { createPersistedPreference } from '@/lib/persisted-preference';
 
 const libraryViewPreference = createPersistedPreference<LibraryView>({
   key: 'home.library-view',

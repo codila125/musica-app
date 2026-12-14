@@ -1,9 +1,10 @@
 import { type Href, useIsFocused, useRouter } from 'expo-router';
+import type { ReactElement } from 'react';
 
 import { PlaylistsScreen } from '@/features/playlists/PlaylistsScreen';
 import type { PlaylistCollectionRoute } from '@/features/playlists/playlist.types';
 
-export default function PlaylistsRoute() {
+export default function PlaylistsRoute(): ReactElement {
   const router = useRouter();
 
   function handleOpenCollection(collection: PlaylistCollectionRoute): void {

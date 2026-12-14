@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useState } from 'react';
+import { type ReactElement, useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BrowseTarget } from '@/features/library/browse-target';
@@ -31,7 +31,11 @@ type HomeScreenProps = {
   readonly onOpenArtist?: (target: BrowseTarget) => void;
 };
 
-export function HomeScreen({ isFocused = true, onOpenAlbum, onOpenArtist }: HomeScreenProps) {
+export function HomeScreen({
+  isFocused = true,
+  onOpenAlbum,
+  onOpenArtist,
+}: HomeScreenProps): ReactElement {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const [searchQuery, setSearchQuery] = useState('');

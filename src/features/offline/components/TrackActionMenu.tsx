@@ -2,13 +2,11 @@ import { type MenuAction, MenuView } from '@expo/ui/community/menu';
 import { SymbolView } from 'expo-symbols';
 import type { ReactElement } from 'react';
 import { Platform, View } from 'react-native';
-
+import type { TrackDownloadActions } from '@/features/offline/offline.types';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
-
-import type { TrackDownloadActions } from '../offline.types';
 
 type TrackActionMenuProps = {
   readonly track: Track;

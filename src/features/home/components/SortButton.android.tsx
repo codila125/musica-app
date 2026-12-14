@@ -11,11 +11,15 @@ import {
 import { size, testID } from '@expo/ui/jetpack-compose/modifiers';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
+import {
+  getSortMenuLabel,
+  getSortOptionLabel,
+  isSameSortSelection,
+} from '@/features/home/sort.service';
 import { LIBRARY_VIEW_LABEL } from '@/features/library/library-view';
 import { ThemedHost } from '@/shared/components/ThemedHost';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { ControlButtonSize } from '@/shared/theme';
-import { getSortMenuLabel, getSortOptionLabel, isSameSortSelection } from '../sort.service';
 import type { SortButtonProps } from './sort-button.types';
 
 type CheckItemProps = {

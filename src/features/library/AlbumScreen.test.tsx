@@ -1,56 +1,20 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-
-import * as playerHook from '@/features/player/hooks/use-player';
+import { recordPlayerControls } from '@/features/player/hooks/player-controls.test-support';
 import * as playlistCollectionsHook from '@/features/playlists/hooks/use-playlist-collections';
+import { makeCollections } from '@/features/playlists/playlist-collections.test-support';
 import type { Track } from '@/shared/types/track';
 import * as browseService from './browse.service';
 
 const TRACK: Track = { id: 'track-1', uri: 'https://jf/track-1', title: 'Carey', durationMs: 1 };
 
-let toggledTrack: Track | undefined;
-let registeredQueue: { tracks: readonly Track[]; sourceKey: unknown } | undefined;
-
 const albumTracksSpy = spyOn(browseService, 'fetchAlbumTracks').mockImplementation(async () => [
   TRACK,
 ]);
-const playerControlsSpy = spyOn(playerHook, 'usePlayerControls').mockImplementation(
-  (tracks, sourceKey) => {
-    registeredQueue = { tracks, sourceKey };
-    return {
-      currentTrack: null,
-      isPlaying: false,
-      queueTracks: [],
-      hasNext: false,
-      hasPrevious: false,
-      playbackMode: 'normal',
-      seekTo: () => {},
-      toggleCurrentTrack: () => {},
-      cyclePlaybackMode: () => {},
-      toggleTrack: (track) => {
-        toggledTrack = track;
-      },
-      playTrackNext: () => {},
-      removeQueueTrack: () => {},
-      reorderQueueTrack: () => {},
-      playNext: () => {},
-      playPrevious: () => {},
-    };
-  },
-);
+const playerControls = recordPlayerControls();
+const { recorded } = playerControls;
 const collectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollections').mockImplementation(
-  () => ({
-    playlists: [],
-    favoriteIds: [],
-    isLoading: false,
-    error: null,
-    refresh: () => {},
-    create: async () => true,
-    deletePlaylist: async () => true,
-    addTrack: async () => true,
-    removeTrack: async () => true,
-    setFavorite: async () => true,
-  }),
+  () => makeCollections(),
 );
 
 const { AlbumScreen } = await import('./AlbumScreen');
@@ -58,13 +22,12 @@ const { AlbumScreen } = await import('./AlbumScreen');
 const ALBUM = { source: 'jellyfin', id: 'album-1', name: 'Blue' } as const;
 
 beforeEach(() => {
-  toggledTrack = undefined;
-  registeredQueue = undefined;
+  playerControls.reset();
 });
 
 afterAll(() => {
   albumTracksSpy.mockRestore();
-  playerControlsSpy.mockRestore();
+  playerControls.spy.mockRestore();
   collectionsSpy.mockRestore();
 });
 
@@ -89,8 +52,8 @@ describe('AlbumScreen', () => {
     fireEvent.click(screen.getByText('Carey'));
 
     // Then it plays with the album as its own queue
-    expect(toggledTrack?.id).toBe('track-1');
-    expect(registeredQueue?.sourceKey).toBe('album:jellyfin:album-1');
+    expect(recorded.toggledTrack?.id).toBe('track-1');
+    expect(recorded.registeredQueue?.sourceKey).toBe('album:jellyfin:album-1');
   });
 
   it('goes back when the back button is pressed', () => {

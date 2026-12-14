@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
-
+import { PlayerProvider } from '@/features/player/player-provider';
 import { SLEEP_TIMER_OFF } from '@/features/sleep-timer/sleep-timer.service';
 import { setSleepTimer } from '@/features/sleep-timer/sleep-timer.store';
 import type { Track } from '@/shared/types/track';
-import { PlayerProvider } from '../player-provider';
 import { setupPlayerWindowHarness } from './player-window.test-support';
 import { usePlayer } from './use-player';
 

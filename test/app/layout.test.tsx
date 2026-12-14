@@ -1,10 +1,21 @@
-import { afterEach, beforeEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  setSystemTime,
+  spyOn,
+} from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Platform, Share, Text } from 'react-native';
 import { makeExpoRouterMock } from '@/app-shell/expo-router.test-support';
 import { clearFatalError } from '@/features/crash-report/fatal-error.store';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
+import * as usageMonitoring from '@/lib/usage-monitoring';
 
 type ScreenBehaviour = { shouldThrow: boolean; error: unknown };
 
@@ -21,6 +32,8 @@ function Nothing(): null {
 
 const openURL = mock(async (_url: string): Promise<true> => true);
 const shareSpy = spyOn(Share, 'share');
+const reportUsageErrorSpy = spyOn(usageMonitoring, 'reportUsageError');
+const setUsageSharingSpy = spyOn(usageMonitoring, 'setUsageSharing');
 
 type ConstantsState = { expoConfig: { version: string } | null };
 type UpdatesState = { updateId: string | null; channel: string | null; isEmbeddedLaunch: boolean };
@@ -112,7 +125,14 @@ afterEach(() => {
   mockUpdates();
   openURL.mockClear();
   shareSpy.mockReset();
+  reportUsageErrorSpy.mockClear();
+  setUsageSharingSpy.mockClear();
   setSystemTime();
+});
+
+afterAll(() => {
+  reportUsageErrorSpy.mockRestore();
+  setUsageSharingSpy.mockRestore();
 });
 
 describe('RootLayout', () => {
@@ -314,6 +334,54 @@ describe('RootLayout', () => {
     pressShare();
     await act(async () => {});
     expect(readMailDraft().body).toContain('timer exploded');
+  });
+
+  it('records a render error with usage monitoring', () => {
+    // Given a screen that throws while rendering
+    const error = new Error('render exploded');
+    makeScreenThrow(error);
+
+    // When the root layout renders
+    render(<RootLayout />);
+
+    // Then the caught error is sent to usage monitoring
+    expect(reportUsageErrorSpy).toHaveBeenCalledWith(error);
+  });
+
+  it('records a fatal error raised outside rendering with usage monitoring', () => {
+    // Given the routes are showing in a release build
+    render(<RootLayout />);
+    const error = new Error('timer exploded');
+
+    // When a fatal error is raised outside rendering
+    raiseGlobalError(error, true);
+
+    // Then the error is sent to usage monitoring, which never sees it otherwise
+    expect(reportUsageErrorSpy).toHaveBeenCalledWith(error);
+  });
+
+  it('records a non-fatal error raised outside rendering with usage monitoring', () => {
+    // Given the routes are showing
+    render(<RootLayout />);
+    const error = new Error('soft failure');
+
+    // When a non-fatal error is raised outside rendering
+    raiseGlobalError(error, false);
+
+    // Then the error is sent to usage monitoring once
+    expect(reportUsageErrorSpy).toHaveBeenCalledTimes(1);
+    expect(reportUsageErrorSpy).toHaveBeenCalledWith(error);
+  });
+
+  it('applies the saved usage sharing choice at launch', async () => {
+    // Given nothing has been saved
+
+    // When the root layout mounts
+    render(<RootLayout />);
+    await act(async () => {});
+
+    // Then usage monitoring is told not to collect until the listener agrees
+    expect(setUsageSharingSpy).toHaveBeenCalledWith(false);
   });
 
   it('renders the routes again when Try again is pressed after a fatal error', () => {

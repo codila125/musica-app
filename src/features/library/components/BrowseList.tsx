@@ -1,11 +1,10 @@
-import { memo, useCallback } from 'react';
+import { memo, type NamedExoticComponent, useCallback } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import type { BrowseRow } from '@/features/library/browse-rows';
 import { ListSeparator } from '@/shared/components/ListSeparator';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { Spacing } from '@/shared/theme';
-
-import type { BrowseRow } from '../browse-rows';
 
 type BrowseListProps = {
   readonly rows: readonly BrowseRow[];
@@ -18,13 +17,15 @@ type BrowseListProps = {
 };
 
 /** One album or artist row; pressing it opens that album or artist. */
-export const BrowseRowItem = memo(function BrowseRowItem({
-  row,
-  onPressRow,
-}: {
+type BrowseRowItemProps = {
   readonly row: BrowseRow;
   readonly onPressRow: (row: BrowseRow) => void;
-}) {
+};
+
+export const BrowseRowItem: NamedExoticComponent<BrowseRowItemProps> = memo(function BrowseRowItem({
+  row,
+  onPressRow,
+}: BrowseRowItemProps) {
   return (
     <Pressable accessibilityRole="button" onPress={() => onPressRow(row)} style={styles.row}>
       <TrackArtwork track={row} />
@@ -43,7 +44,7 @@ export const BrowseRowItem = memo(function BrowseRowItem({
 });
 
 /** A paged list of albums or artists; pressing a row opens it. */
-export const BrowseList = memo(function BrowseList({
+export const BrowseList: NamedExoticComponent<BrowseListProps> = memo(function BrowseList({
   rows,
   isLoadingMore,
   hasMore,

@@ -204,7 +204,7 @@ export function cachedUri(track: Track): string | null {
 }
 
 /** The private on-disk URI for a user-downloaded track, or null when absent. */
-export function downloadedUri(track: Track): string | null {
+function downloadedUri(track: Track): string | null {
   const file = downloadedFileFor(track);
   return file.exists ? file.uri : null;
 }

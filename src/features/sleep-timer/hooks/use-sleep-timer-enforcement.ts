@@ -1,7 +1,11 @@
 import { useEffect } from 'react';
 
-import { SLEEP_TIMER_OFF, sleepFadeFactor, sleepTimerAction } from '../sleep-timer.service';
-import { setSleepTimer } from '../sleep-timer.store';
+import {
+  SLEEP_TIMER_OFF,
+  sleepFadeFactor,
+  sleepTimerAction,
+} from '@/features/sleep-timer/sleep-timer.service';
+import { setSleepTimer } from '@/features/sleep-timer/sleep-timer.store';
 import { useSleepTimer } from './use-sleep-timer';
 
 export type SleepTimerEnforcementOptions = {

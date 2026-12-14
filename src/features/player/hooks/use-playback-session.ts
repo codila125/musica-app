@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-
-import type { Track } from '@/shared/types/track';
 import {
   findSessionTrack,
   type PlaybackSession,
   type SourceQueues,
   shouldSaveProgress,
-} from '../playback-session.service';
-import { loadPlaybackSession, savePlaybackSession } from '../playback-session.store';
+} from '@/features/player/playback-session.service';
+import { loadPlaybackSession, savePlaybackSession } from '@/features/player/playback-session.store';
+import type { Track } from '@/shared/types/track';
 
 export type PlaybackSessionOptions = {
   readonly currentTrack: Track | null;

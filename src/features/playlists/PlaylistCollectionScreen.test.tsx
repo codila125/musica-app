@@ -5,6 +5,8 @@ import { PlayerProvider } from '@/features/player/player-provider';
 import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
 import * as playlistCollectionsHook from './hooks/use-playlist-collections';
+import type { PlaylistCollectionRoute } from './playlist.types';
+import { makeCollections } from './playlist-collections.test-support';
 import * as remotePlaylistsService from './remote-playlists.service';
 
 const FIRST_TRACK: Track = {
@@ -20,24 +22,6 @@ const SECOND_TRACK: Track = {
   durationMs: 90_000,
 };
 const DOWNLOADED_TRACKS: readonly Track[] = [FIRST_TRACK];
-
-type CollectionsState = ReturnType<typeof playlistCollectionsHook.usePlaylistCollections>;
-
-function makeCollectionsState(overrides: Partial<CollectionsState> = {}): CollectionsState {
-  return {
-    playlists: [],
-    favoriteIds: [],
-    isLoading: false,
-    error: null,
-    refresh: () => {},
-    create: async () => false,
-    deletePlaylist: async () => false,
-    addTrack: async () => false,
-    removeTrack: async () => true,
-    setFavorite: async () => true,
-    ...overrides,
-  };
-}
 
 type DownloadsState = ReturnType<typeof downloadsHook.useDownloads>;
 
@@ -60,7 +44,7 @@ const { PlaylistCollectionScreen } = await import('./PlaylistCollectionScreen');
 
 beforeEach(() => {
   downloadsSpy.mockImplementation(makeDownloadsState);
-  collectionsSpy.mockImplementation(() => makeCollectionsState());
+  collectionsSpy.mockImplementation(() => makeCollections());
   fetchPlaylistTracksSpy.mockImplementation(async () => []);
   fetchFavoriteTracksSpy.mockImplementation(async () => []);
   fetchFavoriteTracksPageSpy.mockImplementation(async () => []);
@@ -74,20 +58,34 @@ afterAll(() => {
   fetchFavoriteTracksPageSpy.mockRestore();
 });
 
+function renderCollection(collection: PlaylistCollectionRoute): void {
+  render(
+    <PlayerProvider>
+      <PlaylistCollectionScreen collection={collection} onBack={() => {}} />
+    </PlayerProvider>,
+  );
+}
+
+function recordFavoriteChanges(): { readonly latest: () => boolean | undefined } {
+  let latestIsFavorite: boolean | undefined;
+  collectionsSpy.mockImplementation(() =>
+    makeCollections({
+      setFavorite: async (_trackId, isFavorite) => {
+        latestIsFavorite = isFavorite;
+        return true;
+      },
+    }),
+  );
+  return { latest: () => latestIsFavorite };
+}
+
 describe('PlaylistCollectionScreen', () => {
   it('searches Jellyfin favorites on the server and keeps the returned page order', async () => {
     // Given Jellyfin favorites return in server-sorted order
     fetchFavoriteTracksPageSpy.mockResolvedValue([SECOND_TRACK, FIRST_TRACK]);
 
     // When the user opens Favorites and searches for the second track
-    render(
-      <PlayerProvider>
-        <PlaylistCollectionScreen
-          collection={{ kind: 'favorites', source: 'jellyfin' }}
-          onBack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(fetchFavoriteTracksPageSpy).toHaveBeenCalled());
     fireEvent.click(screen.getByTestId('search-button'));
     const searchInput = screen.getByPlaceholderText('Search tracks');
@@ -112,17 +110,10 @@ describe('PlaylistCollectionScreen', () => {
     // Given the Favorites collection
 
     // When the collection opens
-    render(
-      <PlayerProvider>
-        <PlaylistCollectionScreen
-          collection={{
-            kind: 'favorites',
-            source: 'jellyfin',
-          }}
-          onBack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    renderCollection({
+      kind: 'favorites',
+      source: 'jellyfin',
+    });
 
     // Then the title is removed and navigation remains available
     expect(screen.queryByText('Favorites')).toBeNull();
@@ -132,14 +123,7 @@ describe('PlaylistCollectionScreen', () => {
 
   it('aligns the collection controls with the Home and Offline controls', () => {
     // Given an open collection
-    render(
-      <PlayerProvider>
-        <PlaylistCollectionScreen
-          collection={{ kind: 'favorites', source: 'jellyfin' }}
-          onBack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    renderCollection({ kind: 'favorites', source: 'jellyfin' });
 
     // When the collection header is laid out
     const header = screen.getByLabelText('Back to Playlists').parentElement;
@@ -153,19 +137,12 @@ describe('PlaylistCollectionScreen', () => {
     // Given a selected playlist with a route title
 
     // When that playlist opens
-    render(
-      <PlayerProvider>
-        <PlaylistCollectionScreen
-          collection={{
-            kind: 'playlist',
-            source: 'jellyfin',
-            playlistId: 'playlist-1',
-            playlistName: 'Evening mix',
-          }}
-          onBack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    renderCollection({
+      kind: 'playlist',
+      source: 'jellyfin',
+      playlistId: 'playlist-1',
+      playlistName: 'Evening mix',
+    });
 
     // Then its title is absent while the track list remains available
     expect(screen.queryByText('Evening mix')).toBeNull();
@@ -178,14 +155,7 @@ describe('PlaylistCollectionScreen', () => {
     fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);
 
     // When the user searches for the second track
-    render(
-      <PlayerProvider>
-        <PlaylistCollectionScreen
-          collection={{ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' }}
-          onBack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
     fireEvent.click(screen.getByTestId('search-button'));
     const searchInput = screen.getByPlaceholderText('Search tracks');
@@ -199,26 +169,11 @@ describe('PlaylistCollectionScreen', () => {
 
   it('removes a favorite from its track action menu', async () => {
     // Given a favorite track
-    let isFavoriteAfterAction: boolean | undefined;
+    const favoriteChanges = recordFavoriteChanges();
     fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK]);
-    collectionsSpy.mockImplementation(() =>
-      makeCollectionsState({
-        setFavorite: async (_trackId, isFavorite) => {
-          isFavoriteAfterAction = isFavorite;
-          return true;
-        },
-      }),
-    );
 
     // When the user removes it from Favorites
-    render(
-      <PlayerProvider>
-        <PlaylistCollectionScreen
-          collection={{ kind: 'favorites', source: 'jellyfin' }}
-          onBack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
     fireEvent.click(screen.getByLabelText('Actions for First Track'));
     // The removal resolves through promises; flushing them inside act makes the result
@@ -229,26 +184,19 @@ describe('PlaylistCollectionScreen', () => {
 
     // Then the collection and favorite state both update
     expect(screen.queryByText('First Track')).toBeNull();
-    expect(isFavoriteAfterAction).toBe(false);
+    expect(favoriteChanges.latest()).toBe(false);
   });
 
   it('keeps unrelated favorite rows from rendering again when the playing track changes', async () => {
     // Given three favorites and stable collection actions
     const thirdTrack: Track = { ...FIRST_TRACK, id: 'track-3', title: 'Third Track' };
-    const collectionsState = makeCollectionsState();
+    const collectionsState = makeCollections();
     collectionsSpy.mockImplementation(() => collectionsState);
     const downloadsState = makeDownloadsState();
     downloadsSpy.mockImplementation(() => downloadsState);
     fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK, thirdTrack]);
     const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
-    render(
-      <PlayerProvider>
-        <PlaylistCollectionScreen
-          collection={{ kind: 'favorites', source: 'jellyfin' }}
-          onBack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(screen.getByText('Third Track')).toBeTruthy());
     fireEvent.click(screen.getByText('First Track'));
     const thirdRowRenders = (): number =>
@@ -268,24 +216,9 @@ describe('PlaylistCollectionScreen', () => {
 
   it('adds the playing track to favorites from the player heart', async () => {
     // Given a favorite track that is not marked in the player collections state
-    let isFavoriteAfterAction: boolean | undefined;
+    const favoriteChanges = recordFavoriteChanges();
     fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK]);
-    collectionsSpy.mockImplementation(() =>
-      makeCollectionsState({
-        setFavorite: async (_trackId, isFavorite) => {
-          isFavoriteAfterAction = isFavorite;
-          return true;
-        },
-      }),
-    );
-    render(
-      <PlayerProvider>
-        <PlaylistCollectionScreen
-          collection={{ kind: 'favorites', source: 'jellyfin' }}
-          onBack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
 
     // When the track is played and liked in the player
@@ -293,7 +226,7 @@ describe('PlaylistCollectionScreen', () => {
     fireEvent.click(await screen.findByLabelText('Like track'));
 
     // Then the collection hook adds that track to Favorites
-    expect(isFavoriteAfterAction).toBe(true);
+    expect(favoriteChanges.latest()).toBe(true);
   });
 
   it('sorts playlist tracks from the top-right sort menu', async () => {
@@ -301,14 +234,7 @@ describe('PlaylistCollectionScreen', () => {
     fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);
 
     // When the user selects reverse title order
-    render(
-      <PlayerProvider>
-        <PlaylistCollectionScreen
-          collection={{ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' }}
-          onBack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
     fireEvent.click(screen.getByText('Title · Z–A'));
 
@@ -328,7 +254,7 @@ describe('PlaylistCollectionScreen', () => {
     let removedEntryId = '';
     fetchPlaylistTracksSpy.mockResolvedValue([firstEntry, secondEntry]);
     collectionsSpy.mockImplementation(() =>
-      makeCollectionsState({
+      makeCollections({
         removeTrack: async (_playlistId, entryId) => {
           removedEntryId = entryId;
           return true;
@@ -339,14 +265,7 @@ describe('PlaylistCollectionScreen', () => {
     // When the first occurrence is removed
     const consoleErrorSpy = spyOn(console, 'error').mockImplementation(() => {});
     try {
-      render(
-        <PlayerProvider>
-          <PlaylistCollectionScreen
-            collection={{ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' }}
-            onBack={() => {}}
-          />
-        </PlayerProvider>,
-      );
+      renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
       await waitFor(() => expect(screen.getAllByText('First Track')).toHaveLength(2));
       expect(
         consoleErrorSpy.mock.calls.some(([message]) => String(message).includes('same key')),
@@ -355,6 +274,7 @@ describe('PlaylistCollectionScreen', () => {
       consoleErrorSpy.mockRestore();
     }
     const firstEntryMenu = screen.getAllByTestId('track-actions-track-1')[0];
+    if (!firstEntryMenu) throw new Error('Expected a track actions menu for the first entry');
     fireEvent.click(within(firstEntryMenu).getByLabelText('Actions for First Track'));
     fireEvent.click(within(firstEntryMenu).getByText('Remove from Playlist'));
 

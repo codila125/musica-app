@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type PageRequest = {
+type PageRequest = {
   readonly offset: number;
   readonly limit: number;
   readonly signal: AbortSignal;
@@ -11,7 +11,8 @@ export type PageLoader<T> = (request: PageRequest) => Promise<readonly T[]>;
 
 type PagedListOptions = {
   readonly pageSize: number;
-  readonly errorMessage: string;
+  /** The message shown on failure; a function derives it from the error that caused it. */
+  readonly errorMessage: string | ((error: unknown) => string);
 };
 
 export type PagedList<T> = {
@@ -22,6 +23,8 @@ export type PagedList<T> = {
   readonly error: string | null;
   readonly retry: () => void;
   readonly loadMore: () => void;
+  /** Drops the loaded items that match, keeping the next page aligned with the server. */
+  readonly removeItems: (shouldRemove: (item: T) => boolean) => void;
 };
 
 /**
@@ -40,9 +43,15 @@ export function usePagedList<T>(
   const [reloadToken, setReloadToken] = useState(0);
 
   const controllerRef = useRef<AbortController | null>(null);
+  const itemsRef = useRef<readonly T[]>([]);
   const offsetRef = useRef(0);
   const loadingRef = useRef(false);
   const loadSequenceRef = useRef(0);
+
+  const commitItems = useCallback((next: readonly T[]): void => {
+    itemsRef.current = next;
+    setItems(next);
+  }, []);
 
   const fetchPage = useCallback(
     (sequence: number, onPage: (page: readonly T[]) => void): void => {
@@ -65,7 +74,7 @@ export function usePagedList<T>(
         (loadError: unknown) => {
           if (loadSequenceRef.current !== sequence || controller.signal.aborted) return;
           console.warn('Page load failed', loadError);
-          setError(errorMessage);
+          setError(typeof errorMessage === 'function' ? errorMessage(loadError) : errorMessage);
           finish();
         },
       );
@@ -80,25 +89,36 @@ export function usePagedList<T>(
     const sequence = ++loadSequenceRef.current;
     offsetRef.current = 0;
     loadingRef.current = false;
-    setItems([]);
+    commitItems([]);
     setError(null);
     setHasMore(false);
     setIsLoadingMore(false);
     setIsLoading(load !== null);
-    fetchPage(sequence, setItems);
+    fetchPage(sequence, commitItems);
     return () => {
       controller.abort();
       loadSequenceRef.current += 1;
     };
-  }, [fetchPage, load, reloadToken]);
+  }, [commitItems, fetchPage, load, reloadToken]);
 
   const loadMore = useCallback((): void => {
     if (loadingRef.current || !hasMore || load === null) return;
     setIsLoadingMore(true);
-    fetchPage(loadSequenceRef.current, (page) => setItems((previous) => [...previous, ...page]));
-  }, [fetchPage, hasMore, load]);
+    fetchPage(loadSequenceRef.current, (page) => commitItems([...itemsRef.current, ...page]));
+  }, [commitItems, fetchPage, hasMore, load]);
 
   const retry = useCallback((): void => setReloadToken((token) => token + 1), []);
 
-  return { items, isLoading, isLoadingMore, hasMore, error, retry, loadMore };
+  const removeItems = useCallback(
+    (shouldRemove: (item: T) => boolean): void => {
+      const remaining = itemsRef.current.filter((item) => !shouldRemove(item));
+      const removedCount = itemsRef.current.length - remaining.length;
+      if (removedCount === 0) return;
+      offsetRef.current = Math.max(0, offsetRef.current - removedCount);
+      commitItems(remaining);
+    },
+    [commitItems],
+  );
+
+  return { items, isLoading, isLoadingMore, hasMore, error, retry, loadMore, removeItems };
 }

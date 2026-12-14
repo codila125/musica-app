@@ -1,36 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import type { Track } from '@/shared/types/track';
+import { makePlayerBarProps } from './PlayerBar.test-support';
 
 const { PlayerBarOverlay } = await import('./PlayerBarOverlay');
-
-const TRACK: Track = {
-  id: 'track-1',
-  uri: 'file:///music/track-1.mp3',
-  title: 'Track One',
-  durationMs: 1000,
-};
 
 describe('PlayerBarOverlay', () => {
   it('uses the native bottom inset without adding a platform offset', () => {
     // Given a player bar displayed over a native tabs screen
 
     // When the overlay renders
-    render(
-      <PlayerBarOverlay
-        track={TRACK}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    render(<PlayerBarOverlay {...makePlayerBarProps()} />);
 
     // Then the native safe area handles both the tab bar and system navigation area
     expect(screen.getByLabelText('bottom-safe-area')).toBeTruthy();
@@ -46,18 +26,11 @@ describe('PlayerBarOverlay', () => {
     // When play is pressed
     render(
       <PlayerBarOverlay
-        track={TRACK}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {
-          playCount += 1;
-        }}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
+        {...makePlayerBarProps({
+          onPressPlayPause: () => {
+            playCount += 1;
+          },
+        })}
       />,
     );
     fireEvent.click(screen.getByLabelText('Play'));
@@ -68,20 +41,7 @@ describe('PlayerBarOverlay', () => {
 
   it('leaves the music list outside the player hit area', () => {
     // Given a player bar displayed while the music list is visible
-    render(
-      <PlayerBarOverlay
-        track={TRACK}
-        isPlaying={true}
-        currentTime={0}
-        duration={1}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    render(<PlayerBarOverlay {...makePlayerBarProps({ isPlaying: true })} />);
 
     // When the overlay is laid out
     const overlay = screen.getByTestId('player-bar-overlay');

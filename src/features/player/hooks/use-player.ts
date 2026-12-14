@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-
-import type { Track } from '@/shared/types/track';
 import {
   loadPlaybackMode,
   type PlaybackPreferenceScope,
   savePlaybackMode,
-} from '../playback-preferences.store';
-import { cyclePlaybackMode, type PlaybackMode } from '../player.service';
+} from '@/features/player/playback-preferences.store';
+import { cyclePlaybackMode, type PlaybackMode } from '@/features/player/player.service';
 import {
   type PlayerSourceKey,
   useSharedPlayerControls,
   useSharedPlayerProgress,
-} from '../player-provider';
+} from '@/features/player/player-provider';
+import type { Track } from '@/shared/types/track';
 
 export type Player = {
   readonly currentTrack: Track | null;

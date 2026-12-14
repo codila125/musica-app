@@ -1,9 +1,8 @@
 import { describe, expect, it, spyOn } from 'bun:test';
 import { renderHook } from '@testing-library/react';
-
+import { makeQueue } from '@/features/player/test-helpers';
 import type { Track } from '@/shared/types/track';
 import * as shuffleModule from '@/shared/utils/shuffle';
-import { makeQueue } from '../test-helpers';
 import { useQueueContinuation } from './use-queue-continuation';
 
 type Queue = { readonly tracks: readonly Track[]; readonly playbackTracks: readonly Track[] };

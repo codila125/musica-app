@@ -6,7 +6,12 @@ import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 export type { SortSelection };
 export { SortDirection, TrackSort };
 
-export const SORT_OPTIONS = [
+export type SortOption = {
+  readonly selection: SortSelection;
+  readonly label: string;
+};
+
+export const SORT_OPTIONS: readonly SortOption[] = [
   {
     selection: { sort: TrackSort.Date, direction: SortDirection.Ascending },
     label: 'Date',
@@ -31,11 +36,9 @@ export const SORT_OPTIONS = [
     selection: { sort: TrackSort.Alphabetical, direction: SortDirection.Descending },
     label: 'Alphabetical',
   },
-] as const;
+];
 
-export type SortOption = (typeof SORT_OPTIONS)[number];
-
-export function getSortSelectionLabel(selection: SortSelection): string {
+function getSortSelectionLabel(selection: SortSelection): string {
   if (selection.sort === TrackSort.Alphabetical) {
     return selection.direction === SortDirection.Ascending ? 'A–Z' : 'Z–A';
   }

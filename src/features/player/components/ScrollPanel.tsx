@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FlatListProps, ScrollViewInstance, ViewInstance } from 'react-native';
 import {
@@ -76,7 +76,7 @@ export function ScrollPanel({
   onAutoScroll,
   children,
   list,
-}: ScrollPanelProps) {
+}: ScrollPanelProps): ReactElement {
   const [contentHeight, setContentHeight] = useState(0);
   const viewportRef = useRef<ViewInstance>(null);
   const scrollViewRef = useRef<ScrollViewInstance>(null);
@@ -92,6 +92,7 @@ export function ScrollPanel({
 
   const handleViewportLayout = useCallback((event: LayoutChangeEvent): void => {
     viewportHeightRef.current = event.nativeEvent.layout.height;
+    // biome-ignore lint/complexity/useMaxParams: React Native fixes the measureInWindow callback to four arguments.
     viewportRef.current?.measureInWindow((_x, y, _width, height) => {
       viewportTopRef.current = y;
       viewportHeightRef.current = height || viewportHeightRef.current;

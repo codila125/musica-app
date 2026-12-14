@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, type RenderHookResult, renderHook, waitFor } from '@testing-library/react';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
 import type {
@@ -79,6 +79,20 @@ afterEach(() => {
   storedConnection = null;
   notifySourceAvailabilityChanged();
 });
+
+async function connectFromDisconnected(): Promise<{
+  readonly result: RenderHookResult<ReturnType<typeof useRemoteSource>, unknown>['result'];
+  readonly unmount: () => void;
+  readonly outcome: Awaited<ReturnType<ReturnType<typeof useRemoteSource>['connect']>> | undefined;
+}> {
+  const { result, unmount } = renderHook(() => useRemoteSource(adapter));
+  await waitFor(() => expect(result.current.state).toEqual({ status: 'disconnected' }));
+  let outcome: Awaited<ReturnType<typeof result.current.connect>> | undefined;
+  await act(async () => {
+    outcome = await result.current.connect(CREDENTIALS);
+  });
+  return { result, unmount, outcome };
+}
 
 describe('useRemoteSource', () => {
   it('starts disconnected when no saved connection exists', async () => {
@@ -181,12 +195,7 @@ describe('useRemoteSource', () => {
     connectOutcome = { ok: false, error: 'Wrong credentials' };
 
     // When the caller connects
-    const { result } = renderHook(() => useRemoteSource(adapter));
-    await waitFor(() => expect(result.current.state).toEqual({ status: 'disconnected' }));
-    let outcome: Awaited<ReturnType<typeof result.current.connect>> | undefined;
-    await act(async () => {
-      outcome = await result.current.connect(CREDENTIALS);
-    });
+    const { outcome } = await connectFromDisconnected();
 
     // Then the adapter error is returned and nothing is saved
     expect(outcome).toEqual({ ok: false, error: 'Wrong credentials' });
@@ -202,12 +211,7 @@ describe('useRemoteSource', () => {
     };
 
     // When the caller connects
-    const { result, unmount } = renderHook(() => useRemoteSource(adapter));
-    await waitFor(() => expect(result.current.state).toEqual({ status: 'disconnected' }));
-    let outcome: Awaited<ReturnType<typeof result.current.connect>> | undefined;
-    await act(async () => {
-      outcome = await result.current.connect(CREDENTIALS);
-    });
+    const { result, unmount, outcome } = await connectFromDisconnected();
 
     // Then the connection is saved and exposed
     expect(outcome).toEqual({ ok: true });
@@ -232,12 +236,7 @@ describe('useRemoteSource', () => {
     connectError = new Error('network down');
 
     // When the caller connects
-    const { result } = renderHook(() => useRemoteSource(adapter));
-    await waitFor(() => expect(result.current.state).toEqual({ status: 'disconnected' }));
-    let outcome: Awaited<ReturnType<typeof result.current.connect>> | undefined;
-    await act(async () => {
-      outcome = await result.current.connect(CREDENTIALS);
-    });
+    const { result, outcome } = await connectFromDisconnected();
 
     // Then the shared unreachable error is returned
     expect(outcome).toEqual({
@@ -257,12 +256,7 @@ describe('useRemoteSource', () => {
     saveError = new Error('storage failed');
 
     // When the caller connects
-    const { result } = renderHook(() => useRemoteSource(adapter));
-    await waitFor(() => expect(result.current.state).toEqual({ status: 'disconnected' }));
-    let outcome: Awaited<ReturnType<typeof result.current.connect>> | undefined;
-    await act(async () => {
-      outcome = await result.current.connect(CREDENTIALS);
-    });
+    const { result, outcome } = await connectFromDisconnected();
 
     // Then the storage failure is returned as an unreachable error
     expect(outcome).toEqual({

@@ -7,7 +7,10 @@ export function shuffle<T>(items: readonly T[], random: () => number = Math.rand
 
   for (let index = shuffled.length - 1; index > 0; index--) {
     const swapWith = Math.floor(random() * (index + 1));
-    [shuffled[index], shuffled[swapWith]] = [shuffled[swapWith], shuffled[index]];
+    // Both indices are within the array by construction, so the reads cannot be out of range.
+    const current = shuffled[index] as T;
+    shuffled[index] = shuffled[swapWith] as T;
+    shuffled[swapWith] = current;
   }
 
   return shuffled;

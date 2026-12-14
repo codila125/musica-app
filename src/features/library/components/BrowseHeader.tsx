@@ -10,7 +10,7 @@ type BrowseHeaderProps = {
   readonly onBack: () => void;
 };
 
-export const BROWSE_HEADER_HEIGHT = ControlButtonSize;
+export const BROWSE_HEADER_HEIGHT: number = ControlButtonSize;
 
 /** A back button and title floating over an album or artist list. */
 export function BrowseHeader({ title, top, onBack }: BrowseHeaderProps): ReactElement {

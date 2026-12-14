@@ -1,7 +1,6 @@
 import { type RefObject, useCallback, useRef, useState } from 'react';
-
+import { createRoundDrawer, EMPTY_TRACKS, extendWithRounds } from '@/features/player/queue.service';
 import type { Track } from '@/shared/types/track';
-import { createRoundDrawer, EMPTY_TRACKS, extendWithRounds } from '../queue.service';
 
 type ContinuableQueue = {
   readonly tracks: readonly Track[];

@@ -132,7 +132,18 @@ export function mockFileSystem(): Promise<void> {
   }));
 }
 
-export const trackCacheTestState = {
+type TrackCacheTestState = {
+  readonly requestedUrls: string[];
+  readonly pendingDownloads: Map<string, () => void>;
+  readonly activeDownloads: number;
+  readonly peakActiveDownloads: number;
+  downloadCalls: number;
+  holdDownload: boolean;
+  releaseDownload: (() => void) | undefined;
+  downloadError: Error | null;
+};
+
+export const trackCacheTestState: TrackCacheTestState = {
   requestedUrls,
   pendingDownloads,
   get activeDownloads(): number {
@@ -167,9 +178,9 @@ export const trackCacheTestState = {
   },
 };
 
-export const fakeFiles = files;
-export const originalFetch = globalThis.fetch;
-export const trackCache = await import('./track-cache');
+export const fakeFiles: Map<string, FakeFile> = files;
+export const originalFetch: typeof fetch = globalThis.fetch;
+export const trackCache: typeof import('./track-cache') = await import('./track-cache');
 
 export function resetFileSystem(): void {
   trackCacheTestState.holdDownload = false;

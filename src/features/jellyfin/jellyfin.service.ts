@@ -52,6 +52,7 @@ function toTrack(item: Record<string, unknown>, connection: JellyfinConnection):
   }
   const ticks = item.RunTimeTicks;
   const container = item.Container;
+  const format = typeof container === 'string' ? container.split(',')[0]?.toUpperCase() : undefined;
   const artist = artistNames(item);
   return {
     id,
@@ -62,9 +63,7 @@ function toTrack(item: Record<string, unknown>, connection: JellyfinConnection):
     ...(item.HasLyrics === false ? {} : { lyricsUri: lyricsUrl(connection, id) }),
     ...(artist ? { artist } : {}),
     ...(hasPrimaryImage(item) ? { artworkUrl: artworkUrl(connection, id) } : {}),
-    ...(typeof container === 'string' && container.length > 0
-      ? { format: container.split(',')[0].toUpperCase() }
-      : {}),
+    ...(format ? { format } : {}),
     ...(typeof item.NormalizationGain === 'number' ? { gainDb: item.NormalizationGain } : {}),
     ...(typeof item.PlaylistItemId === 'string' ? { playlistEntryId: item.PlaylistItemId } : {}),
   };

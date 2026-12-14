@@ -1,4 +1,4 @@
-export const REDACTED = '[redacted]';
+const REDACTED = '[redacted]';
 
 const CREDENTIAL_KEYS = 'token|accesstoken|access_token|api_key|apikey|password|pw|username';
 const HEADER_NAMES = 'authorization|x-emby-token|x-emby-authorization|x-mediabrowser-token';

@@ -16,7 +16,7 @@ export type TrackNeighbours = {
   readonly before: readonly Track[];
   readonly after: readonly Track[];
 };
-export type WindowEntry = { readonly track: Track; readonly uri: string };
+type WindowEntry = { readonly track: Track; readonly uri: string };
 export type PlaylistWindow = {
   readonly entries: readonly WindowEntry[];
   readonly currentIndex: number;

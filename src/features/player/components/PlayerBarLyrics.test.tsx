@@ -1,23 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-
-import type { Track } from '@/shared/types/track';
-
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { PlayerBar } from './PlayerBar';
-
-const TRACK: Track = {
-  id: 'track-1',
-  uri: 'file:///music/track-1.mp3',
-  title: 'Track One',
-  durationMs: 1000,
-};
-
-const NEXT_TRACK: Track = {
-  id: 'track-2',
-  uri: 'file:///music/track-2.mp3',
-  title: 'Track Two',
-  durationMs: 1000,
-};
+import { makePlayerBarProps, NEXT_TRACK, renderPlayerBar, TRACK } from './PlayerBar.test-support';
 
 const originalFetch = globalThis.fetch;
 
@@ -31,20 +15,7 @@ describe('PlayerBar lyrics', () => {
     const track = { ...TRACK, lyrics: 'First line\nSecond line' };
 
     // When the lyrics arrow is pressed twice
-    render(
-      <PlayerBar
-        track={track}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    renderPlayerBar({ track });
     fireEvent.click(screen.getByLabelText('Show lyrics'));
 
     // Then the lyrics are visible above the player controls
@@ -61,37 +32,11 @@ describe('PlayerBar lyrics', () => {
     // Given a player bar showing the first track's lyrics
     const firstTrack = { ...TRACK, lyrics: 'First track lyric' };
     const secondTrack = { ...NEXT_TRACK, lyrics: 'Second track lyric' };
-    const view = render(
-      <PlayerBar
-        track={firstTrack}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    const view = renderPlayerBar({ track: firstTrack, hasNext: true });
     fireEvent.click(screen.getByLabelText('Show lyrics'));
 
     // When playback switches to the second track
-    view.rerender(
-      <PlayerBar
-        track={secondTrack}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext={false}
-        hasPrevious
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    view.rerender(<PlayerBar {...makePlayerBarProps({ track: secondTrack, hasPrevious: true })} />);
 
     // Then the old panel closes and the new track's lyrics open on demand
     expect(screen.queryByTestId('scroll-panel')).toBeNull();
@@ -111,20 +56,7 @@ describe('PlayerBar lyrics', () => {
     );
 
     // When the lyrics arrow is pressed
-    render(
-      <PlayerBar
-        track={TRACK}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    renderPlayerBar();
     fireEvent.click(screen.getByLabelText('Show lyrics'));
 
     // Then the player explains that no lyrics were found
@@ -137,18 +69,7 @@ describe('PlayerBar lyrics', () => {
       preconnect: originalFetch.preconnect,
     });
     const track = { ...TRACK, lyricsUri: 'https://example.com/retry-lyrics' };
-    render(
-      <PlayerBar
-        track={track}
-        isPlaying={false}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    renderPlayerBar({ track });
     fireEvent.click(screen.getByLabelText('Show lyrics'));
     await waitFor(() => expect(screen.getByText('No lyrics found')).toBeTruthy());
 
@@ -176,20 +97,7 @@ describe('PlayerBar lyrics', () => {
     const track = { ...TRACK, lyricsUri: 'https://example.com/lyrics' };
 
     // When the lyrics arrow is pressed
-    render(
-      <PlayerBar
-        track={track}
-        isPlaying={false}
-        currentTime={0}
-        duration={1}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    renderPlayerBar({ track });
     fireEvent.click(screen.getByLabelText('Show lyrics'));
 
     // Then the loaded lyrics replace the loading state
@@ -219,20 +127,7 @@ describe('PlayerBar lyrics', () => {
     const track = { ...TRACK, artist: 'Artist One', durationMs: 181_000 };
 
     // When the lyrics arrow is pressed
-    render(
-      <PlayerBar
-        track={track}
-        isPlaying={false}
-        currentTime={0}
-        duration={181}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    renderPlayerBar({ track, duration: 181 });
     fireEvent.click(screen.getByLabelText('Show lyrics'));
 
     // Then the fallback lyrics are shown in the player
@@ -257,20 +152,7 @@ describe('PlayerBar lyrics', () => {
     };
 
     // When the lyrics arrow is pressed
-    render(
-      <PlayerBar
-        track={track}
-        isPlaying={false}
-        currentTime={0}
-        duration={236}
-        hasNext={false}
-        hasPrevious={false}
-        onSeek={() => {}}
-        onPressPlayPause={() => {}}
-        onPressNext={() => {}}
-        onPressPrevious={() => {}}
-      />,
-    );
+    renderPlayerBar({ track, duration: 236 });
     fireEvent.click(screen.getByLabelText('Show lyrics'));
 
     // Then the title-only fallback lyrics are shown

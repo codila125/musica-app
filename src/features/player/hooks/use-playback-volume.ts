@@ -4,8 +4,8 @@ import {
   getNormalizationEnabled,
   loadNormalizationEnabled,
   subscribeToNormalizationPreference,
-} from '../normalization-preferences';
-import { playbackVolume } from '../playback-volume.service';
+} from '@/features/player/normalization-preferences';
+import { playbackVolume } from '@/features/player/playback-volume.service';
 
 export type PlaybackVolumeOptions = {
   readonly gainDb: number | undefined;

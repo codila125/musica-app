@@ -1,34 +1,19 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { respondInOrder, restoreFetch } from '@/shared/remote-source/fetch.test-support';
 import type { RemoteCredentials } from '@/shared/remote-source/remote-source.contract';
 import { jellyfinAdapter } from './jellyfin.adapter';
 
-const originalFetch = globalThis.fetch;
 const CREDENTIALS: RemoteCredentials = {
   serverUrl: 'https://jf.example.com/',
   username: 'ana',
   password: 'secret',
 };
 
-function respondInOrder(responses: readonly Response[]): void {
-  let responseIndex = 0;
-  globalThis.fetch = Object.assign(
-    async () => {
-      const response = responses[responseIndex];
-      if (response === undefined) throw new Error('unexpected request');
-      responseIndex += 1;
-      return response;
-    },
-    { preconnect: originalFetch.preconnect },
-  );
-}
-
 function makeConnectionResponse(count: number): Response {
   return new Response(JSON.stringify({ TotalRecordCount: count }), { status: 200 });
 }
 
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-});
+afterEach(restoreFetch);
 
 describe('jellyfinAdapter.connect', () => {
   it('returns a stored connection after authentication and count succeed', async () => {
@@ -59,6 +44,23 @@ describe('jellyfinAdapter.connect', () => {
 
     // Then the login error is returned without requesting the count
     expect(result).toEqual({ ok: false, error: 'Login failed. Check your username and password.' });
+  });
+});
+
+describe('jellyfinAdapter.connect with an invalid address', () => {
+  it('returns the validation reason without contacting the server', async () => {
+    // Given a server address with embedded credentials
+    const credentials = { ...CREDENTIALS, serverUrl: 'https://ana:secret@host.example.com' };
+
+    // When the adapter connects
+    const result = await jellyfinAdapter.connect(credentials);
+
+    // Then the address is rejected before any request is made
+    expect(result).toEqual({
+      ok: false,
+      error:
+        'Remove the username and password from the address and enter them in the login fields instead.',
+    });
   });
 });
 

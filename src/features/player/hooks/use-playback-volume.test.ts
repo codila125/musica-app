@@ -4,7 +4,7 @@ import { mockSecureStore } from '@/lib/secure-store.test-support';
 
 await mockSecureStore();
 
-const { saveNormalizationEnabled } = await import('../normalization-preferences');
+const { saveNormalizationEnabled } = await import('@/features/player/normalization-preferences');
 const { usePlaybackVolume } = await import('./use-playback-volume');
 
 type VolumeProps = { readonly gainDb: number | undefined; readonly fadeFactor: number };

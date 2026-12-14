@@ -31,7 +31,9 @@ yarn-error.*
 *.pem
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
 
 # internal planning artifacts
 .ship/
@@ -44,3 +46,6 @@ example
 # generated native folders
 /ios
 /android
+
+# test coverage reports
+coverage/

@@ -1,6 +1,6 @@
 import { Button } from '@expo/ui';
 import { MenuView } from '@expo/ui/community/menu';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -25,7 +25,19 @@ function songCount(count: number): string {
   return `${count} ${count === 1 ? 'song' : 'songs'}`;
 }
 
-export function PlaylistsScreen({ isFocused = true, onOpenCollection }: PlaylistsScreenProps) {
+type CollectionRowOptions = {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly onPress: () => void;
+  readonly disabled?: boolean;
+  readonly onDelete?: () => void;
+};
+
+export function PlaylistsScreen({
+  isFocused = true,
+  onOpenCollection,
+}: PlaylistsScreenProps): ReactElement {
   const theme = useTheme();
   const { activeSource } = useActiveMusicSource(isFocused);
   const collections = usePlaylistCollections(activeSource, isFocused);
@@ -50,16 +62,14 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
     setPlaylistToDelete(null);
   }
 
-  function renderCollectionRow(
-    id: string,
-    title: string,
-    subtitle: string,
-    onPress: () => void,
-    options: { readonly disabled?: boolean; readonly onDelete?: () => void } = {},
-  ) {
-    const disabled = options.disabled ?? false;
-    const onDelete = options.onDelete;
-
+  function renderCollectionRow({
+    id,
+    title,
+    subtitle,
+    onPress,
+    disabled = false,
+    onDelete,
+  }: CollectionRowOptions) {
     return (
       <View
         style={[
@@ -119,11 +129,11 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
   }
 
   function renderPlaylist(playlist: PlaylistSummary) {
-    return renderCollectionRow(
-      playlist.id,
-      playlist.name,
-      songCount(playlist.trackCount),
-      () => {
+    return renderCollectionRow({
+      id: playlist.id,
+      title: playlist.name,
+      subtitle: songCount(playlist.trackCount),
+      onPress: () => {
         if (activeSource === 'jellyfin' || activeSource === 'subsonic') {
           onOpenCollection({
             kind: 'playlist',
@@ -133,8 +143,8 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
           });
         }
       },
-      { onDelete: isRemoteSource ? () => setPlaylistToDelete(playlist) : undefined },
-    );
+      onDelete: isRemoteSource ? () => setPlaylistToDelete(playlist) : undefined,
+    });
   }
 
   return (
@@ -151,17 +161,17 @@ export function PlaylistsScreen({ isFocused = true, onOpenCollection }: Playlist
           ListHeaderComponent={
             <View style={styles.listHeader}>
               <ThemedText type="title">Playlists</ThemedText>
-              {renderCollectionRow(
-                'favorites',
-                'Favorites',
-                songCount(collections.favoriteIds.length),
-                () => {
+              {renderCollectionRow({
+                id: 'favorites',
+                title: 'Favorites',
+                subtitle: songCount(collections.favoriteIds.length),
+                onPress: () => {
                   if (activeSource !== null) {
                     onOpenCollection({ kind: 'favorites', source: activeSource });
                   }
                 },
-                { disabled: activeSource === null },
-              )}
+                disabled: activeSource === null,
+              })}
 
               <View style={styles.sectionHeader}>
                 <ThemedText type="default" style={styles.sectionTitle}>

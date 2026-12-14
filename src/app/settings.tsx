@@ -1,4 +1,5 @@
 import { useIsFocused } from 'expo-router';
+import type { ReactElement } from 'react';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
@@ -9,6 +10,7 @@ import { CacheSetting } from '@/features/settings/components/CacheSetting';
 import { NormalizationSetting } from '@/features/settings/components/NormalizationSetting';
 import { PrefetchSetting } from '@/features/settings/components/PrefetchSetting';
 import { ThemeSetting } from '@/features/settings/components/ThemeSetting';
+import { UsageSharingSetting } from '@/features/settings/components/UsageSharingSetting';
 import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
 import type { SourceRadioSelection } from '@/shared/components/SourceRadio';
 import { ThemedText } from '@/shared/components/ThemedText';
@@ -16,7 +18,7 @@ import { ThemedView } from '@/shared/components/ThemedView';
 import { RemoteSourceSetting } from '@/shared/remote-source/RemoteSourceSetting';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 
-export default function SettingsScreen() {
+export default function SettingsScreen(): ReactElement {
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { available, activeSource, selectSource } = useActiveMusicSource(isFocused);
@@ -63,6 +65,7 @@ export default function SettingsScreen() {
               selection={sourceSelection('subsonic')}
             />
           ) : null}
+          <UsageSharingSetting />
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
