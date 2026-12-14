@@ -18,6 +18,11 @@ function renderModal(
   );
 }
 
+function pressConnectWithUrl(serverUrl: string): void {
+  fireEvent.change(screen.getByPlaceholderText('Server URL'), { target: { value: serverUrl } });
+  fireEvent.click(screen.getByText('Connect'));
+}
+
 describe('RemoteConnectModal', () => {
   it('shows connection fields when disconnected', () => {
     // Given a visible modal without a saved connection
@@ -39,7 +44,7 @@ describe('RemoteConnectModal', () => {
 
     // When the connect action is pressed
     renderModal({ onConnect });
-    fireEvent.click(screen.getByText('Connect'));
+    pressConnectWithUrl('https://jf.example.com');
 
     // Then the error is visible
     await waitFor(() => expect(screen.getByText('Wrong credentials')).toBeTruthy());
@@ -52,7 +57,7 @@ describe('RemoteConnectModal', () => {
 
     // When the connect action is pressed
     renderModal({ onConnect, onClose: () => (closeCount += 1) });
-    fireEvent.click(screen.getByText('Connect'));
+    pressConnectWithUrl('https://jf.example.com');
 
     // Then the modal asks its parent to close
     await waitFor(() => expect(closeCount).toBe(1));
@@ -66,7 +71,7 @@ describe('RemoteConnectModal', () => {
 
     // When the connect action is pressed
     renderModal({ onConnect });
-    fireEvent.click(screen.getByText('Connect'));
+    pressConnectWithUrl('https://jf.example.com');
 
     // Then the generic connection error is visible
     await waitFor(() => expect(screen.getByText('Could not connect. Try again.')).toBeTruthy());

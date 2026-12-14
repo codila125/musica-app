@@ -6,6 +6,7 @@ import { ThemedTextInput } from '@/shared/components/ThemedTextInput';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 
+import { validateServerUrl } from './normalize-url';
 import type { RemoteCredentials } from './remote-source.contract';
 import type { ConnectResult } from './remote-source.state';
 import { REMOTE_SOURCE_STYLES } from './remote-source.styles';
@@ -33,10 +34,10 @@ export function RemoteConnectForm({
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [submit, setSubmit] = useState<SubmitState>({ status: 'idle' });
 
-  const handleConnect = async () => {
+  const connectTo = async (validatedUrl: string) => {
     setSubmit({ status: 'submitting' });
     try {
-      const result = await onConnect({ serverUrl, username, password });
+      const result = await onConnect({ serverUrl: validatedUrl, username, password });
       if (result.ok) {
         setPassword('');
         setSubmit({ status: 'idle' });
@@ -48,6 +49,15 @@ export function RemoteConnectForm({
       console.warn(`Failed to connect to ${name}`, error);
       setSubmit({ status: 'error', message: 'Could not connect. Try again.' });
     }
+  };
+
+  const handlePressConnect = () => {
+    const validation = validateServerUrl(serverUrl);
+    if (validation.status === 'invalid') {
+      setSubmit({ status: 'error', message: validation.reason });
+      return;
+    }
+    void connectTo(validation.url);
   };
 
   const inputStyle = [styles.input, { backgroundColor: theme.backgroundElement }];
@@ -101,7 +111,7 @@ export function RemoteConnectForm({
       <Pressable
         accessibilityRole="button"
         disabled={submit.status === 'submitting'}
-        onPress={handleConnect}
+        onPress={handlePressConnect}
         style={[REMOTE_SOURCE_STYLES.button, { backgroundColor: theme.backgroundSelected }]}
       >
         <ThemedText type="smallBold">
