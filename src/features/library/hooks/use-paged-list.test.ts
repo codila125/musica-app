@@ -93,4 +93,37 @@ describe('usePagedList', () => {
     expect(firstSignal?.aborted).toBe(true);
     await waitFor(() => expect(result.current.items).toEqual(['new']));
   });
+
+  it('describes a failure with a message derived from the error', async () => {
+    // Given a loader that fails and an error message built from the failure
+    const failingLoader: PageLoader<string> = async () => {
+      throw new Error('offline');
+    };
+    const options = {
+      pageSize: PAGE_SIZE,
+      errorMessage: (error: unknown) => (error instanceof Error ? error.message : LOAD_ERROR),
+    };
+    const { result } = renderHook(() => usePagedList(failingLoader, options));
+
+    // When the first page fails
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+
+    // Then the derived message is shown
+    expect(result.current.error).toBe('offline');
+  });
+
+  it('drops matching items and requests the next page from the shifted offset', async () => {
+    // Given a first page of two items out of five
+    const serverItems = ['a', 'b', 'c', 'd', 'e'];
+    const { result } = renderList(makeLoader(serverItems));
+    await waitFor(() => expect(result.current.items).toEqual(['a', 'b']));
+
+    // When one shown item is removed on the server and here, and the next page is requested
+    serverItems.shift();
+    act(() => result.current.removeItems((item) => item === 'a'));
+    act(() => result.current.loadMore());
+
+    // Then the removed item is gone and no later item is skipped
+    await waitFor(() => expect(result.current.items).toEqual(['b', 'c', 'd']));
+  });
 });
