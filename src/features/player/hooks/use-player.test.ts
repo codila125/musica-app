@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { act, render, renderHook, waitFor } from '@testing-library/react';
+import { act, type RenderHookResult, render, renderHook, waitFor } from '@testing-library/react';
 import { createElement, useState } from 'react';
 import type { PlaybackMode } from '@/features/player/player.service';
 import {
@@ -75,6 +75,35 @@ beforeEach(() => {
 afterAll(() => {
   spies.restore();
 });
+
+function renderTwoTracksPlaying(playing: 'first' | 'second'): {
+  readonly result: RenderHookResult<ReturnType<typeof usePlayer>, unknown>['result'];
+  readonly first: Track;
+  readonly second: Track;
+} {
+  const first = makeTrack('first');
+  const second = makeTrack('second');
+  const { result } = renderHook(() => usePlayer([first, second], 'local'), {
+    wrapper: PlayerProvider,
+  });
+  act(() => result.current.toggleTrack(playing === 'first' ? first : second));
+  return { result, first, second };
+}
+
+async function renderFocusedQueue(): Promise<{
+  readonly tracks: readonly Track[];
+  readonly result: RenderHookResult<ReturnType<typeof usePlayer>, unknown>['result'];
+  readonly rerender: (props: { readonly isFocused: boolean }) => void;
+}> {
+  const tracks = [makeTrack('first'), makeTrack('second')];
+  const { result, rerender } = renderHook(
+    ({ isFocused }: { readonly isFocused: boolean }) =>
+      usePlayer(tracks, 'playlist:one', isFocused),
+    { initialProps: { isFocused: true }, wrapper: PlayerProvider },
+  );
+  await waitFor(() => expect(result.current.queueTracks).toEqual(tracks));
+  return { tracks, result, rerender };
+}
 
 describe('usePlayer', () => {
   it('updates progress consumers without rerendering control consumers', () => {
@@ -186,12 +215,7 @@ describe('usePlayer', () => {
 
   it('moves to adjacent tracks with next and previous controls', () => {
     // Given two tracks with the first one playing
-    const first = makeTrack('first');
-    const second = makeTrack('second');
-    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
-      wrapper: PlayerProvider,
-    });
-    act(() => result.current.toggleTrack(first));
+    const { result } = renderTwoTracksPlaying('first');
 
     // When next and previous are pressed
     act(() => result.current.playNext());
@@ -205,12 +229,7 @@ describe('usePlayer', () => {
 
   it('advances when the current track finishes', () => {
     // Given the first track is playing
-    const first = makeTrack('first');
-    const second = makeTrack('second');
-    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
-      wrapper: PlayerProvider,
-    });
-    act(() => result.current.toggleTrack(first));
+    const { result } = renderTwoTracksPlaying('first');
 
     // When native advances into the queued next track at the end of the first
     act(() => fake.moveNatively(1));
@@ -221,12 +240,7 @@ describe('usePlayer', () => {
 
   it('keeps playing a new round when the last track finishes', () => {
     // Given the last of two tracks is playing
-    const first = makeTrack('first');
-    const second = makeTrack('second');
-    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
-      wrapper: PlayerProvider,
-    });
-    act(() => result.current.toggleTrack(second));
+    const { result } = renderTwoTracksPlaying('second');
 
     // When native advances into the queued new-round track at the end of the last
     act(() => fake.moveNatively(2));
@@ -237,12 +251,7 @@ describe('usePlayer', () => {
 
   it('starts a new round when next is pressed on the last track', () => {
     // Given the last of two tracks is playing
-    const first = makeTrack('first');
-    const second = makeTrack('second');
-    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
-      wrapper: PlayerProvider,
-    });
-    act(() => result.current.toggleTrack(second));
+    const { result } = renderTwoTracksPlaying('second');
 
     // When next is pressed
     act(() => result.current.playNext());
@@ -358,13 +367,7 @@ describe('usePlayer', () => {
 
   it('releases an idle queue when its screen loses focus', async () => {
     // Given an inactive playlist screen with a registered queue
-    const tracks = [makeTrack('first'), makeTrack('second')];
-    const { result, rerender } = renderHook(
-      ({ isFocused }: { readonly isFocused: boolean }) =>
-        usePlayer(tracks, 'playlist:one', isFocused),
-      { initialProps: { isFocused: true }, wrapper: PlayerProvider },
-    );
-    await waitFor(() => expect(result.current.queueTracks).toEqual(tracks));
+    const { result, rerender } = await renderFocusedQueue();
 
     // When the screen loses focus before playback starts
     rerender({ isFocused: false });
@@ -375,13 +378,7 @@ describe('usePlayer', () => {
 
   it('restores a released queue when its screen regains focus', async () => {
     // Given a playlist screen whose idle queue was released when it lost focus
-    const tracks = [makeTrack('first'), makeTrack('second')];
-    const { result, rerender } = renderHook(
-      ({ isFocused }: { readonly isFocused: boolean }) =>
-        usePlayer(tracks, 'playlist:one', isFocused),
-      { initialProps: { isFocused: true }, wrapper: PlayerProvider },
-    );
-    await waitFor(() => expect(result.current.queueTracks).toEqual(tracks));
+    const { tracks, result, rerender } = await renderFocusedQueue();
     rerender({ isFocused: false });
     await waitFor(() => expect(result.current.queueTracks).toEqual([]));
 
