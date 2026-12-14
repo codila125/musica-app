@@ -5,7 +5,7 @@ import { buildErrorReport } from '@/features/crash-report/error-report.service';
 import { shareErrorReport } from '@/features/crash-report/share-error-report';
 import { readAppEnvironment } from '@/lib/app-environment';
 
-export type ShareState =
+type ShareState =
   | { readonly status: 'idle' }
   | { readonly status: 'sharing' }
   | { readonly status: 'failed' };

@@ -6,7 +6,7 @@ import { shuffle } from '@/shared/utils/shuffle';
 
 export type PlayerSourceKey = string | null;
 
-export type QueueState = {
+type QueueState = {
   readonly tracks: readonly Track[];
   readonly playbackMode: PlaybackMode;
   readonly playbackTracks: readonly Track[];

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type PageRequest = {
+type PageRequest = {
   readonly offset: number;
   readonly limit: number;
   readonly signal: AbortSignal;

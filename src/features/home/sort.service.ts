@@ -38,7 +38,7 @@ export const SORT_OPTIONS: readonly SortOption[] = [
   },
 ];
 
-export function getSortSelectionLabel(selection: SortSelection): string {
+function getSortSelectionLabel(selection: SortSelection): string {
   if (selection.sort === TrackSort.Alphabetical) {
     return selection.direction === SortDirection.Ascending ? 'A–Z' : 'Z–A';
   }

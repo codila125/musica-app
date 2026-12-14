@@ -2,12 +2,6 @@ import type { MusicSource } from './library.types';
 
 const SOURCE_ORDER: readonly MusicSource[] = ['local', 'jellyfin', 'subsonic'];
 
-export const SOURCE_LABEL: Readonly<Record<MusicSource, string>> = {
-  local: 'Local',
-  jellyfin: 'Jellyfin',
-  subsonic: 'Subsonic',
-};
-
 export function isMusicSource(value: unknown): value is MusicSource {
   return typeof value === 'string' && SOURCE_ORDER.includes(value as MusicSource);
 }
