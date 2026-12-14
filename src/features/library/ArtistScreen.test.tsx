@@ -1,7 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { makePlayerControls } from '@/features/player/hooks/player-controls.test-support';
-import * as playerHook from '@/features/player/hooks/use-player';
+import { recordPlayerControls } from '@/features/player/hooks/player-controls.test-support';
 import * as playlistCollectionsHook from '@/features/playlists/hooks/use-playlist-collections';
 import { makeCollections } from '@/features/playlists/playlist-collections.test-support';
 import type { AlbumSummary, ArtistDetail } from '@/shared/types/library-browse';
@@ -26,22 +25,12 @@ function makeAlbums(count: number): readonly AlbumSummary[] {
 }
 
 let detail: ArtistDetail = { albums: [], tracks: [] };
-let toggledTrack: Track | undefined;
-let registeredQueue: { tracks: readonly Track[]; sourceKey: unknown } | undefined;
 
 const artistDetailSpy = spyOn(browseService, 'fetchArtistDetail').mockImplementation(
   async () => detail,
 );
-const playerControlsSpy = spyOn(playerHook, 'usePlayerControls').mockImplementation(
-  (tracks, sourceKey) => {
-    registeredQueue = { tracks, sourceKey };
-    return makePlayerControls({
-      toggleTrack: (track) => {
-        toggledTrack = track;
-      },
-    });
-  },
-);
+const playerControls = recordPlayerControls();
+const { recorded } = playerControls;
 const collectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollections').mockImplementation(
   () => makeCollections(),
 );
@@ -56,13 +45,12 @@ function renderArtist(onOpenAlbum: (album: BrowseTarget) => void = () => {}): vo
 
 beforeEach(() => {
   detail = { albums: [], tracks: [] };
-  toggledTrack = undefined;
-  registeredQueue = undefined;
+  playerControls.reset();
 });
 
 afterAll(() => {
   artistDetailSpy.mockRestore();
-  playerControlsSpy.mockRestore();
+  playerControls.spy.mockRestore();
   collectionsSpy.mockRestore();
 });
 
@@ -108,9 +96,9 @@ describe('ArtistScreen', () => {
     fireEvent.click(screen.getByText('Song 0'));
 
     // Then it plays from a queue of every artist track, hidden ones included
-    expect(toggledTrack?.id).toBe('track-0');
-    expect(registeredQueue?.tracks).toHaveLength(7);
-    expect(registeredQueue?.sourceKey).toBe('artist:jellyfin:artist-1');
+    expect(recorded.toggledTrack?.id).toBe('track-0');
+    expect(recorded.registeredQueue?.tracks).toHaveLength(7);
+    expect(recorded.registeredQueue?.sourceKey).toBe('artist:jellyfin:artist-1');
   });
 
   it('opens a pressed album from the same source', async () => {
