@@ -53,14 +53,35 @@ Use Bun only — never npm, pnpm, yarn, or npx.
 | TDD                                              | coverage floor in `scripts/repo-rules/check-coverage.ts` (only ever raised), PR checklist             |
 | `bun:test`, Given-When-Then                      | `check:rules`                                                                                         |
 | TODOs have an owner or issue                     | `check:rules`                                                                                         |
-| Formatting                                       | Biome formatter                                                                                       |
-| Conventional Commits, no co-author trailers      | `commit-msg` hook, CI `check:commits`                                                                 |
-| Secure dependencies, Expo SDK alignment          | `bun audit` (high and critical), `expo-doctor`, Dependabot                                            |
-| Secure workflows                                 | actionlint, zizmor (pedantic)                                                                         |
+| Formatting and import order                      | `biome ci` over the whole repository                                                                  |
+| Conventional Commits, no co-author trailers      | `commit-msg` hook, CI `check:commits`, pull request title check                                       |
+| Secure dependencies, Expo SDK alignment          | `bun audit` (high and critical), `expo-doctor`, Dependabot, dependency review (public repo)           |
+| The app actually bundles                         | `check:bundle` (`expo export` for Android)                                                            |
+| No leaked secrets, no insecure code              | gitleaks over the full history, Semgrep, CodeQL (public repo)                                         |
+| Spelling                                         | typos                                                                                                 |
+| Secure workflows                                 | actionlint, zizmor (pedantic), SHA-pinned actions enforced by GitHub                                  |
 
 Rules no tool can judge — naming by intent, no abbreviations, one job per
 function, comments that explain _why_, dumb components, checking the Expo v58
 docs — are on the pull request checklist and enforced in review.
+
+On every pull request a bot comments whether the change alters the native
+fingerprint — that is, whether shipping it needs a new APK instead of an
+over-the-air update.
+
+## Releases and deploys
+
+Versioning is automatic, driven by Conventional Commits through
+[release-please](https://github.com/googleapis/release-please):
+
+- Every merge to `main` deploys to the **preview** channel: an over-the-air
+  update when the native layer is unchanged, or a new preview APK on EAS when it
+  changed.
+- release-please keeps a release pull request open with the next version
+  (`feat` → minor, `fix`/`perf` → patch, `!` or `BREAKING CHANGE` → major) and
+  the changelog. Merging it tags the release and deploys to **production** the
+  same way; a new production APK and its SHA-256 are attached to the GitHub
+  release.
 
 ## Reporting bugs and security issues
 
