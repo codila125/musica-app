@@ -3,12 +3,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import * as musicSourceHook from '@/features/library/hooks/use-music-source';
 import * as randomTracksService from '@/features/library/random-tracks.service';
+import { makePlayerControls } from '@/features/player/hooks/player-controls.test-support';
 import * as sortHook from '@/features/player/hooks/use-persistent-sort-selection';
 import * as playerHook from '@/features/player/hooks/use-player';
-import type { PlaybackMode } from '@/features/player/player.service';
 import * as playlistCollectionsHook from '@/features/playlists/hooks/use-playlist-collections';
+import { makeCollections } from '@/features/playlists/playlist-collections.test-support';
 import * as trackArtwork from '@/shared/components/TrackArtwork';
-import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from './sort.service';
 
@@ -30,43 +30,15 @@ type SortState = {
   readonly setSortSelection: (selection: SortSelection) => void;
 };
 
-type PlaylistCollectionsState = {
-  readonly playlists: readonly PlaylistSummary[];
-  readonly favoriteIds: readonly string[];
-  readonly isLoading: boolean;
-  readonly error: string | null;
-  readonly refresh: () => void;
-  readonly create: (name: string) => Promise<boolean>;
-  readonly deletePlaylist: (playlistId: string) => Promise<boolean>;
-  readonly addTrack: (playlistId: string, trackId: string) => Promise<boolean>;
-  readonly removeTrack: (playlistId: string, entryId: string) => Promise<boolean>;
-  readonly setFavorite: (trackId: string, isFavorite: boolean) => Promise<boolean>;
-};
-
-type PlayerState = {
-  readonly currentTrack: Track | null;
-  readonly isPlaying: boolean;
-  readonly queueTracks: readonly Track[];
+type PlayerState = ReturnType<typeof makePlayerControls> & {
   readonly currentTime: number;
   readonly duration: number;
-  readonly hasNext: boolean;
-  readonly hasPrevious: boolean;
-  readonly playbackMode: PlaybackMode;
-  readonly seekTo: () => void;
-  readonly toggleCurrentTrack: () => void;
-  readonly cyclePlaybackMode: () => void;
-  readonly toggleTrack: (track: Track) => void;
-  readonly playTrackNext: () => void;
-  readonly removeQueueTrack: () => void;
-  readonly reorderQueueTrack: () => void;
-  readonly playNext: () => void;
-  readonly playPrevious: () => void;
 };
 
 let musicSourceState: MusicSourceState;
 let playerState: PlayerState;
 let sortState: SortState;
-let playlistCollectionsState: PlaylistCollectionsState;
+let playlistCollectionsState: ReturnType<typeof makeCollections>;
 
 const musicSourceSpy = spyOn(musicSourceHook, 'useMusicSource');
 const playerControlsSpy = spyOn(playerHook, 'usePlayerControls');
@@ -99,41 +71,12 @@ beforeEach(() => {
     loadMore: () => {},
     selectSource: () => {},
   };
-  playerState = {
-    currentTrack: null,
-    isPlaying: false,
-    queueTracks: [],
-    currentTime: 0,
-    duration: 0,
-    hasNext: false,
-    hasPrevious: false,
-    playbackMode: 'normal',
-    seekTo: () => {},
-    toggleCurrentTrack: () => {},
-    cyclePlaybackMode: () => {},
-    toggleTrack: () => {},
-    playTrackNext: () => {},
-    removeQueueTrack: () => {},
-    reorderQueueTrack: () => {},
-    playNext: () => {},
-    playPrevious: () => {},
-  };
+  playerState = { ...makePlayerControls(), currentTime: 0, duration: 0 };
   sortState = {
     sortSelection: { sort: 'alphabetical', direction: 'ascending' },
     setSortSelection: () => {},
   };
-  playlistCollectionsState = {
-    playlists: [],
-    favoriteIds: [],
-    isLoading: false,
-    error: null,
-    refresh: () => {},
-    create: async () => true,
-    deletePlaylist: async () => true,
-    addTrack: async () => true,
-    removeTrack: async () => true,
-    setFavorite: async () => true,
-  };
+  playlistCollectionsState = makeCollections();
   musicSourceSpy.mockImplementation(() => musicSourceState);
   playerControlsSpy.mockImplementation(() => playerState);
   playerProgressSpy.mockImplementation(() => ({

@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-
+import { makePlayerControls } from '@/features/player/hooks/player-controls.test-support';
 import * as playerHook from '@/features/player/hooks/use-player';
 import * as playlistCollectionsHook from '@/features/playlists/hooks/use-playlist-collections';
+import { makeCollections } from '@/features/playlists/playlist-collections.test-support';
 import type { AlbumSummary, ArtistDetail } from '@/shared/types/library-browse';
 import type { Track } from '@/shared/types/track';
 import * as browseService from './browse.service';
@@ -34,40 +35,15 @@ const artistDetailSpy = spyOn(browseService, 'fetchArtistDetail').mockImplementa
 const playerControlsSpy = spyOn(playerHook, 'usePlayerControls').mockImplementation(
   (tracks, sourceKey) => {
     registeredQueue = { tracks, sourceKey };
-    return {
-      currentTrack: null,
-      isPlaying: false,
-      queueTracks: [],
-      hasNext: false,
-      hasPrevious: false,
-      playbackMode: 'normal',
-      seekTo: () => {},
-      toggleCurrentTrack: () => {},
-      cyclePlaybackMode: () => {},
+    return makePlayerControls({
       toggleTrack: (track) => {
         toggledTrack = track;
       },
-      playTrackNext: () => {},
-      removeQueueTrack: () => {},
-      reorderQueueTrack: () => {},
-      playNext: () => {},
-      playPrevious: () => {},
-    };
+    });
   },
 );
 const collectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollections').mockImplementation(
-  () => ({
-    playlists: [],
-    favoriteIds: [],
-    isLoading: false,
-    error: null,
-    refresh: () => {},
-    create: async () => true,
-    deletePlaylist: async () => true,
-    addTrack: async () => true,
-    removeTrack: async () => true,
-    setFavorite: async () => true,
-  }),
+  () => makeCollections(),
 );
 
 const { ArtistScreen } = await import('./ArtistScreen');
