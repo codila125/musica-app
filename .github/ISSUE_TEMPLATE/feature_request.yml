@@ -2,6 +2,9 @@ name: Feature request
 description: Suggest an idea for Musica
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: Thanks for the idea. Starting from the problem, not the solution, makes it much easier to find the right fix.
   - type: textarea
     id: problem
     attributes:

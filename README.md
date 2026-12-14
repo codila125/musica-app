@@ -1,79 +1,86 @@
 # Musica
 
-A native music player for local libraries and remote Jellyfin or Subsonic
-sources.
+[![Production deploy](https://github.com/codila125/musica-app/actions/workflows/deploy-production.yml/badge.svg)](https://github.com/codila125/musica-app/actions/workflows/deploy-production.yml)
+[![Latest release](https://img.shields.io/github/v/release/codila125/musica-app)](https://github.com/codila125/musica-app/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+
+A music player for your own library. Musica plays local files and music from
+Jellyfin or Subsonic servers in one app, with no account, ads or cloud service.
+
+[Website](https://musica.psbaral.com.np) ·
+[Download](https://github.com/codila125/musica-app/releases/latest/download/musica.apk) ·
+[Changelog](./CHANGELOG.md)
 
 ## Features
 
-- Local library playback with background audio
-- Remote Jellyfin and Subsonic servers (credentials stored on-device)
-- Queue, shuffle, repeat, search, sleep timer
-- Light/dark palettes
-- Crash error screen with an optional redacted error report
+- Plays local audio files, including FLAC
+- Streams from Jellyfin and Subsonic-compatible servers such as Navidrome
+- Background playback with lock-screen and notification controls
+- Lyrics in the expanded player
+- Sleep timer
+- Search, favorites and playlists stored on the device
+- Offline tab for music you can play without a connection
+- Volume normalization
+- Sunset, Dusk and Night themes, or follow the system setting
 
-## Development
+## Requirements
 
-Requirements: [Bun](https://bun.sh) and an Expo development build environment.
+- Android 10 or newer
+- A 64-bit (arm64) device
 
-```bash
-bun install
-bun run start
-```
+An iOS version is not available yet.
 
-Run a native development build with `bun run android` or `bun run ios`. Native
-icon and splash changes require rebuilding the development app.
+## Installation
 
-## Checks
+Musica is distributed as an APK rather than through the Play Store.
 
-```bash
-bun run typecheck
-bun run lint
-bun test
-```
+1. Download [`musica.apk`](https://github.com/codila125/musica-app/releases/latest/download/musica.apk)
+   on your phone.
+2. Open the file and allow installation from your browser or file manager
+   when Android asks.
+3. If Play Protect warns about an unknown developer, choose to install anyway.
 
-Application routes live in `src/app`. Playback is handled through `expo-audio`
-with background playback enabled, and remote credentials are stored securely on
-the device. Contributor rules are in `AGENTS.md`.
+To verify the download, compare the output of `sha256sum musica.apk` with the
+SHA-256 listed on the
+[release page](https://github.com/codila125/musica-app/releases/latest).
 
-## Contributing
+### Updates
 
-Development happens on the `preview` branch, which is the default branch and
-ships to testers. `main` holds what is released to everyone. Open pull
-requests against `preview`. See [CONTRIBUTING.md](./CONTRIBUTING.md) and the
-[Code of Conduct](./CODE_OF_CONDUCT.md). Report security issues privately as
-described in [SECURITY.md](./SECURITY.md).
-
-## Support
-
-Report bugs in [Issues](https://github.com/codila125/musica-app/issues/new/choose)
-and ask questions in
-[Discussions](https://github.com/codila125/musica-app/discussions).
+Smaller updates are installed automatically the next time you open the app.
+Larger updates are published as a new APK on the
+[releases page](https://github.com/codila125/musica-app/releases). Install it
+over the existing app to keep your library and settings.
 
 ## Privacy
 
-Musica stores server credentials and settings on-device using
-`expo-secure-store`. The app connects directly to music servers you configure,
-over the local network or the internet; cleartext HTTP is permitted for
-self-hosted servers that do not offer HTTPS.
+- Server addresses and logins are stored only on the device, in secure
+  storage. The app connects directly to your servers.
+- Plain HTTP is allowed for home servers. The app warns before connecting to
+  an HTTP address outside your local network.
+- Anonymous crash reports and performance data are sent to
+  [EAS Observe](https://docs.expo.dev/eas/observe/introduction/) only if you
+  agree when the app first opens. This covers load times, app version, device
+  model, Android version, a random install ID, and crash reports with server
+  addresses and logins removed. It never includes your music or listening
+  history. Data is kept for 90 days. You can turn sharing off at any time in
+  **Settings → Share usage and crash data**, which also deletes unsent data.
+- After a crash, the error screen can prepare a redacted report. It is only
+  emailed to the developer if you choose to send it.
 
-**Usage and crash data.** Nothing is sent until you agree: on first launch the
-app asks whether to share anonymous diagnostics with Expo's
-[EAS Observe](https://docs.expo.dev/eas/observe/introduction/). If you agree,
-it sends app launch and screen load times, the app version and update, the
-device model and OS version, a random identifier for the installation (reset
-when the app is reinstalled), and crash and error reports with server addresses
-and logins removed. It never sends your library or what you play — route
-parameters naming albums, artists and playlists are removed too. Expo keeps the
-data for 90 days. Change your answer any time in **Settings → Share usage and
-crash data**; turning it off stops collection and deletes anything not yet sent.
+## Support
 
-**Error reports.** The crash error screen can also build a redacted error
-report. It is emailed to psb@psbaral.com.np only when you choose to send it.
+- Bugs: [open an issue](https://github.com/codila125/musica-app/issues/new/choose)
+- Questions and ideas: [Discussions](https://github.com/codila125/musica-app/discussions)
+- Security issues: see [SECURITY.md](./SECURITY.md)
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup,
+development workflow and release process, and follow the
+[Code of Conduct](./CODE_OF_CONDUCT.md).
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
-
-Third-party notices, including the bundled Instrument Sans font (SIL OFL 1.1)
-and Material Symbols icons (Apache-2.0), are in
+[MIT](./LICENSE). Third-party notices, including the Instrument Sans font
+(SIL OFL 1.1) and Material Symbols icons (Apache-2.0), are in
 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
