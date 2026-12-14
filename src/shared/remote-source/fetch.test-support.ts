@@ -1,4 +1,4 @@
-export const originalFetch: typeof fetch = globalThis.fetch;
+const originalFetch: typeof fetch = globalThis.fetch;
 
 export const capturedRequest: { url: string; init: RequestInit | undefined } = {
   url: '',
