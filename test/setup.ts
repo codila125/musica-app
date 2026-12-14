@@ -45,6 +45,19 @@ plugin({
       contents: `export const NetworkStateType = { WIFI: 'WIFI', ETHERNET: 'ETHERNET' }; export function useNetworkState() { return { type: 'WIFI', isConnected: true }; }`,
       loader: 'js',
     }));
+    // expo-observe reports to EAS from native code. Stub the surface our
+    // lib/usage-monitoring wrapper uses so tests can spy on what it is told.
+    build.onLoad({ filter: /expo-observe\/build\/index\.js$/ }, () => ({
+      contents: `
+          export const Observe = {
+            configure() {},
+            async setConsent() {},
+            reportError() {},
+          };
+          export const ObserveRoot = { wrap: (Component) => Component };
+        `,
+      loader: 'js',
+    }));
     // expo-media-library is a native module with no meaning in the test DOM.
     // Stub the surface our lib/media-library wrapper uses: permission checks
     // resolve to not-granted and queries return no assets.
