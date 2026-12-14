@@ -1,33 +1,15 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { act, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'bun:test';
+import { act } from '@testing-library/react';
 import { MAX_WINDOW_SIZE } from '@/features/player/playlist-window.service';
-import * as shuffleModule from '@/shared/utils/shuffle';
 import {
-  type RenderedPlayer,
+  cycleModeTo,
+  pinShuffleOrder,
   renderPlayer,
   setupPlayerWindowHarness,
 } from './player-window.test-support';
 
 const harness = setupPlayerWindowHarness();
-const shuffleSpy = spyOn(shuffleModule, 'shuffle');
-
-beforeEach(() => {
-  // Reversing pins the shuffled order so shuffle-mode expectations are fixed.
-  shuffleSpy.mockImplementation(<T>(items: readonly T[]): readonly T[] => [...items].reverse());
-});
-
-afterEach(() => {
-  shuffleSpy.mockClear();
-});
-
-afterAll(() => {
-  shuffleSpy.mockRestore();
-});
-
-async function cycleModeTo(player: RenderedPlayer, mode: 'normal' | 'shuffle' | 'repeat') {
-  act(() => player.result.current.cyclePlaybackMode());
-  await waitFor(() => expect(player.result.current.playbackMode).toBe(mode));
-}
+pinShuffleOrder();
 
 /** Moves native forward `count` times from its live index, as remote Next or auto-advance does. */
 function moveForward(count: number): void {

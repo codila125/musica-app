@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect } from 'bun:test';
+import { afterAll, afterEach, beforeEach, expect, spyOn } from 'bun:test';
 import { act, type RenderHookResult, renderHook, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { PlayerProvider } from '@/features/player/player-provider';
@@ -11,6 +11,7 @@ import {
   spyOnAudioPlaylist,
 } from '@/lib/audio-playlist.test-support';
 import type { Track } from '@/shared/types/track';
+import * as shuffleModule from '@/shared/utils/shuffle';
 import { usePlayer } from './use-player';
 
 export type PlayerWindowHarness = {
@@ -71,4 +72,27 @@ export async function renderPlayer(
     ...view,
     track: (id: string): Track => tracks.find((track) => track.id === id) as Track,
   };
+}
+
+/** Makes shuffle reverse its input, so shuffle-mode expectations are fixed, for the calling file. */
+export function pinShuffleOrder(): ReturnType<typeof spyOn<typeof shuffleModule, 'shuffle'>> {
+  const shuffleSpy = spyOn(shuffleModule, 'shuffle');
+  beforeEach(() => {
+    shuffleSpy.mockImplementation(<T>(items: readonly T[]): readonly T[] => [...items].reverse());
+  });
+  afterEach(() => {
+    shuffleSpy.mockClear();
+  });
+  afterAll(() => {
+    shuffleSpy.mockRestore();
+  });
+  return shuffleSpy;
+}
+
+export async function cycleModeTo(
+  player: Pick<RenderedPlayer, 'result'>,
+  mode: 'normal' | 'shuffle' | 'repeat',
+): Promise<void> {
+  act(() => player.result.current.cyclePlaybackMode());
+  await waitFor(() => expect(player.result.current.playbackMode).toBe(mode));
 }
