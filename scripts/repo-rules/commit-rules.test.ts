@@ -49,15 +49,15 @@ describe('findCommitViolations', () => {
     expect(violations).toHaveLength(1);
   });
 
-  it('reports a Co-Authored-By trailer', () => {
-    // Given a commit carrying a co-author trailer
-    const message = 'fix: stop the crash\n\nCo-Authored-By: Someone <someone@example.com>';
+  it('reports an AI co-author trailer', () => {
+    // Given a commit crediting Copilot as a co-author
+    const message = 'fix: stop the crash\n\nCo-Authored-By: Copilot <copilot@github.com>';
 
     // When the message is checked
     const violations = findCommitViolations(message);
 
     // Then the trailer is reported
-    expect(violations).toEqual(['must not carry a Co-Authored-By trailer']);
+    expect(violations).toEqual(['must not carry an AI co-author trailer']);
   });
 
   it('reports a Claude-Session trailer', () => {

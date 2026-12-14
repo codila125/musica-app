@@ -2,7 +2,12 @@ const ASSISTANTS = '(github )?(claude|copilot|chatgpt|gpt-?\\d|gemini|cursor|cod
 
 // AGENTS.md: commits and pull requests credit people, not tools.
 const ATTRIBUTION_RULES: readonly { readonly pattern: RegExp; readonly description: string }[] = [
-  { pattern: /^Co-Authored-By:/im, description: 'a Co-Authored-By trailer' },
+  // GitHub adds Co-authored-by for people and Dependabot when squash-merging their pull requests.
+  {
+    pattern:
+      /^Co-Authored-By:.*\b(claude|anthropic|copilot|chatgpt|openai|gemini|cursor|codex)\b/im,
+    description: 'an AI co-author trailer',
+  },
   { pattern: /^Claude-Session:/im, description: 'a Claude-Session trailer' },
   {
     pattern: new RegExp(`\\bgenerated (with|by) \\[?${ASSISTANTS}`, 'i'),
