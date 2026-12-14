@@ -150,6 +150,18 @@ describe('native app configuration', () => {
     ]);
   });
 
+  it('starts EAS Observe without consent so nothing is sent before the listener agrees', () => {
+    // Given usage data is only shared after the first-launch prompt
+
+    // When the native build plugins are inspected
+    const observePlugin = appConfig.plugins?.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-observe',
+    );
+
+    // Then native collection is off from the very first launch
+    expect(observePlugin).toEqual(['expo-observe', { consent: 'not-granted' }]);
+  });
+
   it('gets the scene lifecycle required by the iOS 27 SDK from Expo SDK 58 or newer', () => {
     // Given the installed Expo SDK
 

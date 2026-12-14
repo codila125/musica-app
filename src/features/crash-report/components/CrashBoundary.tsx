@@ -8,10 +8,10 @@ import {
   showFatalError,
   subscribeToFatalError,
 } from '@/features/crash-report/fatal-error.store';
-import { interceptFatalErrors } from '@/lib/fatal-errors';
+import { interceptGlobalErrors } from '@/lib/fatal-errors';
 import { reportUsageError } from '@/lib/usage-monitoring';
 
-// The app keeps running after a release fatal error, so usage monitoring never sees it on its own.
+// Observe's own handler is off, so every uncaught error is reported here, once.
 function handleFatalError(error: unknown): void {
   reportUsageError(error);
   showFatalError(error);
@@ -24,7 +24,10 @@ type CrashBoundaryProps = {
 export function CrashBoundary({ children }: CrashBoundaryProps): ReactElement {
   const fatalError = useSyncExternalStore(subscribeToFatalError, getFatalError);
 
-  useEffect(() => interceptFatalErrors(handleFatalError), []);
+  useEffect(
+    () => interceptGlobalErrors({ onFatalError: handleFatalError, onOtherError: reportUsageError }),
+    [],
+  );
 
   if (fatalError.status === 'fatal') {
     return <ErrorScreen caught={fatalError.caught} onPressTryAgain={clearFatalError} />;

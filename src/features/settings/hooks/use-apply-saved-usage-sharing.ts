@@ -1,11 +1,19 @@
 import { useEffect } from 'react';
-import { applySavedUsageSharing } from '@/features/settings/usage-sharing-preferences';
+import { askUsageSharing } from '@/features/settings/ask-usage-sharing';
+import {
+  applySavedUsageSharing,
+  saveUsageSharingChoice,
+} from '@/features/settings/usage-sharing-preferences';
 
-/** Applies the listener's saved usage sharing choice once per launch. */
+/** Applies the saved usage sharing choice once per launch, asking first if there is none. */
 export function useApplySavedUsageSharing(): void {
   useEffect(() => {
-    void applySavedUsageSharing().catch((error: unknown) =>
-      console.warn('Failed to apply the saved usage sharing choice', error),
-    );
+    applySavedUsageSharing()
+      .then((choice) => {
+        if (choice === 'undecided') askUsageSharing(saveUsageSharingChoice);
+      })
+      .catch((error: unknown) =>
+        console.warn('Failed to apply the saved usage sharing choice', error),
+      );
   }, []);
 }

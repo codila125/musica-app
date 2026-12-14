@@ -66,7 +66,7 @@ describe('SettingsScreen', () => {
     expect(screen.getByText('Turn normalization off')).toBeTruthy();
   });
 
-  it('lets the listener stop sharing usage and crash data', async () => {
+  it('lets the listener turn on sharing usage and crash data', async () => {
     // Given the settings screen
 
     // When it is rendered
@@ -75,9 +75,9 @@ describe('SettingsScreen', () => {
       await Promise.resolve();
     });
 
-    // Then data sharing can be switched off
+    // Then data sharing is off until the listener switches it on
     expect(screen.getByText('Share usage and crash data')).toBeTruthy();
-    expect(screen.getByText('Turn sharing off')).toBeTruthy();
+    expect(screen.getByText('Turn sharing on')).toBeTruthy();
   });
 
   it('defers source controls until the Settings tab is focused', async () => {

@@ -360,6 +360,19 @@ describe('RootLayout', () => {
     expect(reportUsageErrorSpy).toHaveBeenCalledWith(error);
   });
 
+  it('records a non-fatal error raised outside rendering with usage monitoring', () => {
+    // Given the routes are showing
+    render(<RootLayout />);
+    const error = new Error('soft failure');
+
+    // When a non-fatal error is raised outside rendering
+    raiseGlobalError(error, false);
+
+    // Then the error is sent to usage monitoring once
+    expect(reportUsageErrorSpy).toHaveBeenCalledTimes(1);
+    expect(reportUsageErrorSpy).toHaveBeenCalledWith(error);
+  });
+
   it('applies the saved usage sharing choice at launch', async () => {
     // Given nothing has been saved
 
@@ -367,8 +380,8 @@ describe('RootLayout', () => {
     render(<RootLayout />);
     await act(async () => {});
 
-    // Then usage monitoring is told the listener shares data
-    expect(setUsageSharingSpy).toHaveBeenCalledWith(true);
+    // Then usage monitoring is told not to collect until the listener agrees
+    expect(setUsageSharingSpy).toHaveBeenCalledWith(false);
   });
 
   it('renders the routes again when Try again is pressed after a fatal error', () => {

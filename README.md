@@ -56,15 +56,16 @@ Musica stores server credentials and settings on-device using
 over the local network or the internet; cleartext HTTP is permitted for
 self-hosted servers that do not offer HTTPS.
 
-**Usage and crash data.** By default the app sends anonymous diagnostics to
-Expo's [EAS Observe](https://docs.expo.dev/eas/observe/introduction/): app
-launch and screen load times, JavaScript errors and native crashes, the app
-version and update, the platform and OS version, and a random identifier for
-the installation (reset when the app is reinstalled). It never sends server
-addresses, logins, your library or what you play — route parameters naming
-albums, artists and playlists are removed before sending. Expo keeps the data
-for 90 days. Turn it off in **Settings → Share usage and crash data**; that
-stops collection and deletes anything not yet sent.
+**Usage and crash data.** Nothing is sent until you agree: on first launch the
+app asks whether to share anonymous diagnostics with Expo's
+[EAS Observe](https://docs.expo.dev/eas/observe/introduction/). If you agree,
+it sends app launch and screen load times, the app version and update, the
+device model and OS version, a random identifier for the installation (reset
+when the app is reinstalled), and crash and error reports with server addresses
+and logins removed. It never sends your library or what you play — route
+parameters naming albums, artists and playlists are removed too. Expo keeps the
+data for 90 days. Change your answer any time in **Settings → Share usage and
+crash data**; turning it off stops collection and deletes anything not yet sent.
 
 **Error reports.** The crash error screen can also build a redacted error
 report. It is emailed to psb@psbaral.com.np only when you choose to send it.
