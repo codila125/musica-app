@@ -1,0 +1,3 @@
+[default.extend-words]
+# The HTMLMediaElement event is named "seeked".
+seeked = "seeked"
