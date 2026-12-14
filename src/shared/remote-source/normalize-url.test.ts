@@ -83,7 +83,7 @@ describe('validateServerUrl', () => {
     });
   });
 
-  it('rejects an unparseable address', () => {
+  it('rejects an unparsable address', () => {
     // Given text that is not a url
     const raw = 'http://exa mple.com';
 
