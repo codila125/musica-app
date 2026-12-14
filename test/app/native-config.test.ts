@@ -46,6 +46,34 @@ describe('native app configuration', () => {
     expect(easConfig.build.production.android.buildType).toBe('apk');
   });
 
+  it('builds only from committed code so every APK maps to a commit', () => {
+    // Given the EAS CLI configuration
+
+    // When the commit requirement is inspected
+
+    // Then a dirty working tree cannot be built
+    expect(easConfig.cli.requireCommit).toBe(true);
+  });
+
+  it('marks preview builds as internal test builds', () => {
+    // Given the EAS build configuration
+
+    // When the preview distribution is inspected
+
+    // Then preview APKs are internal, not release candidates
+    expect(easConfig.build.preview.distribution).toBe('internal');
+  });
+
+  it('builds each profile with its own EAS environment variables', () => {
+    // Given the EAS build configuration
+
+    // When the profile environments are inspected
+
+    // Then preview and production read their matching EAS environment
+    expect(easConfig.build.preview.environment).toBe('preview');
+    expect(easConfig.build.production.environment).toBe('production');
+  });
+
   it('takes the app version from package.json', () => {
     // Given the version recorded in package.json
 
