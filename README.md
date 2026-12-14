@@ -35,6 +35,12 @@ Application routes live in `src/app`. Playback is handled through `expo-audio`
 with background playback enabled, and remote credentials are stored securely on
 the device. Contributor rules are in `AGENTS.md`.
 
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) and the
+[Code of Conduct](./CODE_OF_CONDUCT.md). Report security issues privately as
+described in [SECURITY.md](./SECURITY.md).
+
 ## Support
 
 Report bugs or ask questions at **psb@psbaral.com.np**.
