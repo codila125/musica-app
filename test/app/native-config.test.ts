@@ -37,13 +37,13 @@ describe('native app configuration', () => {
     );
   });
 
-  it('builds production as an app bundle for Google Play', () => {
+  it('builds production as an installable APK for direct download', () => {
     // Given the EAS build configuration
 
     // When the production Android build type is inspected
 
-    // Then it produces the AAB that Google Play requires
-    expect(easConfig.build.production.android.buildType).toBe('app-bundle');
+    // Then it produces an APK users can sideload
+    expect(easConfig.build.production.android.buildType).toBe('apk');
   });
 
   it('takes the app version from package.json', () => {
