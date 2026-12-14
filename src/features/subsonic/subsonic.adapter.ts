@@ -1,4 +1,4 @@
-import { normalizeServerUrl } from '@/shared/remote-source/normalize-url';
+import { validateServerUrl } from '@/shared/remote-source/normalize-url';
 import { unwrapParseResult } from '@/shared/remote-source/parse-result';
 import type {
   RemoteCredentials,
@@ -14,7 +14,11 @@ export const subsonicAdapter: RemoteSourceAdapter<SubsonicConnection> = {
   storageKey: 'subsonic.connection',
 
   async connect(credentials: RemoteCredentials) {
-    const serverUrl = normalizeServerUrl(credentials.serverUrl);
+    const validation = validateServerUrl(credentials.serverUrl);
+    if (validation.status === 'invalid') {
+      return { ok: false, error: validation.reason };
+    }
+    const serverUrl = validation.url;
     const { salt, token } = await createAuth(credentials.password);
 
     const connection: SubsonicConnection = {

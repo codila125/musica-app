@@ -52,6 +52,23 @@ describe('subsonicAdapter.connect', () => {
   });
 });
 
+describe('subsonicAdapter.connect with an invalid address', () => {
+  it('returns the validation reason without contacting the server', async () => {
+    // Given a server address with embedded credentials
+    const credentials = { ...CREDENTIALS, serverUrl: 'https://ana:secret@host.example.com' };
+
+    // When the adapter connects
+    const result = await subsonicAdapter.connect(credentials);
+
+    // Then the address is rejected before any request is made
+    expect(result).toEqual({
+      ok: false,
+      error:
+        'Remove the username and password from the address and enter them in the login fields instead.',
+    });
+  });
+});
+
 describe('subsonicAdapter.reconnect', () => {
   it('returns the refreshed count when the saved session is valid', async () => {
     // Given a saved connection whose session still works

@@ -50,6 +50,9 @@ describe('RemoteSourceSetting', () => {
 
     // When the source is connected through its setting
     fireEvent.click(screen.getByText('Connect Test server'));
+    fireEvent.change(screen.getByPlaceholderText('Server URL'), {
+      target: { value: 'https://example.com' },
+    });
     fireEvent.click(screen.getByText('Connect'));
 
     // Then the setting shows the connected source and its track count
