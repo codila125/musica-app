@@ -198,7 +198,8 @@ Rules:
 - Conventional Commits: `feat:`, `fix:`, `refactor:`, `test:`, `chore:`, `docs:`.
 - Small, focused commits. One logical change each.
 - Never commit failing tests, `any`, or files over 500 lines.
-- No `Co-Authored-By` trailers.
+- No AI attribution: no `Co-Authored-By` trailers crediting an AI tool, no
+  "generated with" footers. Co-author trailers for people are fine.
 
 ---
 

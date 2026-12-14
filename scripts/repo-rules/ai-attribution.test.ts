@@ -24,10 +24,22 @@ describe('findAiAttribution', () => {
 
     // Then every trailer is reported
     expect(found).toEqual([
-      'a Co-Authored-By trailer',
+      'an AI co-author trailer',
       'a Claude-Session trailer',
       'an assistant email or link',
     ]);
+  });
+
+  it('accepts co-author trailers for people and Dependabot', () => {
+    // Given the trailers GitHub adds when squash-merging someone else's pull request
+    const text =
+      'fix(deps): bump x (#3)\n\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Jane Doe <jane@example.com>';
+
+    // When the text is checked
+    const found = findAiAttribution(text);
+
+    // Then nothing is reported
+    expect(found).toEqual([]);
   });
 
   it('reports a generated-with footer and its robot emoji', () => {
