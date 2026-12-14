@@ -1,108 +1,136 @@
 # Contributing to Musica
 
-Thanks for helping. Read [AGENTS.md](./AGENTS.md) first. It is the contract
-for how code is written here, and every rule in it that a machine can check is
-checked — locally by git hooks and `bun run verify`, and again in CI.
+Thanks for your interest in Musica. Bug fixes, features, docs and typo fixes
+are all welcome.
+
+## Before you start
+
+- For anything bigger than a small fix, open an issue or a
+  [discussion](https://github.com/codila125/musica-app/discussions) first, so
+  we can agree on the approach before you spend time on it.
+- Read [AGENTS.md](./AGENTS.md). It describes how code is written here, and
+  almost every rule in it is checked automatically.
 
 ## Setup
 
-Requirements: [Bun](https://bun.sh) (the version in `package.json`'s
-`packageManager`) and an Expo development build environment.
+You'll need [Bun](https://bun.sh) (the version under `packageManager` in
+`package.json`) and an
+[Android development environment for Expo](https://docs.expo.dev/get-started/set-up-your-environment/).
 
 ```bash
-bun install        # also points git at the hooks in .githooks/
-bun run android
+bun install      # installs dependencies and enables the git hooks
+bun run android  # builds the app and opens it on a device or emulator
 ```
 
-Use Bun only — never npm, pnpm, yarn, or npx.
+Use Bun for everything. npm, pnpm, yarn and npx are rejected by the checks.
 
 ## Making a change
 
-1. Open an issue first for anything larger than a small fix, so the approach
-   can be agreed before you write code.
-2. Branch from `preview` and open your pull request against `preview`.
-3. Write a failing test first, then the code that makes it pass.
-4. Commit with [Conventional Commits](https://www.conventionalcommits.org).
-   The `pre-commit` hook runs typecheck, lint, formatting, repo rules and
-   tests; the `commit-msg` hook checks the message.
-5. Before opening a pull request, run the full gate CI runs:
+1. Branch off `preview`, the default branch. All pull requests go there.
+2. Write a failing test first, then the code that makes it pass.
+3. Commit with [Conventional Commits](https://www.conventionalcommits.org),
+   for example `fix(player): resume after a phone call`. The git hooks run the
+   type checker, linter, formatter, repository rules and tests on every commit,
+   and check the message.
+4. Run `bun run verify` before pushing. It runs the same checks as CI.
+5. Open a pull request against `preview` and fill in the template:
+   - **Summary:** the smallest view of the change, such as a diff sketch, call
+     tree or pseudocode.
+   - **Evidence:** before and after. Screenshots for visual changes, otherwise
+     a test that failed and now passes.
+   - **Merge Danger:** whether the change is easy to undo, and what it could
+     break.
+6. When the checks are green, a maintainer reviews and squash-merges it.
 
-   ```bash
-   bun run verify
-   ```
+Commits and pull requests credit people, not tools. Leave out "generated
+with …" footers and AI co-author lines; the checks reject them. Co-author lines
+for people are fine.
 
-6. Open a pull request and fill in the template. CI must be green to merge.
+## Commit types
 
-## How each rule is enforced
+The type decides whether a change appears in the release notes.
 
-| AGENTS.md rule                                                                      | Checked by                                                                                                                                   |
-| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bun only, `bun.lock` only                                                           | `check:rules` (foreign lockfiles, npm/npx/yarn/pnpm in scripts and workflows), CI `--frozen-lockfile`                                        |
-| TypeScript only, `strict` on                                                        | `check:rules` (no `.js`, `strict: true`), `allowJs: false`                                                                                   |
-| No `any`, no unexplained `@ts-` suppressions                                        | Biome `noExplicitAny`, `noTsIgnore`; `check:rules` (reason + issue link)                                                                     |
-| 500-line cap                                                                        | `check:rules`                                                                                                                                |
-| Explicit return types on exports                                                    | TypeScript `isolatedDeclarations`                                                                                                            |
-| Null handling explicit                                                              | TypeScript `noUncheckedIndexedAccess`, Biome `noNonNullAssertion`                                                                            |
-| Named exports (default only in `src/app/`)                                          | Biome `noDefaultExport`                                                                                                                      |
-| `@/` alias, no parent-relative imports in `src/`                                    | Biome `noRestrictedImports`                                                                                                                  |
-| `type` over `interface`, no enums                                                   | Biome `useConsistentTypeDefinitions`, `noEnum`                                                                                               |
-| Max 3 parameters                                                                    | Biome `useMaxParams`                                                                                                                         |
-| File naming (kebab-case / PascalCase)                                               | Biome `useFilenamingConvention`                                                                                                              |
-| No dead code                                                                        | knip, TypeScript `noUnusedLocals`/`noUnusedParameters`, Biome `noUnused*`                                                                    |
-| DRY                                                                                 | jscpd (zero clones anywhere, tests included)                                                                                                 |
-| TDD                                                                                 | coverage floor in `scripts/repo-rules/check-coverage.ts` (only ever raised), the failing-then-passing test under the pull request's Evidence |
-| `bun:test`, Given-When-Then                                                         | `check:rules`                                                                                                                                |
-| TODOs have an owner or issue                                                        | `check:rules`                                                                                                                                |
-| Formatting and import order                                                         | `biome ci` over the whole repository                                                                                                         |
-| Conventional Commits, no AI attribution                                             | `commit-msg` hook, CI `check:commits`, pull request title check                                                                              |
-| Pull request uses the Summary / Evidence / Merge Danger template, no AI attribution | CI `Pull request description` (`scripts/repo-rules/check-pull-request.ts`)                                                                   |
-| Secure dependencies, Expo SDK alignment                                             | `bun audit` (high and critical), `expo-doctor`, Dependabot, dependency review (public repo)                                                  |
-| The app actually bundles                                                            | `check:bundle` (`expo export` for Android)                                                                                                   |
-| No leaked secrets, no insecure code                                                 | gitleaks over the full history, Semgrep, CodeQL (public repo)                                                                                |
-| Spelling                                                                            | typos                                                                                                                                        |
-| Secure workflows                                                                    | actionlint, zizmor (pedantic), SHA-pinned actions enforced by GitHub                                                                         |
+| Type                                               | Use for                             | Changelog       |
+| -------------------------------------------------- | ----------------------------------- | --------------- |
+| `feat`                                             | something new that listeners notice | yes, minor bump |
+| `fix`                                              | a bug that listeners would notice   | yes, patch bump |
+| `perf`                                             | performance improvements            | yes, patch bump |
+| `refactor`, `test`, `docs`, `ci`, `chore`, `build` | everything else                     | no              |
 
-Rules no tool can judge — naming by intent, no abbreviations, one job per
-function, comments that explain _why_, dumb components, checking the Expo v58
-docs — are enforced in review.
+CI and tooling work uses `ci:` or `chore:`, even when it fixes something.
 
-On every pull request a bot comments whether the change alters the native
-fingerprint — that is, whether shipping it needs a new APK instead of an
-over-the-air update.
+## Checks
 
-## Branches, releases and deploys
+Every rule in AGENTS.md that a tool can judge runs twice: locally through the
+git hooks and `bun run verify`, and again in CI.
 
-| Branch    | Receives pull requests from     | Merge method | Deploys to              |
-| --------- | ------------------------------- | ------------ | ----------------------- |
-| `preview` | any branch (the default branch) | squash       | the **preview** channel |
-| `main`    | `preview` only                  | merge commit | **production**          |
+| Rule                                         | Checked by                                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------------------- |
+| Bun only, `bun.lock` only                    | `check:rules`; CI installs with `--frozen-lockfile`                             |
+| TypeScript only, `strict` on                 | `check:rules`, `allowJs: false`                                                 |
+| No `any`, no unexplained `@ts-` suppressions | Biome `noExplicitAny` and `noTsIgnore`; `check:rules` needs a reason and a link |
+| Files under 500 lines                        | `check:rules`                                                                   |
+| Explicit return types on exports             | TypeScript `isolatedDeclarations`                                               |
+| Explicit null handling                       | TypeScript `noUncheckedIndexedAccess`, Biome `noNonNullAssertion`               |
+| Named exports (default only in `src/app/`)   | Biome `noDefaultExport`                                                         |
+| `@/` imports, no `../` in `src/`             | Biome `noRestrictedImports`                                                     |
+| `type` over `interface`, no enums            | Biome `useConsistentTypeDefinitions`, `noEnum`                                  |
+| At most 3 parameters                         | Biome `useMaxParams`                                                            |
+| kebab-case or PascalCase file names          | Biome `useFilenamingConvention`                                                 |
+| No dead code                                 | knip, TypeScript unused checks, Biome `noUnused*`                               |
+| No duplication                               | jscpd, tests included                                                           |
+| Test first                                   | a coverage floor that only rises, plus the pull request's Evidence              |
+| `bun:test` with Given-When-Then comments     | `check:rules`                                                                   |
+| TODOs have an owner or issue                 | `check:rules`                                                                   |
+| Formatting and import order                  | `biome ci`                                                                      |
+| Conventional Commits, no AI attribution      | `commit-msg` hook, `check:commits`, pull request title check                    |
+| Pull request description                     | `Pull request description` check                                                |
+| Safe, SDK-compatible dependencies            | `bun audit`, `expo-doctor`, Dependabot, dependency review                       |
+| The app builds                               | `check:bundle` (Android `expo export`)                                          |
+| No secrets or insecure code                  | gitleaks, Semgrep, CodeQL                                                       |
+| Spelling                                     | typos                                                                           |
+| Safe workflows                               | actionlint, zizmor, actions pinned to commits                                   |
 
-Each deploy publishes an over-the-air update when the native layer is
-unchanged, or builds a new APK on EAS when it changed. Merges that only touch
-CI, tooling, tests or docs skip the deploy (see `scripts/deploy/app-changes.ts`).
+Naming, one job per function, useful comments and render-only components are
+judged in review.
 
-Versioning is automatic, driven by Conventional Commits through
-[release-please](https://github.com/googleapis/release-please). Merging a pull
-request never releases by itself: release-please keeps one release pull request
-open against `preview` with the next version and the changelog, and you choose
-when to merge it. Only user-facing types count — `feat` (minor), `fix` and
-`perf` (patch), `revert`, and `!` or `BREAKING CHANGE` (major). `refactor`,
-`build`, `chore`, `docs`, `test` and `ci` are left out of the changelog and
-never trigger a release, so label CI and tooling work `ci:` or `chore:`, not
-`fix:`. Dependabot labels app dependency updates `fix(deps)` and tooling
-updates `chore(deps)`. It leaves Expo SDK packages, React, React Native and
-TypeScript alone: update those with `bunx expo install --fix` so they stay on
-the versions the SDK pins.
+A bot also comments on each pull request saying whether it changes the native
+layer. If it does, shipping it needs a new APK instead of an over-the-air
+update.
 
-Merging the release pull request tags the version as a GitHub pre-release.
-Merging `preview` into `main` deploys that version to production, promotes the release
-to latest and attaches the APK as `musica.apk` with its SHA-256, so
-`releases/latest/download/musica.apk` always installs the current version.
+## Branches and releases
+
+| Branch    | Accepts pull requests from | Merge method | Ships to |
+| --------- | -------------------------- | ------------ | -------- |
+| `preview` | any branch                 | squash       | testers  |
+| `main`    | `preview` only             | merge commit | everyone |
+
+Merging into either branch ships automatically: an over-the-air update when
+only JavaScript changed, or a new APK when the native layer changed. Merges that
+only touch CI, tooling, tests or docs don't ship anything.
+
+[release-please](https://github.com/googleapis/release-please) keeps a release
+pull request open against `preview` with the next version and changelog.
+Nothing is released until a maintainer merges it.
+
+Dependabot proposes dependency updates weekly. It skips the Expo SDK, React,
+React Native and TypeScript, which are updated with `bunx expo install --fix`
+so they stay on versions the SDK supports.
+
+### Releasing (maintainers)
+
+1. Merge the release pull request into `preview` using the admin bypass, since
+   pull requests opened by bots don't run CI. This tags the version as a
+   pre-release.
+2. Open a pull request from `preview` to `main` and merge it with a merge
+   commit once the checks pass. Production is updated, the release is marked
+   latest, and `musica.apk` with its SHA-256 is attached.
+   `releases/latest/download/musica.apk` always serves the current version.
 
 Both branches are protected by the rulesets in
-[.github/rulesets/](./.github/rulesets/): pull requests only, every CI check
-green, no force pushes or deletion. Only repository admins can bypass them.
-Apply them with:
+[.github/rulesets/](./.github/rulesets/): pull requests only, all checks green,
+no force pushes or deletion, with a bypass for admins only. To apply them to a
+new copy of the repository:
 
 ```bash
 for ruleset in .github/rulesets/*.json; do
@@ -110,9 +138,12 @@ for ruleset in .github/rulesets/*.json; do
 done
 ```
 
-## Reporting bugs and security issues
+## Reporting issues
 
-Bugs and feature ideas go in [GitHub issues](../../issues/new/choose).
-Security problems do not — follow [SECURITY.md](./SECURITY.md).
+Report bugs and feature requests in
+[issues](https://github.com/codila125/musica-app/issues/new/choose) and ask
+questions in [Discussions](https://github.com/codila125/musica-app/discussions).
+Report security problems privately as described in [SECURITY.md](./SECURITY.md).
 
-By participating you agree to the [Code of Conduct](./CODE_OF_CONDUCT.md).
+By taking part, you agree to follow the
+[Code of Conduct](./CODE_OF_CONDUCT.md).
