@@ -2,7 +2,7 @@ import { findAiAttribution } from './ai-attribution';
 
 // Mirrors .github/pull_request_template.md.
 const REQUIRED_SECTIONS = ['What and why', 'How it was tested', 'Checklist'] as const;
-const TEMPLATE_COMMENT = /<!--[\s\S]*?-->/g;
+const TEMPLATE_COMMENT = /<!--[\s\S]*?-->/;
 const UNTICKED_ITEM = /^\s*- \[ \] (.+)$/gm;
 
 type PullRequest = {
@@ -15,7 +15,8 @@ type PullRequest = {
 function sectionContent(body: string, heading: string): string | undefined {
   const sections = body.split(/^## /m);
   const section = sections.find((part) => part.startsWith(`${heading}\n`));
-  return section?.slice(heading.length).replace(TEMPLATE_COMMENT, '').trim();
+  // Only checks for text outside the placeholders; nothing here is rendered as HTML.
+  return section?.slice(heading.length).split(TEMPLATE_COMMENT).join('').trim();
 }
 
 function findTemplateViolations(body: string): readonly string[] {
