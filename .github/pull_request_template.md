@@ -1,18 +1,20 @@
-<!-- CI checks this description: keep every section, fill it in and tick every box. -->
+<!-- CI checks this description: fill in every section. Keep prose brief. -->
 
-## What and why
+## Summary
 
-<!-- What does this change do, and why is it needed? Link the issue: Closes #123 -->
+<!-- The smallest view that makes the change clear: pseudocode, a call tree, a component or file tree, a Mermaid diagram, or a diff sketch. -->
 
-## How it was tested
+## Evidence
 
-<!-- Tests added, and anything checked by hand on a device -->
+- **Before:** <!-- screenshot, output or failing test run -->
+  **After:** <!-- screenshot, output or passing test run -->
 
-## Checklist
+## Merge Danger
 
-- [ ] Test written first, failed first, now passes
-- [ ] `bun run verify` passes
-- [ ] No file over 500 lines, no `any`, no dead code or duplication
-- [ ] Checked the Expo v58 docs for any SDK API used
-- [ ] Conventional Commit messages
-- [ ] No AI attribution (co-author trailers, "generated with" footers) in commits or this description
+**Door:** <!-- one-way or two-way -->
+
+<!-- optional: why it can or cannot be walked back -->
+
+**Blast Radius:** <!-- one word -->
+
+<!-- optional: what could break if this merges -->

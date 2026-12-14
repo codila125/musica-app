@@ -1,9 +1,9 @@
 import { findAiAttribution } from './ai-attribution';
 
 // Mirrors .github/pull_request_template.md.
-const REQUIRED_SECTIONS = ['What and why', 'How it was tested', 'Checklist'] as const;
+const REQUIRED_SECTIONS = ['Summary', 'Evidence', 'Merge Danger'] as const;
 const TEMPLATE_COMMENT = /<!--[\s\S]*?-->/;
-const UNTICKED_ITEM = /^\s*- \[ \] (.+)$/gm;
+const DOOR_PATTERN = /^(one|two)-way\b/i;
 
 type PullRequest = {
   readonly title: string;
@@ -19,17 +19,38 @@ function sectionContent(body: string, heading: string): string | undefined {
   return section?.slice(heading.length).split(TEMPLATE_COMMENT).join('').trim();
 }
 
+/** The text after a `**Label:**` on its own line, or '' when it is blank or absent. */
+function fieldValue(content: string, label: string): string {
+  return new RegExp(`\\*\\*${label}:\\*\\*[ \\t]*(.*)`).exec(content)?.[1]?.trim() ?? '';
+}
+
+function findFieldViolations(body: string): readonly string[] {
+  // Fields are checked only in sections that exist and are filled in, so each problem is reported once.
+  const evidence = sectionContent(body, 'Evidence');
+  const mergeDanger = sectionContent(body, 'Merge Danger');
+  const evidenceViolations = evidence
+    ? ['Before', 'After']
+        .filter((label) => fieldValue(evidence, label) === '')
+        .map((label) => `fill in "**${label}:**" under ## Evidence`)
+    : [];
+  if (!mergeDanger) return evidenceViolations;
+  const doorViolations = DOOR_PATTERN.test(fieldValue(mergeDanger, 'Door'))
+    ? []
+    : ['"**Door:**" under ## Merge Danger must be one-way or two-way'];
+  const blastRadiusViolations =
+    fieldValue(mergeDanger, 'Blast Radius') === ''
+      ? ['fill in "**Blast Radius:**" under ## Merge Danger']
+      : [];
+  return [...evidenceViolations, ...doorViolations, ...blastRadiusViolations];
+}
+
 function findTemplateViolations(body: string): readonly string[] {
   const sectionViolations = REQUIRED_SECTIONS.flatMap((heading) => {
     const content = sectionContent(body, heading);
     if (content === undefined) return [`the "## ${heading}" section is missing`];
     return content === '' ? [`the "## ${heading}" section is empty`] : [];
   });
-  const checklist = sectionContent(body, 'Checklist') ?? '';
-  const untickedViolations = [...checklist.matchAll(UNTICKED_ITEM)].map(
-    ([, item]) => `tick the checklist item "${item}"`,
-  );
-  return [...sectionViolations, ...untickedViolations];
+  return [...sectionViolations, ...findFieldViolations(body)];
 }
 
 /** Lists every way a pull request breaks the description template or credits an AI tool. */

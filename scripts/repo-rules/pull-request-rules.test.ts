@@ -2,19 +2,31 @@ import { describe, expect, it } from 'bun:test';
 
 import { findPullRequestViolations } from './pull-request-rules';
 
-function makeBody(overrides: { readonly whatAndWhy?: string; readonly checklist?: string } = {}) {
+type BodyParts = {
+  readonly summary?: string;
+  readonly before?: string;
+  readonly after?: string;
+  readonly door?: string;
+  readonly blastRadius?: string;
+};
+
+function makeBody(parts: BodyParts = {}): string {
   return [
-    '## What and why',
+    '## Summary',
     '',
-    overrides.whatAndWhy ?? 'Adds a sleep timer so playback stops at night. Closes #12',
+    parts.summary ??
+      '```diff\n on(save)\n+  if content is unchanged\n+    return cached result\n```',
     '',
-    '## How it was tested',
+    '## Evidence',
     '',
-    'Unit tests for the timer; checked on a Pixel 8.',
+    `- **Before:** ${parts.before ?? '`saves twice` fails'}`,
+    `  **After:** ${parts.after ?? '`saves twice` passes'}`,
     '',
-    '## Checklist',
+    '## Merge Danger',
     '',
-    overrides.checklist ?? '- [x] Test written first\n- [X] `bun run verify` passes',
+    `**Door:** ${parts.door ?? 'two-way'}`,
+    '',
+    `**Blast Radius:** ${parts.blastRadius ?? 'saving'}`,
   ].join('\n');
 }
 
@@ -31,36 +43,84 @@ describe('findPullRequestViolations', () => {
   });
 
   it('reports a missing section', () => {
-    // Given a body without the testing section
-    const body = makeBody().replace(/## How it was tested[\s\S]*?(?=## Checklist)/, '');
+    // Given a body without the evidence section
+    const body = makeBody().replace(/## Evidence[\s\S]*?(?=## Merge Danger)/, '');
 
     // When the pull request is checked
     const violations = findPullRequestViolations({ title: 'fix: x', body });
 
     // Then the section is named
-    expect(violations).toEqual(['the "## How it was tested" section is missing']);
+    expect(violations).toEqual(['the "## Evidence" section is missing']);
   });
 
   it('reports a section left as the template comment', () => {
-    // Given a section holding only the template's placeholder
-    const body = makeBody({ whatAndWhy: '<!-- What does this change do? -->' });
+    // Given a summary holding only the template's placeholder
+    const body = makeBody({ summary: '<!-- The smallest view that makes the change clear -->' });
 
     // When the pull request is checked
     const violations = findPullRequestViolations({ title: 'fix: x', body });
 
     // Then the empty section is named
-    expect(violations).toEqual(['the "## What and why" section is empty']);
+    expect(violations).toEqual(['the "## Summary" section is empty']);
   });
 
-  it('reports an unticked checklist item', () => {
-    // Given a checklist with one box left open
-    const body = makeBody({ checklist: '- [x] Test written first\n- [ ] `bun run verify` passes' });
+  it('reports every problem in an untouched template at once', () => {
+    // Given the template exactly as GitHub pre-fills it
+    const body = makeBody({
+      summary: '<!-- diagram -->',
+      before: '<!-- failing run -->',
+      after: '<!-- passing run -->',
+      door: '<!-- one-way or two-way -->',
+      blastRadius: '<!-- one word -->',
+    });
 
     // When the pull request is checked
     const violations = findPullRequestViolations({ title: 'fix: x', body });
 
-    // Then the open item is named
-    expect(violations).toEqual(['tick the checklist item "`bun run verify` passes"']);
+    // Then the summary and every field are named
+    expect(violations).toEqual([
+      'the "## Summary" section is empty',
+      'fill in "**Before:**" under ## Evidence',
+      'fill in "**After:**" under ## Evidence',
+      '"**Door:**" under ## Merge Danger must be one-way or two-way',
+      'fill in "**Blast Radius:**" under ## Merge Danger',
+    ]);
+  });
+
+  it('reports evidence without a before and after', () => {
+    // Given both evidence fields left as placeholders
+    const body = makeBody({ before: '<!-- failing run -->', after: '<!-- passing run -->' });
+
+    // When the pull request is checked
+    const violations = findPullRequestViolations({ title: 'fix: x', body });
+
+    // Then both fields are named
+    expect(violations).toEqual([
+      'fill in "**Before:**" under ## Evidence',
+      'fill in "**After:**" under ## Evidence',
+    ]);
+  });
+
+  it('reports a door that is neither one-way nor two-way', () => {
+    // Given a vague door
+    const body = makeBody({ door: 'maybe' });
+
+    // When the pull request is checked
+    const violations = findPullRequestViolations({ title: 'fix: x', body });
+
+    // Then the door is named
+    expect(violations).toEqual(['"**Door:**" under ## Merge Danger must be one-way or two-way']);
+  });
+
+  it('reports a missing blast radius', () => {
+    // Given a blank blast radius
+    const body = makeBody({ blastRadius: '' });
+
+    // When the pull request is checked
+    const violations = findPullRequestViolations({ title: 'fix: x', body });
+
+    // Then the blast radius is named
+    expect(violations).toEqual(['fill in "**Blast Radius:**" under ## Merge Danger']);
   });
 
   it('reports AI attribution in the title or body', () => {
