@@ -20,7 +20,7 @@ Use Bun only — never npm, pnpm, yarn, or npx.
 
 1. Open an issue first for anything larger than a small fix, so the approach
    can be agreed before you write code.
-2. Branch from `main`.
+2. Branch from `preview` and open your pull request against `preview`.
 3. Write a failing test first, then the code that makes it pass.
 4. Commit with [Conventional Commits](https://www.conventionalcommits.org).
    The `pre-commit` hook runs typecheck, lint, formatting, repo rules and
@@ -69,26 +69,34 @@ On every pull request a bot comments whether the change alters the native
 fingerprint — that is, whether shipping it needs a new APK instead of an
 over-the-air update.
 
-## Releases and deploys
+## Branches, releases and deploys
+
+| Branch    | Receives pull requests from     | Merge method | Deploys to              |
+| --------- | ------------------------------- | ------------ | ----------------------- |
+| `preview` | any branch (the default branch) | squash       | the **preview** channel |
+| `main`    | `preview` only                  | merge commit | **production**          |
+
+Each deploy publishes an over-the-air update when the native layer is
+unchanged, or builds a new APK on EAS when it changed.
 
 Versioning is automatic, driven by Conventional Commits through
-[release-please](https://github.com/googleapis/release-please):
+[release-please](https://github.com/googleapis/release-please). It keeps a
+release pull request open against `preview` with the next version (`feat` →
+minor, `fix`/`perf` → patch, `!` or `BREAKING CHANGE` → major) and the
+changelog. Merging it tags the version as a GitHub pre-release. Merging
+`preview` into `main` deploys that version to production, promotes the release
+to latest and attaches the APK as `musica.apk` with its SHA-256, so
+`releases/latest/download/musica.apk` always installs the current version.
 
-- Every merge to `main` deploys to the **preview** channel: an over-the-air
-  update when the native layer is unchanged, or a new preview APK on EAS when it
-  changed.
-- release-please keeps a release pull request open with the next version
-  (`feat` → minor, `fix`/`perf` → patch, `!` or `BREAKING CHANGE` → major) and
-  the changelog. Merging it tags the release and deploys to **production** the
-  same way; a new production APK and its SHA-256 are attached to the GitHub
-  release.
-
-`main` is protected by [.github/rulesets/main.json](./.github/rulesets/main.json):
-pull requests only, every CI check green, no force pushes or deletion. Only
-repository admins can bypass it. Apply or update it with:
+Both branches are protected by the rulesets in
+[.github/rulesets/](./.github/rulesets/): pull requests only, every CI check
+green, no force pushes or deletion. Only repository admins can bypass them.
+Apply them with:
 
 ```bash
-gh api -X POST repos/codila125/musica-app/rulesets --input .github/rulesets/main.json
+for ruleset in .github/rulesets/*.json; do
+  gh api -X POST repos/codila125/musica-app/rulesets --input "$ruleset"
+done
 ```
 
 ## Reporting bugs and security issues

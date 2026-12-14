@@ -1,0 +1,115 @@
+name: deploy-production
+
+# Every merge of preview into main ships to production: an over-the-air update
+# when the native layer is unchanged, or a new production APK on EAS when it
+# changed. The GitHub release for the version in package.json is promoted from
+# pre-release to latest and always carries the APK that installs this version
+# as musica.apk, so releases/latest/download/musica.apk is a permanent link.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] actionlint rejects the $/ form
+
+  production:
+    name: Deploy to production
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: production
+    permissions:
+      contents: write # create or promote the release and attach the APK
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true # release artifacts must not come from a poisonable cache
+
+      - name: Resolve the release
+        id: release
+        run: |
+          tag="v$(bun -e 'console.log((await Bun.file("package.json").json()).version)')"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "$tag" --generate-notes --prerelease
+          fi
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Set up EAS
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: 28.3.1
+          eas-cache: false
+          packager: bun
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Update or build the production app
+        id: deploy
+        uses: expo/expo-github-action/continuous-deploy-fingerprint@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          profile: production
+          branch: production
+          environment: production
+          platform: android
+
+      - name: Download the new APK
+        if: steps.deploy.outputs.android-did-start-new-build == 'true'
+        env:
+          BUILD_ID: ${{ steps.deploy.outputs.android-build-id }}
+        run: |
+          for _ in $(seq 1 120); do
+            eas build:view "$BUILD_ID" --json > build.json
+            status="$(bun -e 'console.log((await Bun.file("build.json").json()).status)')"
+            case "$status" in
+              FINISHED) break ;;
+              ERRORED|CANCELED) echo "::error::EAS build $BUILD_ID $status"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          url="$(bun -e 'console.log((await Bun.file("build.json").json()).artifacts.buildUrl)')"
+          curl --fail --location --silent --show-error --output musica.apk "$url"
+
+      - name: Carry the installed APK forward
+        if: steps.deploy.outputs.android-did-start-new-build != 'true'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          # An over-the-air release still needs the APK it updates; reuse the newest one published.
+          for previous in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName'); do
+            [ "$previous" = "$TAG" ] && continue
+            if gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern musica.apk 2> /dev/null; then
+              exit 0
+            fi
+          done
+          echo "::error::No earlier release carries musica.apk and no new build was needed"
+          exit 1
+
+      - name: Publish the APK and promote the release
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          sha256sum musica.apk > musica.apk.sha256
+          gh release upload "$TAG" musica.apk musica.apk.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --prerelease=false --latest --repo "$GITHUB_REPOSITORY"

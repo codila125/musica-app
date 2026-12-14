@@ -1,0 +1,76 @@
+name: deploy-preview
+
+# Every merge to the preview branch ships to the preview channel: an
+# over-the-air update when the native layer is unchanged, or a new preview APK
+# on EAS when it changed. release-please keeps a release pull request open
+# against preview; merging it tags the version as a GitHub pre-release, which
+# deploy-production promotes once preview is merged into main.
+
+on:
+  push:
+    branches: [preview]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-preview
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] actionlint rejects the $/ form
+
+  release-please:
+    name: Version and changelog
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # tag the pre-release and publish its notes
+      pull-requests: write # open and update the release pull request
+    steps:
+      - name: Release please
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          target-branch: preview
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  preview:
+    name: Deploy to preview
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: preview
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true # deployed artifacts must not come from a poisonable cache
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Set up EAS
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: 28.3.1
+          eas-cache: false
+          packager: bun
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Update or build the preview app
+        uses: expo/expo-github-action/continuous-deploy-fingerprint@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          profile: preview
+          branch: preview
+          environment: preview
+          platform: android

@@ -1,9 +1,9 @@
 name: ci
 
+# Pushes to main and preview run these checks through the deploy workflows.
 on:
-  push:
-    branches: [main]
   pull_request:
+    branches: [main, preview]
   workflow_call:
 
 permissions:
@@ -98,6 +98,23 @@ jobs:
           # A new branch or tag pushes with an all-zero "before"; check only the head commit then.
           if [ -z "${BASE//0/}" ]; then BASE="$HEAD~1"; fi
           bun run check:commits "$BASE..$HEAD"
+
+  pull-request-branches:
+    name: Pull request branches
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: main only accepts preview; everything else targets preview
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$BASE" = "main" ] && { [ "$HEAD" != "preview" ] || [ "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]; }; then
+            echo "::error::Pull requests into main must come from this repository's preview branch. Target preview instead."
+            exit 1
+          fi
 
   pull-request-title:
     name: Pull request title
