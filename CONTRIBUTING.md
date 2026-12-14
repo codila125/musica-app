@@ -77,14 +77,22 @@ over-the-air update.
 | `main`    | `preview` only                  | merge commit | **production**          |
 
 Each deploy publishes an over-the-air update when the native layer is
-unchanged, or builds a new APK on EAS when it changed.
+unchanged, or builds a new APK on EAS when it changed. Merges that only touch
+CI, tooling, tests or docs skip the deploy (see `scripts/deploy/app-changes.ts`).
 
 Versioning is automatic, driven by Conventional Commits through
-[release-please](https://github.com/googleapis/release-please). It keeps a
-release pull request open against `preview` with the next version (`feat` →
-minor, `fix`/`perf` → patch, `!` or `BREAKING CHANGE` → major) and the
-changelog. Merging it tags the version as a GitHub pre-release. Merging
-`preview` into `main` deploys that version to production, promotes the release
+[release-please](https://github.com/googleapis/release-please). Merging a pull
+request never releases by itself: release-please keeps one release pull request
+open against `preview` with the next version and the changelog, and you choose
+when to merge it. Only user-facing types count — `feat` (minor), `fix` and
+`perf` (patch), `revert`, and `!` or `BREAKING CHANGE` (major). `refactor`,
+`build`, `chore`, `docs`, `test` and `ci` are left out of the changelog and
+never trigger a release, so label CI and tooling work `ci:` or `chore:`, not
+`fix:`. Dependabot labels app dependency updates `fix(deps)` and tooling
+updates `chore(deps)`.
+
+Merging the release pull request tags the version as a GitHub pre-release.
+Merging `preview` into `main` deploys that version to production, promotes the release
 to latest and attaches the APK as `musica.apk` with its SHA-256, so
 `releases/latest/download/musica.apk` always installs the current version.
 
