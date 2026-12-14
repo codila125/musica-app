@@ -2,9 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, mock, setSystemTime, spyOn
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Platform, Share, Text } from 'react-native';
-
+import { makeExpoRouterMock } from '@/app-shell/expo-router.test-support';
 import { clearFatalError } from '@/features/crash-report/fatal-error.store';
-import { PassthroughThemeProvider } from '@/app-shell/theme-provider.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 type ScreenBehaviour = { shouldThrow: boolean; error: unknown };
@@ -38,9 +37,7 @@ const NativeTabs = Object.assign(ScreenUnderTest, {
 });
 
 // The real modules cannot load under Bun, so there is nothing to restore after this file.
-mock.module('expo-router', () => ({
-  ThemeProvider: PassthroughThemeProvider,
-}));
+mock.module('expo-router', () => makeExpoRouterMock());
 mock.module('expo-router/native-tabs', () => ({ NativeTabs }));
 mock.module('expo-linking', () => ({ openURL }));
 mock.module('expo-constants', () => ({
