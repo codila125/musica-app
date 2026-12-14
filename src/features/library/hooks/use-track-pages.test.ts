@@ -5,6 +5,13 @@ import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import type { AudioAssetRecord, MusicSource } from '@/features/library/library.types';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
+import {
+  capturedRequest,
+  respondWithCapturedJson,
+  respondWithJson,
+  respondWithPending,
+  restoreFetch,
+} from '@/shared/remote-source/fetch.test-support';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
 let audioAssets: readonly AudioAssetRecord[] = [];
@@ -55,8 +62,6 @@ await mockModuleForFile('@/lib/secure-credentials', () => ({
 
 const { useTrackPages } = await import('./use-track-pages');
 
-const originalFetch = globalThis.fetch;
-
 function makeAsset(id: string): AudioAssetRecord {
   return {
     id,
@@ -97,9 +102,18 @@ beforeEach(() => {
   releasePendingAudioPage = null;
 });
 
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-});
+afterEach(restoreFetch);
+
+async function loadTwoPages(
+  source: MusicSource,
+  query?: string,
+): Promise<{ readonly current: ReturnType<typeof useTrackPages> }> {
+  const { result } = renderHook(() => useTrackPages(source, undefined, query));
+  await waitFor(() => expect(result.current.hasMore).toBe(true));
+  act(() => result.current.loadMore());
+  await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
+  return result;
+}
 
 describe('useTrackPages', () => {
   it('stops scanning a local search when the screen unmounts', async () => {
@@ -183,10 +197,7 @@ describe('useTrackPages', () => {
     audioAssets = makeAssets(51);
 
     // When the first and second search result pages are loaded
-    const { result } = renderHook(() => useTrackPages('local', undefined, 'track'));
-    await waitFor(() => expect(result.current.hasMore).toBe(true));
-    act(() => result.current.loadMore());
-    await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
+    const result = await loadTwoPages('local', 'track');
 
     // Then all matching tracks appear in order
     expect(result.current.tracks.map((track) => track.id)).toEqual(
@@ -199,10 +210,7 @@ describe('useTrackPages', () => {
     audioAssets = makeAssets(51);
 
     // When the first page is loaded and the next page is requested
-    const { result } = renderHook(() => useTrackPages('local'));
-    await waitFor(() => expect(result.current.hasMore).toBe(true));
-    act(() => result.current.loadMore());
-    await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
+    const result = await loadTwoPages('local');
 
     // Then all assets are present and there is no further page
     expect(result.current.tracks).toHaveLength(51);
@@ -214,10 +222,7 @@ describe('useTrackPages', () => {
     audioAssets = makeAssets(51);
 
     // When the first page and next page are loaded
-    const { result } = renderHook(() => useTrackPages('local'));
-    await waitFor(() => expect(result.current.hasMore).toBe(true));
-    act(() => result.current.loadMore());
-    await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
+    await loadTwoPages('local');
 
     // Then each page uses the native query instead of a full-library cache
     expect(requestedAudioPages).toEqual([
@@ -279,16 +284,7 @@ describe('useTrackPages', () => {
 
     // When the hook switches to Jellyfin and the earlier local page resolves
     savedConnection = makeJellyfinConnection();
-    globalThis.fetch = Object.assign(
-      async () =>
-        new Response(
-          JSON.stringify({ Items: [{ Id: 'current-remote', Name: 'Current Remote' }] }),
-          {
-            status: 200,
-          },
-        ),
-      { preconnect: originalFetch.preconnect },
-    );
+    respondWithJson({ Items: [{ Id: 'current-remote', Name: 'Current Remote' }] });
     activeSource = 'jellyfin';
     rerender();
     await waitFor(() => expect(result.current.tracks[0]?.id).toBe('current-remote'));
@@ -336,13 +332,7 @@ describe('useTrackPages', () => {
   it('loads a remote page through the saved connection', async () => {
     // Given a saved Jellyfin connection and one remote item
     savedConnection = makeJellyfinConnection();
-    globalThis.fetch = Object.assign(
-      async () =>
-        new Response(JSON.stringify({ Items: [{ Id: 'remote-1', Name: 'Remote One' }] }), {
-          status: 200,
-        }),
-      { preconnect: originalFetch.preconnect },
-    );
+    respondWithJson({ Items: [{ Id: 'remote-1', Name: 'Remote One' }] });
 
     // When Jellyfin tracks are loaded
     const { result } = renderHook(() => useTrackPages('jellyfin'));
@@ -355,18 +345,11 @@ describe('useTrackPages', () => {
   it('loads a remote page through the saved Subsonic connection', async () => {
     // Given a saved Subsonic connection and one remote song
     savedConnection = makeSubsonicConnection();
-    globalThis.fetch = Object.assign(
-      async () =>
-        new Response(
-          JSON.stringify({
-            'subsonic-response': {
-              searchResult3: { song: [{ id: 'song-1', title: 'Song One', duration: 120 }] },
-            },
-          }),
-          { status: 200 },
-        ),
-      { preconnect: originalFetch.preconnect },
-    );
+    respondWithJson({
+      'subsonic-response': {
+        searchResult3: { song: [{ id: 'song-1', title: 'Song One', duration: 120 }] },
+      },
+    });
 
     // When Subsonic tracks are loaded
     const { result } = renderHook(() => useTrackPages('subsonic'));
@@ -379,14 +362,7 @@ describe('useTrackPages', () => {
   it('forwards Jellyfin sorting to the server', async () => {
     // Given a saved Jellyfin connection and a request capture
     savedConnection = makeJellyfinConnection();
-    let requestedUrl = '';
-    globalThis.fetch = Object.assign(
-      async (input: RequestInfo | URL) => {
-        requestedUrl = input.toString();
-        return new Response(JSON.stringify({ Items: [] }), { status: 200 });
-      },
-      { preconnect: originalFetch.preconnect },
-    );
+    respondWithCapturedJson({ Items: [] });
 
     // When Jellyfin tracks are loaded with latest-added sorting
     const { result } = renderHook(() =>
@@ -398,7 +374,7 @@ describe('useTrackPages', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     // Then the server receives the requested sort instead of the client sorting the page
-    const query = new URL(requestedUrl).searchParams;
+    const query = new URL(capturedRequest.url).searchParams;
     expect(query.get('SortBy')).toBe('DateCreated');
     expect(query.get('SortOrder')).toBe('Descending');
   });
@@ -406,21 +382,14 @@ describe('useTrackPages', () => {
   it('forwards the search query to Jellyfin', async () => {
     // Given a saved Jellyfin connection and a request capture
     savedConnection = makeJellyfinConnection();
-    let requestedUrl = '';
-    globalThis.fetch = Object.assign(
-      async (input: RequestInfo | URL) => {
-        requestedUrl = input.toString();
-        return new Response(JSON.stringify({ Items: [] }), { status: 200 });
-      },
-      { preconnect: originalFetch.preconnect },
-    );
+    respondWithCapturedJson({ Items: [] });
 
     // When the Jellyfin source loads a search query
     const { result } = renderHook(() => useTrackPages('jellyfin', undefined, 'night drive'));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     // Then the remote request contains the search term
-    expect(new URL(requestedUrl).searchParams.get('SearchTerm')).toBe('night drive');
+    expect(new URL(capturedRequest.url).searchParams.get('SearchTerm')).toBe('night drive');
   });
 });
 
@@ -428,23 +397,16 @@ describe('remote request cancellation', () => {
   it('aborts the previous HTTP request when the search changes', async () => {
     // Given a pending Jellyfin search
     savedConnection = makeJellyfinConnection();
-    let firstSignal: AbortSignal | null | undefined;
-    globalThis.fetch = Object.assign(
-      async (_input: RequestInfo | URL, options?: RequestInit) => {
-        firstSignal ??= options?.signal;
-        return new Promise<Response>(() => {});
-      },
-      { preconnect: originalFetch.preconnect },
-    );
+    respondWithPending();
     const { rerender, unmount } = renderHook(
       ({ query }) => useTrackPages('jellyfin', undefined, query),
       { initialProps: { query: 'first' } },
     );
-    await waitFor(() => expect(firstSignal).toBeDefined());
+    await waitFor(() => expect(capturedRequest.init?.signal).toBeDefined());
 
     // When a new search replaces it
     rerender({ query: 'second' });
-    const wasAborted = firstSignal?.aborted;
+    const wasAborted = capturedRequest.init?.signal?.aborted;
     unmount();
 
     // Then the old request stops consuming server resources
