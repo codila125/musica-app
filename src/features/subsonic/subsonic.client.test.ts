@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
+import {
+  capturedRequest,
+  rejectWith,
+  respondWith,
+  respondWithCapturedUrl,
+  restoreFetch,
+} from '@/shared/remote-source/fetch.test-support';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import {
   addTrackToPlaylist,
@@ -19,9 +26,6 @@ import {
   setTrackFavorite,
 } from './subsonic.client';
 
-const originalFetch = globalThis.fetch;
-let requestedUrl = '';
-
 function makeConnection(): SubsonicConnection {
   return {
     serverUrl: 'https://sonic.example.com',
@@ -31,35 +35,7 @@ function makeConnection(): SubsonicConnection {
   };
 }
 
-function respondWith(response: Response): void {
-  globalThis.fetch = Object.assign(async () => response, {
-    preconnect: originalFetch.preconnect,
-  });
-}
-
-function rejectWith(error: Error): void {
-  globalThis.fetch = Object.assign(
-    async () => {
-      throw error;
-    },
-    { preconnect: originalFetch.preconnect },
-  );
-}
-
-function respondWithCapturedUrl(response: Response): void {
-  globalThis.fetch = Object.assign(
-    async (input: RequestInfo | URL) => {
-      requestedUrl = input.toString();
-      return response;
-    },
-    { preconnect: originalFetch.preconnect },
-  );
-}
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  requestedUrl = '';
-});
+afterEach(restoreFetch);
 
 describe('createAuth', () => {
   it('creates a salt and token through the crypto boundary', async () => {
@@ -199,7 +175,7 @@ describe('fetchSongs', () => {
     await fetchSongs(makeConnection(), { offset: 0, limit: 50, query: '  night drive  ' });
 
     // Then Subsonic receives the trimmed query
-    const query = new URL(requestedUrl).searchParams;
+    const query = new URL(capturedRequest.url).searchParams;
     expect(query.get('query')).toBe('night drive');
   });
 
@@ -249,7 +225,7 @@ describe('fetchPlaylists', () => {
       ok: true,
       value: [{ id: 'p1', name: 'Road trip', trackCount: 4 }],
     });
-    expect(new URL(requestedUrl).pathname).toContain('/rest/getPlaylists.view');
+    expect(new URL(capturedRequest.url).pathname).toContain('/rest/getPlaylists.view');
   });
 });
 
@@ -275,7 +251,7 @@ describe('fetchPlaylistTracks', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value[0]).toMatchObject({ id: 'song-1', playlistEntryId: '0' });
-    expect(new URL(requestedUrl).searchParams.get('id')).toBe('p1');
+    expect(new URL(capturedRequest.url).searchParams.get('id')).toBe('p1');
   });
 });
 
@@ -341,8 +317,8 @@ describe('playlist mutations', () => {
 
     // Then its name is encoded in the create request
     expect(result.ok).toBe(true);
-    expect(new URL(requestedUrl).pathname).toContain('/rest/createPlaylist.view');
-    expect(new URL(requestedUrl).searchParams.get('name')).toBe('Road trip');
+    expect(new URL(capturedRequest.url).pathname).toContain('/rest/createPlaylist.view');
+    expect(new URL(capturedRequest.url).searchParams.get('name')).toBe('Road trip');
   });
 
   it('adds and removes songs by server playlist position', async () => {
@@ -355,11 +331,11 @@ describe('playlist mutations', () => {
     await addTrackToPlaylist(makeConnection(), 'p1', 'song-1');
 
     // Then the request uses the Subsonic add-song field
-    expect(new URL(requestedUrl).searchParams.get('songIdToAdd')).toBe('song-1');
+    expect(new URL(capturedRequest.url).searchParams.get('songIdToAdd')).toBe('song-1');
     await removeTrackFromPlaylist(makeConnection(), 'p1', '2');
 
     // And removal addresses the occurrence position
-    expect(new URL(requestedUrl).searchParams.get('songIndexToRemove')).toBe('2');
+    expect(new URL(capturedRequest.url).searchParams.get('songIndexToRemove')).toBe('2');
   });
 
   it('deletes a playlist from Subsonic', async () => {
@@ -373,8 +349,8 @@ describe('playlist mutations', () => {
 
     // Then the deletePlaylist request identifies the selected playlist
     expect(result.ok).toBe(true);
-    expect(new URL(requestedUrl).pathname).toContain('/rest/deletePlaylist.view');
-    expect(new URL(requestedUrl).searchParams.get('id')).toBe('playlist-2');
+    expect(new URL(capturedRequest.url).pathname).toContain('/rest/deletePlaylist.view');
+    expect(new URL(capturedRequest.url).searchParams.get('id')).toBe('playlist-2');
   });
 
   it('stars and unstars a song on the connected server', async () => {
@@ -387,8 +363,8 @@ describe('playlist mutations', () => {
     await setTrackFavorite(makeConnection(), 'song-1', true);
 
     // Then the star endpoint is called with the song id
-    expect(new URL(requestedUrl).pathname).toContain('/rest/star.view');
-    expect(new URL(requestedUrl).searchParams.get('id')).toBe('song-1');
+    expect(new URL(capturedRequest.url).pathname).toContain('/rest/star.view');
+    expect(new URL(capturedRequest.url).searchParams.get('id')).toBe('song-1');
   });
 });
 
@@ -396,15 +372,10 @@ describe('collection cancellation', () => {
   it('forwards cancellation to a playlist request', async () => {
     // Given a collection request with a cancellation signal
     const controller = new AbortController();
-    let requestSignal: AbortSignal | null | undefined;
-    globalThis.fetch = Object.assign(
-      async (_input: RequestInfo | URL, options?: RequestInit) => {
-        requestSignal = options?.signal;
-        return new Response(
-          JSON.stringify({ 'subsonic-response': { status: 'ok', playlist: { entry: [] } } }),
-        );
-      },
-      { preconnect: originalFetch.preconnect },
+    respondWithCapturedUrl(
+      new Response(
+        JSON.stringify({ 'subsonic-response': { status: 'ok', playlist: { entry: [] } } }),
+      ),
     );
 
     // When the playlist is fetched
@@ -412,7 +383,7 @@ describe('collection cancellation', () => {
     controller.abort();
 
     // Then the native request carries the signal
-    expect(requestSignal?.aborted).toBe(true);
+    expect(capturedRequest.init?.signal?.aborted).toBe(true);
   });
 });
 
@@ -432,8 +403,8 @@ describe('fetchRandomSongs', () => {
     const result = await fetchRandomSongs(makeConnection(), 2);
 
     // Then getRandomSongs receives the size and the song is parsed
-    expect(new URL(requestedUrl).pathname).toBe('/rest/getRandomSongs.view');
-    expect(new URL(requestedUrl).searchParams.get('size')).toBe('2');
+    expect(new URL(capturedRequest.url).pathname).toBe('/rest/getRandomSongs.view');
+    expect(new URL(capturedRequest.url).searchParams.get('size')).toBe('2');
     expect(result.ok && result.value.map((track) => track.id)).toEqual(['song-7']);
   });
 });
@@ -449,7 +420,7 @@ describe('scrobbleTrack', () => {
     const result = await scrobbleTrack(makeConnection(), 'song-1', 1_700_000_000_000);
 
     // Then scrobble receives a submission for that song and time
-    const url = new URL(requestedUrl);
+    const url = new URL(capturedRequest.url);
     expect(result.ok).toBe(true);
     expect(url.pathname).toBe('/rest/scrobble.view');
     expect(url.searchParams.get('id')).toBe('song-1');

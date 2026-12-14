@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { SortDirection, TrackSort } from '@/features/home/sort.service';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
+import {
+  capturedRequest,
+  rejectWith,
+  respondWith,
+  respondWithCapturedUrl,
+  restoreFetch,
+} from '@/shared/remote-source/fetch.test-support';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import {
   addTrackToPlaylist,
@@ -20,10 +27,6 @@ import {
   setTrackFavorite,
 } from './jellyfin.client';
 
-const originalFetch = globalThis.fetch;
-let requestedUrl = '';
-let requestedInit: RequestInit | undefined;
-
 function makeConnection(): JellyfinConnection {
   return {
     serverUrl: 'https://jf.example.com',
@@ -33,37 +36,7 @@ function makeConnection(): JellyfinConnection {
   };
 }
 
-function respondWith(response: Response): void {
-  globalThis.fetch = Object.assign(async () => response, {
-    preconnect: originalFetch.preconnect,
-  });
-}
-
-function rejectWith(error: Error): void {
-  globalThis.fetch = Object.assign(
-    async () => {
-      throw error;
-    },
-    { preconnect: originalFetch.preconnect },
-  );
-}
-
-function respondWithCapturedUrl(response: Response): void {
-  globalThis.fetch = Object.assign(
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      requestedUrl = input.toString();
-      requestedInit = init;
-      return response;
-    },
-    { preconnect: originalFetch.preconnect },
-  );
-}
-
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  requestedUrl = '';
-  requestedInit = undefined;
-});
+afterEach(restoreFetch);
 
 describe('authenticate', () => {
   it('returns the session from a successful response', async () => {
@@ -197,7 +170,7 @@ describe('fetchItems', () => {
     });
 
     // Then Jellyfin receives the matching server-side sort parameters
-    const query = new URL(requestedUrl).searchParams;
+    const query = new URL(capturedRequest.url).searchParams;
     expect(query.get('SortBy')).toBe('DateCreated');
     expect(query.get('SortOrder')).toBe('Descending');
   });
@@ -214,7 +187,7 @@ describe('fetchItems', () => {
     await fetchItems(makeConnection(), { offset: 0, limit: 50, query: '  night drive  ' });
 
     // Then Jellyfin receives the trimmed search term
-    const query = new URL(requestedUrl).searchParams;
+    const query = new URL(capturedRequest.url).searchParams;
     expect(query.get('SearchTerm')).toBe('night drive');
   });
 
@@ -258,7 +231,7 @@ describe('fetchPlaylists', () => {
       ok: true,
       value: [{ id: 'p1', name: 'Road trip', trackCount: 4 }],
     });
-    const query = new URL(requestedUrl).searchParams;
+    const query = new URL(capturedRequest.url).searchParams;
     expect(query.get('userId')).toBe('user-1');
     expect(query.get('includeItemTypes')).toBe('Playlist');
   });
@@ -300,7 +273,7 @@ describe('fetchFavoriteTracks', () => {
 
     // Then the query filters favorite audio for this user
     expect(result.ok).toBe(true);
-    const query = new URL(requestedUrl).searchParams;
+    const query = new URL(capturedRequest.url).searchParams;
     expect(query.get('isFavorite')).toBe('true');
     expect(query.get('includeItemTypes')).toBe('Audio');
     expect(query.get('userId')).toBe('user-1');
@@ -327,7 +300,7 @@ describe('fetchFavoriteTrackIds', () => {
 
     // Then only the favorite item ids are retained for the connected user
     expect(result).toEqual({ ok: true, value: ['track-1'] });
-    const query = new URL(requestedUrl).searchParams;
+    const query = new URL(capturedRequest.url).searchParams;
     expect(query.get('isFavorite')).toBe('true');
     expect(query.get('includeItemTypes')).toBe('Audio');
     expect(query.get('userId')).toBe('user-1');
@@ -353,7 +326,7 @@ describe('fetchFavoriteTracksPage', () => {
 
     // Then Jellyfin applies favorite filtering, search, sorting, and offset before returning tracks
     expect(result.ok).toBe(true);
-    const query = new URL(requestedUrl).searchParams;
+    const query = new URL(capturedRequest.url).searchParams;
     expect(query.get('IsFavorite')).toBe('true');
     expect(query.get('StartIndex')).toBe('50');
     expect(query.get('Limit')).toBe('50');
@@ -373,10 +346,10 @@ describe('playlist mutations', () => {
 
     // Then Jellyfin receives the audio playlist details
     expect(result.ok).toBe(true);
-    const request = new URL(requestedUrl);
+    const request = new URL(capturedRequest.url);
     expect(request.pathname).toBe('/Playlists');
-    expect(requestedInit?.method).toBe('POST');
-    expect(JSON.parse(String(requestedInit?.body))).toEqual({
+    expect(capturedRequest.init?.method).toBe('POST');
+    expect(JSON.parse(String(capturedRequest.init?.body))).toEqual({
       Name: 'Road trip',
       UserId: 'user-1',
       MediaType: 'Audio',
@@ -392,8 +365,8 @@ describe('playlist mutations', () => {
 
     // Then the request identifies both playlist and song
     expect(result.ok).toBe(true);
-    expect(new URL(requestedUrl).pathname).toBe('/Playlists/p1/Items');
-    expect(new URL(requestedUrl).searchParams.get('ids')).toBe('track-1');
+    expect(new URL(capturedRequest.url).pathname).toBe('/Playlists/p1/Items');
+    expect(new URL(capturedRequest.url).searchParams.get('ids')).toBe('track-1');
   });
 
   it('removes the selected playlist occurrence', async () => {
@@ -405,7 +378,7 @@ describe('playlist mutations', () => {
 
     // Then the request uses the playlist entry id
     expect(result.ok).toBe(true);
-    expect(new URL(requestedUrl).searchParams.get('entryIds')).toBe('entry-1');
+    expect(new URL(capturedRequest.url).searchParams.get('entryIds')).toBe('entry-1');
   });
 
   it('deletes a playlist from Jellyfin', async () => {
@@ -417,8 +390,8 @@ describe('playlist mutations', () => {
 
     // Then the request targets the playlist item
     expect(result.ok).toBe(true);
-    expect(new URL(requestedUrl).pathname).toBe('/Items/playlist-1');
-    expect(requestedInit?.method).toBe('DELETE');
+    expect(new URL(capturedRequest.url).pathname).toBe('/Items/playlist-1');
+    expect(capturedRequest.init?.method).toBe('DELETE');
   });
 
   it('marks and unmarks a favorite item for the connected user', async () => {
@@ -429,7 +402,7 @@ describe('playlist mutations', () => {
     await setTrackFavorite(makeConnection(), 'track-1', true);
 
     // Then the favorite endpoint receives a POST
-    expect(new URL(requestedUrl).pathname).toBe('/UserFavoriteItems/track-1');
+    expect(new URL(capturedRequest.url).pathname).toBe('/UserFavoriteItems/track-1');
   });
 });
 
@@ -446,7 +419,7 @@ describe('fetchRandomItems', () => {
     const result = await fetchRandomItems(makeConnection(), 2);
 
     // Then Jellyfin receives a random audio query and the track is parsed
-    const query = new URL(requestedUrl).searchParams;
+    const query = new URL(capturedRequest.url).searchParams;
     expect(query.get('SortBy')).toBe('Random');
     expect(query.get('IncludeItemTypes')).toBe('Audio');
     expect(query.get('Recursive')).toBe('true');
@@ -475,10 +448,10 @@ describe('markTrackPlayed', () => {
     await markTrackPlayed(makeConnection(), 'track-1', Date.UTC(2026, 10, 6, 12));
 
     // Then the played-item endpoint receives a POST for that user and time
-    const url = new URL(requestedUrl);
+    const url = new URL(capturedRequest.url);
     expect(url.pathname).toBe('/UserPlayedItems/track-1');
     expect(url.searchParams.get('userId')).toBe('user-1');
     expect(url.searchParams.get('datePlayed')).toBe('2026-11-06T12:00:00.000Z');
-    expect(requestedInit?.method).toBe('POST');
+    expect(capturedRequest.init?.method).toBe('POST');
   });
 });
