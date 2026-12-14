@@ -169,7 +169,10 @@ describe('parseItemsResponse', () => {
 
   it('fails when the payload shape is unexpected', () => {
     // Given a payload without an Items array
-    const result = parseItemsResponse({ nope: true }, makeConnection());
+    const payload = { nope: true };
+
+    // When it is parsed
+    const result = parseItemsResponse(payload, makeConnection());
 
     // Then it reports a failure
     expect(result.ok).toBe(false);

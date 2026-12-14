@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
+import type { MusicSource } from '@/features/library/library.types';
 import { buildAvailableSources, isMusicSource, resolveActiveSource } from './source.service';
 
 describe('isMusicSource', () => {
@@ -75,7 +76,10 @@ describe('buildAvailableSources', () => {
 describe('resolveActiveSource', () => {
   it('keeps the persisted source when it is still available', () => {
     // Given a persisted source present in the available list
-    const active = resolveActiveSource(['local', 'jellyfin'], 'jellyfin');
+    const available = ['local', 'jellyfin'] as const;
+
+    // When the active source is resolved
+    const active = resolveActiveSource(available, 'jellyfin');
 
     // Then that source stays active
     expect(active).toBe('jellyfin');
@@ -83,7 +87,10 @@ describe('resolveActiveSource', () => {
 
   it('falls back to the first available when the persisted source is gone', () => {
     // Given a persisted source no longer available
-    const active = resolveActiveSource(['local', 'subsonic'], 'jellyfin');
+    const available = ['local', 'subsonic'] as const;
+
+    // When the active source is resolved
+    const active = resolveActiveSource(available, 'jellyfin');
 
     // Then the first available source is chosen
     expect(active).toBe('local');
@@ -91,7 +98,10 @@ describe('resolveActiveSource', () => {
 
   it('falls back to the first available when nothing is persisted', () => {
     // Given no persisted choice
-    const active = resolveActiveSource(['subsonic'], null);
+    const available = ['subsonic'] as const;
+
+    // When the active source is resolved
+    const active = resolveActiveSource(available, null);
 
     // Then the first available source is chosen
     expect(active).toBe('subsonic');
@@ -99,7 +109,10 @@ describe('resolveActiveSource', () => {
 
   it('returns null when no source is available', () => {
     // Given an empty available list
-    const active = resolveActiveSource([], 'local');
+    const available: readonly MusicSource[] = [];
+
+    // When the active source is resolved
+    const active = resolveActiveSource(available, 'local');
 
     // Then there is no active source
     expect(active).toBeNull();

@@ -176,7 +176,10 @@ describe('parseSongsResponse', () => {
 
   it('fails when the response envelope is missing', () => {
     // Given a payload that is not a subsonic envelope
-    const result = parseSongsResponse({ nope: true }, makeConnection());
+    const payload = { nope: true };
+
+    // When it is parsed
+    const result = parseSongsResponse(payload, makeConnection());
 
     // Then it reports a failure
     expect(result.ok).toBe(false);
