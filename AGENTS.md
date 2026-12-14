@@ -38,7 +38,10 @@ These are hard rules. A change that violates one is rejected, no exceptions.
 
 ## Commands
 
-Before any commit: `bun run typecheck && bun run lint && bun test` must pass.
+Before any commit: `bun run typecheck && bun run lint && bun test` must pass
+(the `pre-commit` hook runs them). Before pushing: `bun run verify` — the full
+gate CI enforces, including dead code, duplication, coverage and dependency
+checks. Never bypass the hooks with `--no-verify`.
 
 ---
 

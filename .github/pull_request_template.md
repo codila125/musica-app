@@ -9,7 +9,7 @@
 ## Checklist
 
 - [ ] Test written first, failed first, now passes
-- [ ] `bun run typecheck && bun run lint && bun test` pass
+- [ ] `bun run verify` passes
 - [ ] No file over 500 lines, no `any`, no dead code or duplication
 - [ ] Checked the Expo v58 docs for any SDK API used
 - [ ] Conventional Commit messages
