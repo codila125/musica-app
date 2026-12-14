@@ -1,5 +1,5 @@
 import type { CaughtError } from '@/features/crash-report/crash-report.types';
-import { redactSensitiveText } from '@/features/crash-report/redact-sensitive-text';
+import { redactSensitiveText } from '@/shared/utils/redact-sensitive-text';
 import type { AppEnvironment } from '@/lib/app-environment';
 
 export const SUPPORT_EMAIL_ADDRESS = 'psb@psbaral.com.np';
