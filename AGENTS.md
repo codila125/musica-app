@@ -38,18 +38,6 @@ These are hard rules. A change that violates one is rejected, no exceptions.
 
 ## Commands
 
-```bash
-bun install            # install deps
-bun run start          # start Expo dev server
-bun run ios            # run on iOS simulator
-bun run android        # run on Android
-bun test               # run all tests
-bun test --watch       # TDD loop
-bun run typecheck      # tsc --noEmit
-bun run lint           # biome lint
-bun run format         # biome check --write
-```
-
 Before any commit: `bun run typecheck && bun run lint && bun test` must pass.
 
 ---
@@ -58,26 +46,6 @@ Before any commit: `bun run typecheck && bun run lint && bun test` must pass.
 
 Organize by feature, not by type. A feature owns its components, hooks, logic,
 and tests together.
-
-```
-src/
-  features/
-    player/
-      components/        # player-specific UI
-      hooks/             # usePlayer, useSeek, ...
-      player.service.ts  # playback logic
-      player.types.ts
-      player.test.ts
-    library/
-    playlist/
-  shared/
-    components/          # cross-feature UI primitives
-    hooks/
-    utils/
-    types/
-  lib/                   # thin wrappers over native/3rd-party (audio SDK, fs)
-  app/                   # expo-router routes only — no logic
-```
 
 Rules:
 - Routes in `app/` are thin. They wire features together, hold no business logic.
@@ -199,10 +167,7 @@ Rules:
 
 ## State & side effects
 
-- Keep playback/business logic in plain TS services and pure functions —
-  framework-independent, fully unit-testable.
 - Components stay dumb: render state, emit events. No business logic in JSX.
-- Isolate all native/audio/storage access behind `lib/` interfaces.
 
 ---
 
