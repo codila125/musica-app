@@ -83,6 +83,14 @@ Versioning is automatic, driven by Conventional Commits through
   same way; a new production APK and its SHA-256 are attached to the GitHub
   release.
 
+`main` is protected by [.github/rulesets/main.json](./.github/rulesets/main.json):
+pull requests only, every CI check green, no force pushes or deletion. Only
+repository admins can bypass it. Apply or update it with:
+
+```bash
+gh api -X POST repos/codila125/musica-app/rulesets --input .github/rulesets/main.json
+```
+
 ## Reporting bugs and security issues
 
 Bugs and feature ideas go in [GitHub issues](../../issues/new/choose).
