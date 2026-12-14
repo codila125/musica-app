@@ -12,7 +12,6 @@
   ],
   "ignoreDependencies": [
     "@expo-google-fonts/instrument-sans",
-    "happy-dom",
-    "expo-system-ui"
+    "happy-dom"
   ]
 }
