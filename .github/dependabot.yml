@@ -11,27 +11,21 @@ updates:
       prefix: fix(deps)
       prefix-development: chore(deps)
     groups:
-      # Expo pins compatible versions per SDK; bump these together.
-      expo-sdk:
-        patterns:
-          - expo
-          - expo-*
-          - "@expo/*"
-          - react
-          - react-dom
-          - react-native
-          - react-native-*
-          - "@types/react"
       dev-tooling:
         dependency-type: development
     ignore:
-      # SDK upgrades go through `bunx expo install --fix`, not Dependabot.
+      # The Expo SDK pins these to versions it has tested together; they move
+      # only through `bunx expo install --fix` or an SDK upgrade, which
+      # expo-doctor in CI enforces.
       - dependency-name: expo
-        update-types: [version-update:semver-major]
-      - dependency-name: react-native
-        update-types: [version-update:semver-minor, version-update:semver-major]
+      - dependency-name: expo-*
+      - dependency-name: "@expo/*"
       - dependency-name: react
-        update-types: [version-update:semver-minor, version-update:semver-major]
+      - dependency-name: react-dom
+      - dependency-name: react-native
+      - dependency-name: react-native-*
+      - dependency-name: "@types/react"
+      - dependency-name: typescript
 
   - package-ecosystem: github-actions
     directory: /
