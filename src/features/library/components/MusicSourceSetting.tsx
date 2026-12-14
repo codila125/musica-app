@@ -1,4 +1,5 @@
 import { Button } from '@expo/ui';
+import type { ReactElement } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { SourceRadio, type SourceRadioSelection } from '@/shared/components/SourceRadio';
 import { ThemedHost } from '@/shared/components/ThemedHost';
@@ -12,7 +13,7 @@ type MusicSourceSettingProps = {
   readonly selection?: SourceRadioSelection;
 };
 
-export function MusicSourceSetting({ selection }: MusicSourceSettingProps) {
+export function MusicSourceSetting({ selection }: MusicSourceSettingProps): ReactElement {
   const { state, requestAccess } = useMusicLibrary();
   const theme = useTheme();
 

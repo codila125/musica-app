@@ -1,4 +1,4 @@
-import { memo, type ReactElement, useCallback } from 'react';
+import { memo, type NamedExoticComponent, type ReactElement, useCallback } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -102,7 +102,7 @@ export function TrackListRow({
   );
 }
 
-export const TrackList = memo(function TrackList({
+export const TrackList: NamedExoticComponent<TrackListProps> = memo(function TrackList({
   tracks,
   currentTrackId,
   isLoadingMore,

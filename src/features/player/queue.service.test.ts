@@ -14,7 +14,7 @@ import {
   stepQueue,
   tracksMatch,
 } from './queue.service';
-import { makeQueue } from './test-helpers';
+import { makeQueue, makeTrack } from './test-helpers';
 
 describe('stepQueue', () => {
   it('moves to the following track', () => {
@@ -373,7 +373,7 @@ describe('tracksMatch', () => {
 
   it('treats an artist change as a different track', () => {
     // Given the same track before and after its artist changed
-    const [track] = makeQueue(['a']);
+    const track = makeTrack('a');
     const left = [{ ...track, artist: 'Old Band' }] as const;
     const right = [{ ...track, artist: 'New Band' }] as const;
 

@@ -1,5 +1,14 @@
 import { SymbolView } from 'expo-symbols';
-import { memo, type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  type NamedExoticComponent,
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { FlatListProps, ListRenderItem } from 'react-native';
 import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
@@ -166,7 +175,7 @@ const QueueTrackRow = memo(function QueueTrackRow({
   );
 });
 
-export const UpNextPanel = memo(function UpNextPanel({
+export const UpNextPanel: NamedExoticComponent<UpNextPanelProps> = memo(function UpNextPanel({
   currentTrack,
   upcomingTracks,
   onSelectTrack,

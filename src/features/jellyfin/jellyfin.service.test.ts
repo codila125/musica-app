@@ -113,17 +113,17 @@ describe('parseItemsResponse', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const [track] = result.value;
-    expect(track.id).toBe('a1');
-    expect(track.title).toBe('Song One');
-    expect(track.artist).toBe('Artist One, Artist Two');
-    expect(track.durationMs).toBe(240_000);
-    expect(track.uri).toContain('/Audio/a1/stream');
-    expect(track.uri).toContain('ApiKey=tok-1');
-    expect(track.lyricsUri).toContain('/Audio/a1/Lyrics');
-    expect(track.lyricsUri).toContain('ApiKey=tok-1');
-    expect(track.artworkUrl).toContain('/Items/a1/Images/Primary');
-    expect(track.artworkUrl).toContain('ApiKey=tok-1');
-    expect(track.format).toBe('FLAC');
+    expect(track?.id).toBe('a1');
+    expect(track?.title).toBe('Song One');
+    expect(track?.artist).toBe('Artist One, Artist Two');
+    expect(track?.durationMs).toBe(240_000);
+    expect(track?.uri).toContain('/Audio/a1/stream');
+    expect(track?.uri).toContain('ApiKey=tok-1');
+    expect(track?.lyricsUri).toContain('/Audio/a1/Lyrics');
+    expect(track?.lyricsUri).toContain('ApiKey=tok-1');
+    expect(track?.artworkUrl).toContain('/Items/a1/Images/Primary');
+    expect(track?.artworkUrl).toContain('ApiKey=tok-1');
+    expect(track?.format).toBe('FLAC');
   });
 
   it('leaves artwork undefined when the item has no primary image', () => {

@@ -6,7 +6,8 @@ const prefetchPreference = createPersistedPreference<boolean>({
   parse: (stored) => stored !== 'false',
 });
 
-export const getPrefetchEnabled = prefetchPreference.get;
-export const subscribeToPrefetchPreference = prefetchPreference.subscribe;
-export const loadPrefetchEnabled = prefetchPreference.load;
-export const savePrefetchEnabled = prefetchPreference.save;
+export const getPrefetchEnabled: () => boolean = prefetchPreference.get;
+export const subscribeToPrefetchPreference: (listener: () => void) => () => void =
+  prefetchPreference.subscribe;
+export const loadPrefetchEnabled: () => Promise<void> = prefetchPreference.load;
+export const savePrefetchEnabled: (value: boolean) => Promise<void> = prefetchPreference.save;

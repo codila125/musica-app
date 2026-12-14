@@ -355,6 +355,7 @@ describe('PlaylistCollectionScreen', () => {
       consoleErrorSpy.mockRestore();
     }
     const firstEntryMenu = screen.getAllByTestId('track-actions-track-1')[0];
+    if (!firstEntryMenu) throw new Error('Expected a track actions menu for the first entry');
     fireEvent.click(within(firstEntryMenu).getByLabelText('Actions for First Track'));
     fireEvent.click(within(firstEntryMenu).getByText('Remove from Playlist'));
 

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { StyleSheet, Text, type TextProps } from 'react-native';
 import { FONT_FAMILY } from '@/shared/font';
 import { useTheme } from '@/shared/hooks/use-theme';
@@ -8,7 +9,12 @@ type ThemedTextProps = TextProps & {
   themeColor?: ThemeColor;
 };
 
-export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
+export function ThemedText({
+  style,
+  type = 'default',
+  themeColor,
+  ...rest
+}: ThemedTextProps): ReactElement {
   const theme = useTheme();
 
   return (

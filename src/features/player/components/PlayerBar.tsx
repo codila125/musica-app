@@ -63,7 +63,7 @@ export function PlayerBar({
   onRemoveQueueTrack,
   onReorderQueueTrack,
   downloadAction,
-}: PlayerBarProps) {
+}: PlayerBarProps): ReactElement {
   const theme = useTheme();
   const [expandedPanel, setExpandedPanel] = useState<'lyrics' | 'queue' | null>(null);
   const [isQueueDragging, setIsQueueDragging] = useState(false);

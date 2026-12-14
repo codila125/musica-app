@@ -1,5 +1,5 @@
 import { Button } from '@expo/ui';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { SourceRadio, type SourceRadioSelection } from '@/shared/components/SourceRadio';
 import { ThemedHost } from '@/shared/components/ThemedHost';
 import { ThemedText } from '@/shared/components/ThemedText';
@@ -23,7 +23,7 @@ function triggerLabel(name: string, state: ReturnType<typeof useRemoteSource>['s
 export function RemoteSourceSetting<C extends RemoteConnectionBase>({
   adapter,
   selection,
-}: RemoteSourceSettingProps<C>) {
+}: RemoteSourceSettingProps<C>): ReactElement {
   const { state, connect, disconnect } = useRemoteSource(adapter);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const sourceSelection = selection

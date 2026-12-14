@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
@@ -21,7 +21,11 @@ type SubmitState =
   | { status: 'submitting' }
   | { status: 'error'; message: string };
 
-export function RemoteConnectForm({ name, onConnect, onConnected }: RemoteConnectFormProps) {
+export function RemoteConnectForm({
+  name,
+  onConnect,
+  onConnected,
+}: RemoteConnectFormProps): ReactElement {
   const theme = useTheme();
   const [serverUrl, setServerUrl] = useState('');
   const [username, setUsername] = useState('');

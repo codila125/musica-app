@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { mockSecureStore } from '@/lib/secure-store.test-support';
 import type { Track } from '@/shared/types/track';
 import type { PlaybackSession } from '../playback-session.service';
-import { makeQueue } from '../test-helpers';
+import { makeQueue, makeTrack } from '../test-helpers';
 
 await mockSecureStore();
 
@@ -58,7 +58,7 @@ describe('usePlaybackSession', () => {
 
     // Then the saved track is restored at its saved position
     await waitFor(() => expect(restoreTrack).toHaveBeenCalledTimes(1));
-    expect(restoreTrack.mock.calls[0]).toEqual([TRACKS[1], 'jellyfin', 42]);
+    expect(restoreTrack.mock.calls[0]).toEqual([makeTrack('b'), 'jellyfin', 42]);
   });
 
   it('keeps a track the listener started before the session loaded', async () => {

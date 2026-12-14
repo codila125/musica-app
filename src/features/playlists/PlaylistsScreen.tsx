@@ -1,6 +1,6 @@
 import { Button } from '@expo/ui';
 import { MenuView } from '@expo/ui/community/menu';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -25,7 +25,10 @@ function songCount(count: number): string {
   return `${count} ${count === 1 ? 'song' : 'songs'}`;
 }
 
-export function PlaylistsScreen({ isFocused = true, onOpenCollection }: PlaylistsScreenProps) {
+export function PlaylistsScreen({
+  isFocused = true,
+  onOpenCollection,
+}: PlaylistsScreenProps): ReactElement {
   const theme = useTheme();
   const { activeSource } = useActiveMusicSource(isFocused);
   const collections = usePlaylistCollections(activeSource, isFocused);

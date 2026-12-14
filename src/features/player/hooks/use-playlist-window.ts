@@ -72,7 +72,12 @@ export function usePlaylistWindow({
   // track changes and cache changes. Only the tail is edited; history is never touched in place.
   const syncUpcoming = useCallback((): void => {
     const window = windowRef.current;
-    if (!window || window.entries[window.currentIndex]?.track.id !== currentTrack?.id) return;
+    if (
+      !window ||
+      !currentTrack ||
+      window.entries[window.currentIndex]?.track.id !== currentTrack.id
+    )
+      return;
     // Native moved and its trackChanged is still pending: that handler re-windows first, and the
     // re-render it causes syncs the tail again. Editing now would misalign mirror and native.
     if (playlist.currentIndex() !== window.currentIndex) return;

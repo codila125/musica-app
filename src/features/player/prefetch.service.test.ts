@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import type { Track } from '@/shared/types/track';
 
 import { tracksToPrefetch } from './prefetch.service';
-import { makeQueue } from './test-helpers';
+import { makeQueue, makeTrack } from './test-helpers';
 
 describe('tracksToPrefetch', () => {
   it('picks the tracks just ahead of the current one', () => {
@@ -100,9 +100,9 @@ describe('prefetch resource policy', () => {
   it('skips lossless and oversized speculative audio', () => {
     // Given expensive upcoming tracks
     const queue = [
-      makeQueue(['current'], 'https://host/')[0],
-      { ...makeQueue(['lossless'], 'https://host/')[0], format: 'FLAC' },
-      { ...makeQueue(['long'], 'https://host/')[0], durationMs: 3_600_000 },
+      makeTrack('current', 'https://host/'),
+      { ...makeTrack('lossless', 'https://host/'), format: 'FLAC' },
+      { ...makeTrack('long', 'https://host/'), durationMs: 3_600_000 },
     ];
 
     // When lookahead is planned

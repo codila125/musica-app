@@ -219,7 +219,12 @@ describe('media library', () => {
       },
     ];
 
-    assetInfoById = new Map([['asset-1', await assets[0].getInfo()]]);
+    assetInfoById = new Map([
+      [
+        'asset-1',
+        { uri: 'file:///music/one.mp3', filename: 'one.mp3', duration: 60_000, mediaType: 'audio' },
+      ],
+    ]);
 
     // When the saved favorite ids are resolved
     const records = await fetchAudioAssetsByIds(['asset-1', 'asset-deleted']);

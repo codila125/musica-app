@@ -1,4 +1,5 @@
 import { useIsFocused } from 'expo-router';
+import type { ReactElement } from 'react';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
@@ -16,7 +17,7 @@ import { ThemedView } from '@/shared/components/ThemedView';
 import { RemoteSourceSetting } from '@/shared/remote-source/RemoteSourceSetting';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 
-export default function SettingsScreen() {
+export default function SettingsScreen(): ReactElement {
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { available, activeSource, selectSource } = useActiveMusicSource(isFocused);

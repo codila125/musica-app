@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { ThemedText } from '@/shared/components/ThemedText';
@@ -16,7 +16,7 @@ export function RemoteConnectionDetails({
   name,
   serverUrl,
   onDisconnect,
-}: RemoteConnectionDetailsProps) {
+}: RemoteConnectionDetailsProps): ReactElement {
   const theme = useTheme();
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [disconnectError, setDisconnectError] = useState<string | null>(null);

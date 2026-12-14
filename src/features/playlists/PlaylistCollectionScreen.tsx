@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SortButton } from '@/features/home/components/SortButton';
@@ -43,7 +43,7 @@ export function PlaylistCollectionScreen({
   collection,
   isFocused = true,
   onBack,
-}: PlaylistCollectionScreenProps) {
+}: PlaylistCollectionScreenProps): ReactElement {
   const insets = useSafeAreaInsets();
   const downloads = useDownloads();
   const [tracks, setTracks] = useState<readonly Track[]>([]);

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 
 import type { TrackLyrics } from '@/features/player/hooks/use-track-lyrics';
@@ -15,7 +16,7 @@ function lyricsMessage(lyrics: TrackLyrics): string {
   }
 }
 
-export function LyricsText({ lyrics }: { readonly lyrics: TrackLyrics }) {
+export function LyricsText({ lyrics }: { readonly lyrics: TrackLyrics }): ReactElement {
   return (
     <ThemedText type="small" style={styles.text}>
       {lyricsMessage(lyrics)}

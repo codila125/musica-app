@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SortButton } from '@/features/home/components/SortButton';
@@ -24,7 +24,7 @@ type OfflineScreenProps = {
   readonly isFocused?: boolean;
 };
 
-export function OfflineScreen({ isFocused = true }: OfflineScreenProps) {
+export function OfflineScreen({ isFocused = true }: OfflineScreenProps): ReactElement {
   const insets = useSafeAreaInsets();
   const downloads = useDownloads();
   const { activeSource } = useActiveMusicSource(isFocused);

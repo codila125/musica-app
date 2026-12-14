@@ -7,7 +7,8 @@ const themePreference = createPersistedPreference<ThemePreference>({
   parse: parseThemePreference,
 });
 
-export const getThemePreference = themePreference.get;
-export const subscribeToThemePreference = themePreference.subscribe;
-export const loadThemePreference = themePreference.load;
-export const saveThemePreference = themePreference.save;
+export const getThemePreference: () => ThemePreference = themePreference.get;
+export const subscribeToThemePreference: (listener: () => void) => () => void =
+  themePreference.subscribe;
+export const loadThemePreference: () => Promise<void> = themePreference.load;
+export const saveThemePreference: (value: ThemePreference) => Promise<void> = themePreference.save;

@@ -11,7 +11,7 @@ type BoundaryState =
   | { readonly status: 'failed'; readonly caught: CaughtError };
 
 export class RenderErrorBoundary extends Component<RenderErrorBoundaryProps, BoundaryState> {
-  state: BoundaryState = { status: 'rendering' };
+  override state: BoundaryState = { status: 'rendering' };
 
   static getDerivedStateFromError(error: unknown): BoundaryState {
     return { status: 'failed', caught: { error, occurredAt: new Date() } };
@@ -21,7 +21,7 @@ export class RenderErrorBoundary extends Component<RenderErrorBoundaryProps, Bou
     this.setState({ status: 'rendering' });
   };
 
-  render(): ReactNode {
+  override render(): ReactNode {
     if (this.state.status === 'failed') {
       return <ErrorScreen caught={this.state.caught} onPressTryAgain={this.handlePressTryAgain} />;
     }

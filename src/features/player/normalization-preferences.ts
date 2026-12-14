@@ -6,7 +6,9 @@ const normalizationPreference = createPersistedPreference<boolean>({
   parse: (stored) => stored !== 'false',
 });
 
-export const getNormalizationEnabled = normalizationPreference.get;
-export const subscribeToNormalizationPreference = normalizationPreference.subscribe;
-export const loadNormalizationEnabled = normalizationPreference.load;
-export const saveNormalizationEnabled = normalizationPreference.save;
+export const getNormalizationEnabled: () => boolean = normalizationPreference.get;
+export const subscribeToNormalizationPreference: (listener: () => void) => () => void =
+  normalizationPreference.subscribe;
+export const loadNormalizationEnabled: () => Promise<void> = normalizationPreference.load;
+export const saveNormalizationEnabled: (value: boolean) => Promise<void> =
+  normalizationPreference.save;
