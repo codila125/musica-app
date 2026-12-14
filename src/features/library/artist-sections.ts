@@ -25,12 +25,14 @@ export type ArtistSectionData = {
   readonly hiddenCount: number;
 };
 
-function buildSection(
-  key: ArtistSection,
-  title: string,
-  items: readonly ArtistListItem[],
-  isExpanded: boolean,
-): ArtistSectionData {
+type SectionSource = {
+  readonly key: ArtistSection;
+  readonly title: string;
+  readonly items: readonly ArtistListItem[];
+  readonly isExpanded: boolean;
+};
+
+function buildSection({ key, title, items, isExpanded }: SectionSource): ArtistSectionData {
   const data = isExpanded ? items : items.slice(0, ARTIST_PREVIEW_SIZE);
   return { key, title, data, hiddenCount: items.length - data.length };
 }
@@ -41,18 +43,18 @@ export function buildArtistSections(
   expanded: ReadonlySet<ArtistSection>,
 ): readonly ArtistSectionData[] {
   const sections = [
-    buildSection(
-      ArtistSection.Albums,
-      'Albums',
-      detail.albums.map((album) => ({ kind: 'album', row: toAlbumRow(album) })),
-      expanded.has(ArtistSection.Albums),
-    ),
-    buildSection(
-      ArtistSection.Tracks,
-      'Tracks',
-      detail.tracks.map((track) => ({ kind: 'track', track })),
-      expanded.has(ArtistSection.Tracks),
-    ),
+    buildSection({
+      key: ArtistSection.Albums,
+      title: 'Albums',
+      items: detail.albums.map((album) => ({ kind: 'album', row: toAlbumRow(album) })),
+      isExpanded: expanded.has(ArtistSection.Albums),
+    }),
+    buildSection({
+      key: ArtistSection.Tracks,
+      title: 'Tracks',
+      items: detail.tracks.map((track) => ({ kind: 'track', track })),
+      isExpanded: expanded.has(ArtistSection.Tracks),
+    }),
   ];
   return sections.filter((section) => section.data.length > 0);
 }

@@ -232,7 +232,10 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       if (!currentTrackId) return;
 
       updatePlaybackTracks(sourceKey, (queue) =>
-        moveUpcomingTrack(queue.playbackTracks, currentTrackId, track.id, targetIndex),
+        moveUpcomingTrack(queue.playbackTracks, currentTrackId, {
+          trackIdToMove: track.id,
+          targetIndex,
+        }),
       );
     },
     [updatePlaybackTracks],

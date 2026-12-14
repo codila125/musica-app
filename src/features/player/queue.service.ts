@@ -31,6 +31,11 @@ export function splitQueueAt(
   return { before: queue.slice(0, index), after: queue.slice(index + 1) };
 }
 
+export type ContinueQueueOptions = {
+  readonly currentTrackId: string;
+  readonly random?: () => number;
+};
+
 /**
  * Once `currentTrackId` is the last track in `queue`, a fresh shuffled round of
  * the other `tracks` follows it so listening never runs dry. Otherwise `queue`
@@ -39,8 +44,7 @@ export function splitQueueAt(
 export function continueQueue(
   queue: readonly Track[],
   tracks: readonly Track[],
-  currentTrackId: string,
-  random: () => number = Math.random,
+  { currentTrackId, random = Math.random }: ContinueQueueOptions,
 ): readonly Track[] {
   const currentTrack = queue.at(-1);
   const roundTracks = nextRoundTracks(queue, tracks, currentTrackId);
@@ -63,7 +67,9 @@ export function createRoundDrawer(random: () => number = Math.random): DrawRound
     if (drawn) return drawn;
 
     const lastTrack = basis.at(-1);
-    const round = lastTrack ? continueQueue(basis, tracks, lastTrack.id, random) : basis;
+    const round = lastTrack
+      ? continueQueue(basis, tracks, { currentTrackId: lastTrack.id, random })
+      : basis;
     rounds.set(basis, round);
     return round;
   };
@@ -172,11 +178,15 @@ export function moveTrackToIndex(
   return nextTracks;
 }
 
+export type UpcomingMove = {
+  readonly trackIdToMove: string;
+  readonly targetIndex: number;
+};
+
 export function moveUpcomingTrack(
   queue: readonly Track[],
   currentTrackId: string,
-  trackIdToMove: string,
-  targetIndex: number,
+  { trackIdToMove, targetIndex }: UpcomingMove,
 ): readonly Track[] {
   const currentIndex = queue.findIndex((track) => track.id === currentTrackId);
   if (currentIndex === -1) return queue;

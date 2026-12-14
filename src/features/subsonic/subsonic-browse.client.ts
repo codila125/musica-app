@@ -2,7 +2,7 @@ import type { ParseResult } from '@/shared/remote-source/parse-result';
 import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { AlbumSummary, ArtistDetail, ArtistSummary } from '@/shared/types/library-browse';
 import type { Track } from '@/shared/types/track';
-import { connectionAuth, requestSubsonic } from './subsonic.request';
+import { requestSubsonic } from './subsonic.request';
 import type { SubsonicConnection } from './subsonic.types';
 import {
   parseAlbumResponse,
@@ -28,28 +28,24 @@ export function fetchAlbums(
   connection: SubsonicConnection,
   page: TrackPage,
 ): Promise<ParseResult<readonly AlbumSummary[]>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'search3',
-    connectionAuth(connection),
-    searchQuery('album', page),
-    (payload) => parseSearchAlbumsResponse(payload, connection),
-    page.signal,
-  );
+  return requestSubsonic(connection, {
+    method: 'search3',
+    query: searchQuery('album', page),
+    parse: (payload) => parseSearchAlbumsResponse(payload, connection),
+    signal: page.signal,
+  });
 }
 
 export function fetchArtists(
   connection: SubsonicConnection,
   page: TrackPage,
 ): Promise<ParseResult<readonly ArtistSummary[]>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'search3',
-    connectionAuth(connection),
-    searchQuery('artist', page),
-    (payload) => parseSearchArtistsResponse(payload, connection),
-    page.signal,
-  );
+  return requestSubsonic(connection, {
+    method: 'search3',
+    query: searchQuery('artist', page),
+    parse: (payload) => parseSearchArtistsResponse(payload, connection),
+    signal: page.signal,
+  });
 }
 
 function fetchArtistAlbums(
@@ -57,14 +53,12 @@ function fetchArtistAlbums(
   artistId: string,
   signal?: AbortSignal,
 ): Promise<ParseResult<readonly AlbumSummary[]>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'getArtist',
-    connectionAuth(connection),
-    { id: artistId },
-    (payload) => parseArtistResponse(payload, connection),
+  return requestSubsonic(connection, {
+    method: 'getArtist',
+    query: { id: artistId },
+    parse: (payload) => parseArtistResponse(payload, connection),
     signal,
-  );
+  });
 }
 
 /** The artist's albums, and the songs of every one of them sorted by title. */
@@ -92,12 +86,10 @@ export function fetchAlbumTracks(
   albumId: string,
   signal?: AbortSignal,
 ): Promise<ParseResult<readonly Track[]>> {
-  return requestSubsonic(
-    connection.serverUrl,
-    'getAlbum',
-    connectionAuth(connection),
-    { id: albumId },
-    (payload) => parseAlbumResponse(payload, connection),
+  return requestSubsonic(connection, {
+    method: 'getAlbum',
+    query: { id: albumId },
+    parse: (payload) => parseAlbumResponse(payload, connection),
     signal,
-  );
+  });
 }

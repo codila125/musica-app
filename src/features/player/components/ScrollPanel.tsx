@@ -92,6 +92,7 @@ export function ScrollPanel({
 
   const handleViewportLayout = useCallback((event: LayoutChangeEvent): void => {
     viewportHeightRef.current = event.nativeEvent.layout.height;
+    // biome-ignore lint/complexity/useMaxParams: React Native fixes the measureInWindow callback to four arguments.
     viewportRef.current?.measureInWindow((_x, y, _width, height) => {
       viewportTopRef.current = y;
       viewportHeightRef.current = height || viewportHeightRef.current;
