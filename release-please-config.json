@@ -22,15 +22,18 @@
     },
     {
       "type": "refactor",
-      "section": "Refactoring"
+      "section": "Refactoring",
+      "hidden": true
     },
     {
       "type": "build",
-      "section": "Build"
+      "section": "Build",
+      "hidden": true
     },
     {
       "type": "chore",
-      "section": "Maintenance"
+      "section": "Maintenance",
+      "hidden": true
     },
     {
       "type": "docs",

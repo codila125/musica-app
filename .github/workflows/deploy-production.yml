@@ -1,6 +1,7 @@
 name: deploy-production
 
-# Every merge of preview into main ships to production: an over-the-air update
+# Every merge of preview into main that changes the shipped app (see
+# scripts/deploy/app-changes.ts) ships to production: an over-the-air update
 # when the native layer is unchanged, or a new production APK on EAS when it
 # changed. The GitHub release for the version in package.json is promoted from
 # pre-release to latest and always carries the APK that installs this version
@@ -22,9 +23,35 @@ jobs:
     name: CI
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] actionlint rejects the $/ form
 
+  changes:
+    name: App changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      affects-app: ${{ steps.classify.outputs.affects-app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true # deploy decisions must not come from a poisonable cache
+
+      - name: Did this merge change the shipped app?
+        id: classify
+        env:
+          BASE: ${{ github.event.before }}
+        run: bun scripts/deploy/check-app-changes.ts "$BASE" "$GITHUB_SHA"
+
   production:
     name: Deploy to production
-    needs: ci
+    needs: [ci, changes]
+    if: needs.changes.outputs.affects-app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment: production
