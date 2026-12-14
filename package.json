@@ -38,18 +38,18 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.5",
+    "@biomejs/biome": "^2.6.10",
     "@happy-dom/global-registrator": "^21.0.4",
     "@testing-library/react": "^16.3.3",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.4.5",
     "@types/react": "~19.3.0",
     "expo-doctor": "1.21.9",
     "happy-dom": "^21.0.4",
     "jscpd": "5.4.3",
     "knip": "6.56.0",
-    "react-dom": "19.3.0",
+    "react-dom": "19.3.1",
     "react-native-web": "~0.21.4",
-    "typescript": "~6.0.3"
+    "typescript": "~7.0.2"
   },
   "scripts": {
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
