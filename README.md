@@ -37,13 +37,17 @@ the device. Contributor rules are in `AGENTS.md`.
 
 ## Contributing
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) and the
+Development happens on the `preview` branch, which is the default branch and
+ships to testers. `main` holds what is released to everyone. Open pull
+requests against `preview`. See [CONTRIBUTING.md](./CONTRIBUTING.md) and the
 [Code of Conduct](./CODE_OF_CONDUCT.md). Report security issues privately as
 described in [SECURITY.md](./SECURITY.md).
 
 ## Support
 
-Report bugs or ask questions at **psb@psbaral.com.np**.
+Report bugs in [Issues](https://github.com/codila125/musica-app/issues/new/choose)
+and ask questions in
+[Discussions](https://github.com/codila125/musica-app/discussions).
 
 ## Privacy
 

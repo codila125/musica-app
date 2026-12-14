@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/codila125/musica-app/security/advisories/new
     about: Please report security problems privately, not as an issue.
   - name: Questions and support
-    url: mailto:psb@psbaral.com.np
-    about: Email the maintainer.
+    url: https://github.com/codila125/musica-app/discussions
+    about: Ask questions and share ideas in Discussions.

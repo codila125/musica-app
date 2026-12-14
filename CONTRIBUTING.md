@@ -89,7 +89,9 @@ when to merge it. Only user-facing types count — `feat` (minor), `fix` and
 `build`, `chore`, `docs`, `test` and `ci` are left out of the changelog and
 never trigger a release, so label CI and tooling work `ci:` or `chore:`, not
 `fix:`. Dependabot labels app dependency updates `fix(deps)` and tooling
-updates `chore(deps)`.
+updates `chore(deps)`. It leaves Expo SDK packages, React, React Native and
+TypeScript alone: update those with `bunx expo install --fix` so they stay on
+the versions the SDK pins.
 
 Merging the release pull request tags the version as a GitHub pre-release.
 Merging `preview` into `main` deploys that version to production, promotes the release
