@@ -23,6 +23,7 @@ import { useFavoriteTrackPages } from './hooks/use-favorite-track-pages';
 import { usePlaylistCollections } from './hooks/use-playlist-collections';
 import type { PlaylistCollectionRoute } from './playlist.types';
 import { fetchFavoriteTracks, fetchPlaylistTracks } from './remote-playlists.service';
+import { setFavoriteWithAlert } from './set-favorite-with-alert';
 
 const COLLECTION_HEADER_HEIGHT = ControlButtonSize;
 const COLLECTION_SORT_OPTIONS = getOfflineSortOptions();
@@ -340,10 +341,11 @@ export function PlaylistCollectionScreen({
             source === null
               ? undefined
               : () => {
-                  const isLiked = collections.favoriteIds.includes(currentTrack.id);
-                  void collections.setFavorite(currentTrack.id, !isLiked).then((updated) => {
-                    if (!updated) Alert.alert('Favorites', 'Could not update this favorite.');
-                  });
+                  setFavoriteWithAlert(
+                    collections.setFavorite,
+                    currentTrack.id,
+                    !collections.favoriteIds.includes(currentTrack.id),
+                  );
                 }
           }
           onPressPlaybackMode={cyclePlaybackMode}

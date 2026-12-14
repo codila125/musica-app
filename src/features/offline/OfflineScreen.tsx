@@ -1,5 +1,5 @@
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SortButton } from '@/features/home/components/SortButton';
 import { TrackList } from '@/features/home/components/TrackList';
@@ -9,6 +9,7 @@ import { PlayerBarController } from '@/features/player/components/PlayerBarContr
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
 import { usePlaylistCollections } from '@/features/playlists/hooks/use-playlist-collections';
+import { setFavoriteWithAlert } from '@/features/playlists/set-favorite-with-alert';
 import { RandomButton } from '@/shared/components/RandomButton';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { TrackSearch } from '@/shared/components/TrackSearch';
@@ -110,10 +111,11 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps): ReactEl
             activeSource === null
               ? undefined
               : () => {
-                  const isLiked = collections.favoriteIds.includes(currentTrack.id);
-                  void collections.setFavorite(currentTrack.id, !isLiked).then((updated) => {
-                    if (!updated) Alert.alert('Favorites', 'Could not update this favorite.');
-                  });
+                  setFavoriteWithAlert(
+                    collections.setFavorite,
+                    currentTrack.id,
+                    !collections.favoriteIds.includes(currentTrack.id),
+                  );
                 }
           }
           onPressPlaybackMode={cyclePlaybackMode}
