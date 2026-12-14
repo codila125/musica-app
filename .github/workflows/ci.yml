@@ -4,16 +4,18 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   checks:
+    name: Code checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -36,15 +38,82 @@ jobs:
       - name: Lint
         run: bun run lint
 
-      - name: Test
-        run: bun test
+      - name: Formatting
+        run: bun run check:format
 
-      # AGENTS.md non-negotiable: no source file over 500 lines.
-      - name: Enforce the 500-line file cap
+      - name: Tests with coverage threshold
+        run: bun run test:coverage
+
+      - name: Repository rules
+        run: bun run check:rules
+
+      - name: Dead code
+        run: bun run check:dead-code
+
+      - name: Duplication
+        run: bun run check:duplication
+
+  dependencies:
+    name: Dependency health
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Vulnerabilities and Expo SDK compatibility
+        run: bun run check:dependencies
+
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Conventional Commits without trailers
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          oversized="$(git ls-files '*.ts' '*.tsx' | xargs wc -l | awk '$2 != "total" && $1 > 500')"
-          if [ -n "$oversized" ]; then
-            echo "Files over 500 lines:"
-            echo "$oversized"
-            exit 1
-          fi
+          # A new branch pushes with an all-zero "before"; check only the head commit then.
+          if [ -z "${BASE//0/}" ]; then BASE="$HEAD~1"; fi
+          bun run check:commits "$BASE..$HEAD"
+
+  workflows:
+    name: Workflow lint and security
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: actionlint
+        run: >
+          docker run --rm -v "$PWD:/repo" -w /repo
+          rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+
+      - name: zizmor security audit
+        run: pipx run zizmor==1.33.1 --format=github --persona=pedantic .github/workflows
