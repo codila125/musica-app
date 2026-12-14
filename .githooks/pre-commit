@@ -1,0 +1,8 @@
+#!/bin/sh
+# The fast AGENTS.md gates; CI runs these plus dead code, duplication and dependency checks.
+set -e
+bun run typecheck
+bun run lint
+bun run check:format
+bun run check:rules
+bun test

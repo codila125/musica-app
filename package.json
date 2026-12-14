@@ -51,6 +51,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
@@ -63,13 +64,13 @@
     "format": "biome check --write src test scripts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "test:coverage": "bun test --coverage",
+    "test:coverage": "bun test --coverage && bun scripts/repo-rules/check-coverage.ts",
     "test:watch": "bun test --watch",
     "check:format": "biome format src test scripts",
     "check:rules": "bun scripts/repo-rules/check-files.ts",
     "check:commits": "bun scripts/repo-rules/check-commits.ts",
     "check:dead-code": "knip",
-    "check:duplication": "jscpd src scripts --config .jscpd.json && jscpd src test scripts --min-lines 8 --min-tokens 70 --threshold 2.1 --gitignore --reporters console --silent",
+    "check:duplication": "jscpd src test scripts --config .jscpd.json",
     "check:dependencies": "bun audit --audit-level=high && expo-doctor",
     "verify": "bun run typecheck && bun run lint && bun run check:format && bun run test:coverage && bun run check:rules && bun run check:dead-code && bun run check:duplication && bun run check:dependencies"
   },
