@@ -6,6 +6,8 @@ name: pull-request
 on:
   pull_request:
     branches: [main, preview]
+    # `edited` re-checks the title and description when they change.
+    types: [opened, edited, synchronize, reopened]
 
 permissions:
   contents: read
@@ -30,6 +32,28 @@ jobs:
             echo "::error::Pull requests into main must come from this repository's preview branch. Target preview instead."
             exit 1
           fi
+
+  pull-request-description:
+    name: Pull request description
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Follows the template, credits no AI tool
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+        run: bun scripts/repo-rules/check-pull-request.ts
 
   pull-request-title:
     name: Pull request title

@@ -1,15 +1,20 @@
-## What and why
+<!-- CI checks this description: fill in every section. Keep prose brief. -->
 
-<!-- What does this change do, and why is it needed? Link the issue: Closes #123 -->
+## Summary
 
-## How it was tested
+<!-- The smallest view that makes the change clear: pseudocode, a call tree, a component or file tree, a Mermaid diagram, or a diff sketch. -->
 
-<!-- Tests added, and anything checked by hand on a device -->
+## Evidence
 
-## Checklist
+- **Before:** <!-- screenshot, output or failing test run -->
+  **After:** <!-- screenshot, output or passing test run -->
 
-- [ ] Test written first, failed first, now passes
-- [ ] `bun run verify` passes
-- [ ] No file over 500 lines, no `any`, no dead code or duplication
-- [ ] Checked the Expo v58 docs for any SDK API used
-- [ ] Conventional Commit messages
+## Merge Danger
+
+**Door:** <!-- one-way or two-way -->
+
+<!-- optional: why it can or cannot be walked back -->
+
+**Blast Radius:** <!-- one word -->
+
+<!-- optional: what could break if this merges -->

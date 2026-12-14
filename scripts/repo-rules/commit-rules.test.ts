@@ -68,6 +68,20 @@ describe('findCommitViolations', () => {
     const violations = findCommitViolations(message);
 
     // Then the trailer is reported
-    expect(violations).toEqual(['must not carry a Claude-Session trailer']);
+    expect(violations).toEqual([
+      'must not carry a Claude-Session trailer',
+      'must not carry an assistant email or link',
+    ]);
+  });
+
+  it('reports a generated-with footer', () => {
+    // Given a commit signed off by a coding assistant
+    const message = 'fix: stop the crash\n\nGenerated with Claude Code';
+
+    // When the message is checked
+    const violations = findCommitViolations(message);
+
+    // Then the footer is reported
+    expect(violations).toEqual(['must not carry a "generated with" credit']);
   });
 });

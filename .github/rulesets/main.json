@@ -58,6 +58,9 @@
           },
           {
             "context": "Workflow lint and security"
+          },
+          {
+            "context": "Pull request description"
           }
         ]
       }
