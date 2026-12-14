@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { fireEvent, screen } from '@testing-library/react';
 import { NEXT_TRACK, renderPlayerBar, TRACK } from './PlayerBar.test-support';
+import { dragTouch } from './touch-drag.test-support';
 
 const originalFetch = globalThis.fetch;
 
@@ -72,15 +73,15 @@ describe('PlayerBar', () => {
     fireEvent.click(screen.getByLabelText('Open Up Next'));
     const dragHandle = screen.getByLabelText('Reorder Track Two');
     const scrollView = screen.getByTestId('scroll-panel-scroll');
-    const touch = { identifier: 1, pageX: 0, pageY: 0, target: dragHandle };
+    const drag = dragTouch(dragHandle);
 
     // When the user starts dragging from the queue handle
-    fireEvent.touchStart(dragHandle, { touches: [touch], changedTouches: [touch] });
+    drag.start();
 
     // Then the parent scroll view is disabled for the duration of the drag
     expect(getComputedStyle(scrollView).touchAction).toBe('none');
 
-    fireEvent.touchEnd(dragHandle, { touches: [], changedTouches: [touch] });
+    drag.end();
     expect(getComputedStyle(scrollView).touchAction).not.toBe('none');
   });
 

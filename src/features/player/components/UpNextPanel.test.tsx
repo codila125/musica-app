@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
-
+import { dragTouch } from './touch-drag.test-support';
 import { UpNextPanel } from './UpNextPanel';
 
 const CURRENT_TRACK: Track = {
@@ -119,13 +119,10 @@ describe('UpNextPanel', () => {
     const row = screen.getByTestId('queue-track-row-track-2');
 
     // When track two is dragged down one row
-    const touch = { identifier: 1, pageX: 0, pageY: 0, target: dragHandle };
-    fireEvent.touchStart(dragHandle, { touches: [touch], changedTouches: [touch] });
-    fireEvent.touchMove(dragHandle, {
-      touches: [{ ...touch, pageY: 64 }],
-      changedTouches: [{ ...touch, pageY: 64 }],
-    });
-    fireEvent.touchEnd(dragHandle, { touches: [], changedTouches: [touch] });
+    const drag = dragTouch(dragHandle);
+    drag.start();
+    drag.moveTo(64);
+    drag.end();
 
     // Then it is sent to the queue at its new position, between the handle and remove action
     expect(reorderedTrackId).toBe(NEXT_TRACK.id);
@@ -157,21 +154,18 @@ describe('UpNextPanel', () => {
       />,
     );
     const dragHandle = screen.getByLabelText('Reorder Track Two');
-    const touch = { identifier: 1, pageX: 0, pageY: 0, target: dragHandle };
-    fireEvent.touchStart(dragHandle, { touches: [touch], changedTouches: [touch] });
+    const drag = dragTouch(dragHandle);
+    drag.start();
     const rendersBeforeMove = artworkSpy.mock.calls.length;
 
     // When the dragged row moves within its own slot
-    fireEvent.touchMove(dragHandle, {
-      touches: [{ ...touch, pageY: 10 }],
-      changedTouches: [{ ...touch, pageY: 10 }],
-    });
+    drag.moveTo(10);
 
     // Then only the dragged row renders again
     try {
       expect(artworkSpy.mock.calls.length - rendersBeforeMove).toBe(1);
     } finally {
-      fireEvent.touchEnd(dragHandle, { touches: [], changedTouches: [touch] });
+      drag.end();
       artworkSpy.mockRestore();
     }
   });
@@ -188,18 +182,15 @@ describe('UpNextPanel', () => {
     );
     const dragHandle = screen.getByLabelText('Reorder Track Two');
     const row = screen.getByTestId('queue-track-row-track-2');
-    const touch = { identifier: 1, pageX: 0, pageY: 0, target: dragHandle };
+    const drag = dragTouch(dragHandle);
 
     // When it is dragged partway toward the next row
-    fireEvent.touchStart(dragHandle, { touches: [touch], changedTouches: [touch] });
-    fireEvent.touchMove(dragHandle, {
-      touches: [{ ...touch, pageY: 24 }],
-      changedTouches: [{ ...touch, pageY: 24 }],
-    });
+    drag.start();
+    drag.moveTo(24);
 
     // Then the row has a visible movement transform before changing queue positions
     const draggedTransform = getComputedStyle(row).transform;
-    fireEvent.touchEnd(dragHandle, { touches: [], changedTouches: [touch] });
+    drag.end();
     expect(draggedTransform).toBe('translateY(24px)');
   });
 
@@ -219,14 +210,11 @@ describe('UpNextPanel', () => {
       />,
     );
     const dragHandle = screen.getByLabelText('Reorder Track Two');
-    const touch = { identifier: 1, pageX: 0, pageY: 0, target: dragHandle };
+    const drag = dragTouch(dragHandle);
 
     // When the queue scrolls one row while the pointer stays at the same drag position
-    fireEvent.touchStart(dragHandle, { touches: [touch], changedTouches: [touch] });
-    fireEvent.touchMove(dragHandle, {
-      touches: [{ ...touch, pageY: 64 }],
-      changedTouches: [{ ...touch, pageY: 64 }],
-    });
+    drag.start();
+    drag.moveTo(64);
     rerender(
       <UpNextPanel
         currentTrack={CURRENT_TRACK}
@@ -236,7 +224,7 @@ describe('UpNextPanel', () => {
         autoScrollOffset={64}
       />,
     );
-    fireEvent.touchEnd(dragHandle, { touches: [], changedTouches: [touch] });
+    drag.end();
 
     // Then the drop target accounts for the autoscrolled row
     expect(targetIndex).toBe(2);
@@ -264,15 +252,12 @@ describe('UpNextPanel', () => {
       </View>,
     );
     const dragHandle = screen.getByLabelText('Reorder Track Two');
-    const touch = { identifier: 1, pageX: 0, pageY: 0, target: dragHandle };
+    const drag = dragTouch(dragHandle);
 
     // When the parent requests the responder during a downward drag
-    fireEvent.touchStart(dragHandle, { touches: [touch], changedTouches: [touch] });
-    fireEvent.touchMove(dragHandle, {
-      touches: [{ ...touch, pageY: 64 }],
-      changedTouches: [{ ...touch, pageY: 64 }],
-    });
-    fireEvent.touchEnd(dragHandle, { touches: [], changedTouches: [touch] });
+    drag.start();
+    drag.moveTo(64);
+    drag.end();
 
     // Then the queue keeps the gesture and the parent does not take over
     expect(reorderedTrackId).toBe(NEXT_TRACK.id);
