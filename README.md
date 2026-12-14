@@ -48,12 +48,22 @@ Report bugs or ask questions at **psb@psbaral.com.np**.
 ## Privacy
 
 Musica stores server credentials and settings on-device using
-`expo-secure-store`. The crash error screen can build an error report that is
-redacted before being shared; nothing is sent automatically. Reports are
-emailed to psb@psbaral.com.np only when you choose to send them. The app
-connects directly to music servers you configure, over the local network or
-the internet; cleartext HTTP is permitted for self-hosted servers that do not
-offer HTTPS.
+`expo-secure-store`. The app connects directly to music servers you configure,
+over the local network or the internet; cleartext HTTP is permitted for
+self-hosted servers that do not offer HTTPS.
+
+**Usage and crash data.** By default the app sends anonymous diagnostics to
+Expo's [EAS Observe](https://docs.expo.dev/eas/observe/introduction/): app
+launch and screen load times, JavaScript errors and native crashes, the app
+version and update, the platform and OS version, and a random identifier for
+the installation (reset when the app is reinstalled). It never sends server
+addresses, logins, your library or what you play — route parameters naming
+albums, artists and playlists are removed before sending. Expo keeps the data
+for 90 days. Turn it off in **Settings → Share usage and crash data**; that
+stops collection and deletes anything not yet sent.
+
+**Error reports.** The crash error screen can also build a redacted error
+report. It is emailed to psb@psbaral.com.np only when you choose to send it.
 
 ## License
 
