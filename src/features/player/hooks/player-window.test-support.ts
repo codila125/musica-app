@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, expect } from 'bun:test';
 import { act, type RenderHookResult, renderHook, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-
+import { PlayerProvider } from '@/features/player/player-provider';
+import { makeQueue } from '@/features/player/test-helpers';
 import {
   type AudioPlaylistStatus,
   type FakeAudioPlaylist,
@@ -10,8 +11,6 @@ import {
   spyOnAudioPlaylist,
 } from '@/lib/audio-playlist.test-support';
 import type { Track } from '@/shared/types/track';
-import { PlayerProvider } from '../player-provider';
-import { makeQueue } from '../test-helpers';
 import { usePlayer } from './use-player';
 
 export type PlayerWindowHarness = {

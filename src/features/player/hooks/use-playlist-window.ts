@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-
-import type { AudioPlaylistController } from '@/lib/audio-playlist';
-import { cachedUri, subscribeToTrackCache } from '@/lib/track-cache';
-import type { Track } from '@/shared/types/track';
-import { lockScreenMetadata } from '../lock-screen.service';
+import { lockScreenMetadata } from '@/features/player/lock-screen.service';
 import {
   buildPlaylistWindow,
   hasLongHistory,
@@ -12,7 +8,10 @@ import {
   reconcileUpcoming,
   resolveNativeMove,
   type TrackNeighbours,
-} from '../playlist-window.service';
+} from '@/features/player/playlist-window.service';
+import type { AudioPlaylistController } from '@/lib/audio-playlist';
+import { cachedUri, subscribeToTrackCache } from '@/lib/track-cache';
+import type { Track } from '@/shared/types/track';
 
 type PlaylistWindowOptions = {
   readonly playlist: AudioPlaylistController;

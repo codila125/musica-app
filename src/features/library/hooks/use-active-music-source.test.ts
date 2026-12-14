@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import type { MusicSource } from '@/features/library/library.types';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
-import type { MusicSource } from '../library.types';
 import * as availableSourcesHook from './use-available-sources';
 
 let available: readonly MusicSource[] = [];

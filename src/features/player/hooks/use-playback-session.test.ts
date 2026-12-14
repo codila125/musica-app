@@ -1,13 +1,15 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { renderHook, waitFor } from '@testing-library/react';
+import type { PlaybackSession } from '@/features/player/playback-session.service';
+import { makeQueue, makeTrack } from '@/features/player/test-helpers';
 import { mockSecureStore } from '@/lib/secure-store.test-support';
 import type { Track } from '@/shared/types/track';
-import type { PlaybackSession } from '../playback-session.service';
-import { makeQueue, makeTrack } from '../test-helpers';
 
 await mockSecureStore();
 
-const { loadPlaybackSession, savePlaybackSession } = await import('../playback-session.store');
+const { loadPlaybackSession, savePlaybackSession } = await import(
+  '@/features/player/playback-session.store'
+);
 const { usePlaybackSession } = await import('./use-playback-session');
 
 type SessionProps = {

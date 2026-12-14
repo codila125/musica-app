@@ -1,6 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { createElement, useState } from 'react';
+import type { PlaybackMode } from '@/features/player/player.service';
+import {
+  PlayerProvider,
+  useSharedPlayerControls,
+  useSharedPlayerProgress,
+} from '@/features/player/player-provider';
 import {
   type AudioPlaylistStatus,
   type FakeAudioPlaylist,
@@ -10,12 +16,6 @@ import {
 } from '@/lib/audio-playlist.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { Track } from '@/shared/types/track';
-import type { PlaybackMode } from '../player.service';
-import {
-  PlayerProvider,
-  useSharedPlayerControls,
-  useSharedPlayerProgress,
-} from '../player-provider';
 
 let savedPlaybackModeByScope = new Map<string, PlaybackMode>();
 let savedPlaybackModeScope = '';

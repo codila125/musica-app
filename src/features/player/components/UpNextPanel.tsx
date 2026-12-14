@@ -11,13 +11,12 @@ import {
 } from 'react';
 import type { FlatListProps, ListRenderItem } from 'react-native';
 import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
-
+import { moveTrackToIndex } from '@/features/player/queue.service';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
-import { moveTrackToIndex } from '../queue.service';
 import { ScrollPanel } from './ScrollPanel';
 
 const QUEUE_ROW_HEIGHT = 64;

@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
+import { PlayerProvider } from '@/features/player/player-provider';
 import {
   type AudioPlaylistStatus,
   makeAudioPlaylistStatus,
@@ -8,7 +9,6 @@ import {
 } from '@/lib/audio-playlist.test-support';
 import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
-import { PlayerProvider } from '../player-provider';
 import { PlayerBarController } from './PlayerBarController';
 
 const TRACK: Track = {

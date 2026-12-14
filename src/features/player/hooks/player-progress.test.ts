@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
+import { PlayerProvider } from '@/features/player/player-provider';
+import * as queueService from '@/features/player/queue.service';
+import { makeQueue } from '@/features/player/test-helpers';
 import {
   type AudioPlaylistStatus,
   makeAudioPlaylistStatus,
   spyOnAudioPlaylist,
 } from '@/lib/audio-playlist.test-support';
 import type { Track } from '@/shared/types/track';
-import { PlayerProvider } from '../player-provider';
-import * as queueService from '../queue.service';
-import { makeQueue } from '../test-helpers';
 import { usePlayer } from './use-player';
 
 const stepQueueSpy = spyOn(queueService, 'stepQueue');

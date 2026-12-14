@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-
+import {
+  fetchFavoriteTracksPage,
+  fetchPlaylistTracks,
+} from '@/features/playlists/remote-playlists.service';
 import { TRACK_PAGE_SIZE, type TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
-import { fetchFavoriteTracksPage, fetchPlaylistTracks } from '../remote-playlists.service';
 
 type FavoriteTrackPagesOptions = {
   readonly playlistId?: string;

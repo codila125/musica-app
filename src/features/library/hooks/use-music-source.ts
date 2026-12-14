@@ -1,7 +1,6 @@
+import type { MusicSource } from '@/features/library/library.types';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
-
-import type { MusicSource } from '../library.types';
 import { useActiveMusicSource } from './use-active-music-source';
 import { useTrackPages } from './use-track-pages';
 

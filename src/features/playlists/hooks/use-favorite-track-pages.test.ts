@@ -1,9 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import * as remotePlaylistsService from '@/features/playlists/remote-playlists.service';
 import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
-import * as remotePlaylistsService from '../remote-playlists.service';
 
 const FIRST_PAGE_TRACK: Track = {
   id: 'track-50',

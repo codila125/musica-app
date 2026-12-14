@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { renderHook, waitFor } from '@testing-library/react';
-
+import type { RemoteMusicSource } from '@/features/library/remote-connection';
 import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
-import type { RemoteMusicSource } from '../remote-connection';
 import { type BrowsePageFetcher, useBrowsePages } from './use-browse-pages';
 
 type Request = { readonly source: RemoteMusicSource; readonly page: TrackPage };

@@ -6,7 +6,7 @@ import { mockSecureStore } from '@/lib/secure-store.test-support';
 await mockSecureStore();
 const SecureStore = await import('expo-secure-store');
 const { useLibraryView } = await import('./use-library-view');
-const { LibraryView } = await import('../library-view');
+const { LibraryView } = await import('@/features/library/library-view');
 
 const STORAGE_KEY = 'home.library-view';
 

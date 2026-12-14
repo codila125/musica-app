@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it, spyOn } from 'bun:test';
 import { renderHook } from '@testing-library/react';
+import type { MusicSource } from '@/features/library/library.types';
 import type { Track } from '@/shared/types/track';
 import { SortDirection, type SortSelection, TrackSort } from '@/shared/types/track-sort';
-import type { MusicSource } from '../library.types';
 import * as activeSourceHook from './use-active-music-source';
 import * as trackPagesHook from './use-track-pages';
 

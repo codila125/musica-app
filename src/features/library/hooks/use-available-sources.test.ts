@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { AppState, type AppStateStatus } from 'react-native';
+import type { MusicSource } from '@/features/library/library.types';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
-import type { MusicSource } from '../library.types';
 
 let audioPermission = true;
 let audioPermissionError: Error | null = null;

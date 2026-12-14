@@ -1,8 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
-
+import { MAX_WINDOW_SIZE } from '@/features/player/playlist-window.service';
 import * as shuffleModule from '@/shared/utils/shuffle';
-import { MAX_WINDOW_SIZE } from '../playlist-window.service';
 import {
   type RenderedPlayer,
   renderPlayer,

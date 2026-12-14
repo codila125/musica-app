@@ -1,11 +1,10 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
-
+import { SORT_OPTIONS, SortDirection, TrackSort } from '@/features/home/sort.service';
 import { LibraryView } from '@/features/library/library-view';
 import { COMPOSE_STUBS } from '@/lib/jetpack-compose.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
-import { SORT_OPTIONS, SortDirection, TrackSort } from '../sort.service';
 
 type SlotProps = { readonly children?: ReactNode };
 

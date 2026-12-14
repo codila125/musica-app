@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { loadActiveSource, saveActiveSource } from '../active-source.store';
-import type { MusicSource } from '../library.types';
-import { resolveActiveSource } from '../source.service';
+import { loadActiveSource, saveActiveSource } from '@/features/library/active-source.store';
+import type { MusicSource } from '@/features/library/library.types';
+import { resolveActiveSource } from '@/features/library/source.service';
 import { useAvailableSources } from './use-available-sources';
 
 type ActiveMusicSource = {

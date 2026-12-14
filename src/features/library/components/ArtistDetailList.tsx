@@ -2,17 +2,16 @@ import { type ReactElement, useCallback } from 'react';
 import { Pressable, SectionList, type SectionListData, StyleSheet, View } from 'react-native';
 
 import { TrackListRow, type TrackRowHandlers } from '@/features/home/components/TrackList';
-import { ListSeparator } from '@/shared/components/ListSeparator';
-import { ThemedText } from '@/shared/components/ThemedText';
-import { Spacing } from '@/shared/theme';
-
 import {
   ARTIST_PREVIEW_SIZE,
   type ArtistListItem,
   type ArtistSection,
   type ArtistSectionData,
-} from '../artist-sections';
-import type { BrowseRow } from '../browse-rows';
+} from '@/features/library/artist-sections';
+import type { BrowseRow } from '@/features/library/browse-rows';
+import { ListSeparator } from '@/shared/components/ListSeparator';
+import { ThemedText } from '@/shared/components/ThemedText';
+import { Spacing } from '@/shared/theme';
 import { BrowseRowItem } from './BrowseList';
 
 type ArtistDetailListProps = TrackRowHandlers & {

@@ -1,11 +1,10 @@
 import { memo, type NamedExoticComponent, useCallback } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import type { BrowseRow } from '@/features/library/browse-rows';
 import { ListSeparator } from '@/shared/components/ListSeparator';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { Spacing } from '@/shared/theme';
-
-import type { BrowseRow } from '../browse-rows';
 
 type BrowseListProps = {
   readonly rows: readonly BrowseRow[];

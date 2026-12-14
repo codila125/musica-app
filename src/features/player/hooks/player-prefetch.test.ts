@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
+import { PlayerProvider } from '@/features/player/player-provider';
+import { makeQueue } from '@/features/player/test-helpers';
 import * as trackCache from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
-import { PlayerProvider } from '../player-provider';
-import { makeQueue } from '../test-helpers';
 import { usePlayer } from './use-player';
 
 afterEach(() => {

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { MusicSource } from '@/features/library/library.types';
-import type { PlaylistSummary } from '@/shared/types/playlist';
-import { getLocalFavoriteIds, setLocalFavoriteMembership } from '../device-collections.store';
+import {
+  getLocalFavoriteIds,
+  setLocalFavoriteMembership,
+} from '@/features/playlists/device-collections.store';
 import {
   addTrackToPlaylist,
   createPlaylist,
@@ -11,7 +13,8 @@ import {
   fetchPlaylists,
   removeTrackFromPlaylist,
   setTrackFavorite,
-} from '../remote-playlists.service';
+} from '@/features/playlists/remote-playlists.service';
+import type { PlaylistSummary } from '@/shared/types/playlist';
 
 type UsePlaylistCollections = {
   readonly playlists: readonly PlaylistSummary[];

@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
-
+import type { PlaybackMode } from '@/features/player/player.service';
+import { PlayerProvider } from '@/features/player/player-provider';
 import {
   makeAudioPlaylistStatus,
   makeFakeAudioPlaylist,
@@ -8,8 +9,6 @@ import {
 } from '@/lib/audio-playlist.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { Track } from '@/shared/types/track';
-import type { PlaybackMode } from '../player.service';
-import { PlayerProvider } from '../player-provider';
 
 await mockModuleForFile('@/features/player/playback-preferences.store', () => ({
   loadPlaybackMode: async (): Promise<PlaybackMode> => 'normal',

@@ -1,9 +1,7 @@
 import type { ReactElement } from 'react';
-
+import type { LibraryTrackActions } from '@/features/library/hooks/use-library-track-actions';
 import { PlayerBarController } from '@/features/player/components/PlayerBarController';
 import type { PlayerControls } from '@/features/player/hooks/use-player';
-
-import type { LibraryTrackActions } from '../hooks/use-library-track-actions';
 
 type LibraryPlayerBarProps = {
   readonly controls: PlayerControls;

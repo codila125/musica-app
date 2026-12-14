@@ -1,11 +1,11 @@
 import { type ReactElement, useCallback, useMemo } from 'react';
 
-import { fetchAlbumsPage, fetchArtistsPage } from '../browse.service';
-import { type BrowseRow, toAlbumRow, toArtistRow } from '../browse-rows';
-import type { BrowseTarget } from '../browse-target';
-import { useBrowsePages } from '../hooks/use-browse-pages';
-import type { LibraryView } from '../library-view';
-import type { RemoteMusicSource } from '../remote-connection';
+import { fetchAlbumsPage, fetchArtistsPage } from '@/features/library/browse.service';
+import { type BrowseRow, toAlbumRow, toArtistRow } from '@/features/library/browse-rows';
+import type { BrowseTarget } from '@/features/library/browse-target';
+import { useBrowsePages } from '@/features/library/hooks/use-browse-pages';
+import type { LibraryView } from '@/features/library/library-view';
+import type { RemoteMusicSource } from '@/features/library/remote-connection';
 import { BrowseList } from './BrowseList';
 import { ListLoadState } from './ListLoadState';
 

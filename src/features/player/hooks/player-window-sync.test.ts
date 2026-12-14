@@ -1,11 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
-
+import { PlayerProvider } from '@/features/player/player-provider';
+import * as windowService from '@/features/player/playlist-window.service';
+import { makeQueue } from '@/features/player/test-helpers';
 import * as trackCache from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
-import { PlayerProvider } from '../player-provider';
-import * as windowService from '../playlist-window.service';
-import { makeQueue } from '../test-helpers';
 import { renderPlayer, setupPlayerWindowHarness } from './player-window.test-support';
 import { usePlayer } from './use-player';
 

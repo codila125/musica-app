@@ -1,10 +1,10 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { StyleSheet, type TextStyle } from 'react-native';
+import { usePlayerProgress } from '@/features/player/hooks/use-player';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 import { formatDuration } from '@/shared/utils/format-duration';
-import { usePlayerProgress } from '../hooks/use-player';
 import { PlayerProgress } from './PlayerProgress';
 
 type PlaybackProgressProps = {

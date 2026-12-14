@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-
+import type { MusicLibraryState } from '@/features/library/library.types';
 import { getAudioPermission, requestAudioPermission } from '@/lib/media-library';
 import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
-
-import type { MusicLibraryState } from '../library.types';
 
 type UseMusicLibrary = {
   readonly state: MusicLibraryState;

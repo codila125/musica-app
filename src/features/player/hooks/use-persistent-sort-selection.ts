@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-
-import type { SortSelection } from '@/shared/types/track-sort';
-
 import {
   DEFAULT_SORT_SELECTION,
   loadSortSelection,
   type PlaybackPreferenceScope,
   saveSortSelection,
-} from '../playback-preferences.store';
+} from '@/features/player/playback-preferences.store';
+import type { SortSelection } from '@/shared/types/track-sort';
 
 type UsePersistentSortSelection = {
   readonly sortSelection: SortSelection;

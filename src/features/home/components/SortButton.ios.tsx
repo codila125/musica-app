@@ -9,10 +9,14 @@ import {
   labelStyle,
 } from '@expo/ui/swift-ui/modifiers';
 import type { ReactElement } from 'react';
+import {
+  getSortMenuLabel,
+  getSortOptionLabel,
+  isSameSortSelection,
+} from '@/features/home/sort.service';
 import { LIBRARY_VIEW_LABEL } from '@/features/library/library-view';
 import { ThemedHost } from '@/shared/components/ThemedHost';
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT } from '@/shared/theme';
-import { getSortMenuLabel, getSortOptionLabel, isSameSortSelection } from '../sort.service';
 import type { SortButtonProps } from './sort-button.types';
 
 const MENU_BUTTON_STYLE = HAS_NATIVE_GLASS_EFFECT ? 'glass' : 'bordered';

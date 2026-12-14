@@ -1,7 +1,6 @@
 import type { StyleProp, ViewStyle } from 'react-native';
-
+import type { SortOption, SortSelection } from '@/features/home/sort.service';
 import type { LibraryView } from '@/features/library/library-view';
-import type { SortOption, SortSelection } from '../sort.service';
 
 export type ViewMenu = {
   readonly views: readonly LibraryView[];

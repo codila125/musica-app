@@ -1,9 +1,7 @@
 import { useMemo } from 'react';
-
+import type { MusicSource } from '@/features/library/library.types';
+import type { RemoteMusicSource } from '@/features/library/remote-connection';
 import { TRACK_PAGE_SIZE, type TrackPage } from '@/shared/remote-source/remote-source.contract';
-
-import type { MusicSource } from '../library.types';
-import type { RemoteMusicSource } from '../remote-connection';
 import { type PagedList, type PageLoader, usePagedList } from './use-paged-list';
 
 const BROWSE_LOAD_ERROR = 'Could not load your library. Try again.';

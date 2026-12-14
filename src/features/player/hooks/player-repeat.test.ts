@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useState } from 'react';
+import type { PlaybackMode } from '@/features/player/player.service';
 import {
   type AudioPlaylistStatus,
   type FakeAudioPlaylist,
@@ -10,7 +11,6 @@ import {
 } from '@/lib/audio-playlist.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { Track } from '@/shared/types/track';
-import type { PlaybackMode } from '../player.service';
 
 let savedPlaybackMode: PlaybackMode = 'normal';
 let audioStatus: AudioPlaylistStatus;
@@ -37,7 +37,7 @@ let fake: FakeAudioPlaylist = makeFakeAudioPlaylist();
 const spies = spyOnAudioPlaylist();
 
 spies.useAudioPlaylist.mockImplementation(() => fake.playlist);
-const { PlayerProvider } = await import('../player-provider');
+const { PlayerProvider } = await import('@/features/player/player-provider');
 const { usePlayer } = await import('./use-player');
 
 function makeTrack(id: string): Track {
