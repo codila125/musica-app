@@ -6,6 +6,8 @@ import { ThemedTextInput } from '@/shared/components/ThemedTextInput';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { Spacing } from '@/shared/theme';
 
+import { isLocalServerUrl } from './is-local-host';
+import { RemoteSourceMessage } from './messages';
 import { validateServerUrl } from './normalize-url';
 import type { RemoteCredentials } from './remote-source.contract';
 import type { ConnectResult } from './remote-source.state';
@@ -19,8 +21,15 @@ type RemoteConnectFormProps = {
 
 type SubmitState =
   | { status: 'idle' }
+  | { status: 'confirmingInsecure'; serverUrl: string }
   | { status: 'submitting' }
   | { status: 'error'; message: string };
+
+function connectLabel(submit: SubmitState): string {
+  if (submit.status === 'submitting') return 'Connecting…';
+  if (submit.status === 'confirmingInsecure') return 'Connect anyway';
+  return 'Connect';
+}
 
 export function RemoteConnectForm({
   name,
@@ -57,7 +66,16 @@ export function RemoteConnectForm({
       setSubmit({ status: 'error', message: validation.reason });
       return;
     }
+    if (validation.url.startsWith('http:') && !isLocalServerUrl(validation.url)) {
+      setSubmit({ status: 'confirmingInsecure', serverUrl: validation.url });
+      return;
+    }
     void connectTo(validation.url);
+  };
+
+  const handleChangeServerUrl = (text: string) => {
+    setServerUrl(text);
+    if (submit.status === 'confirmingInsecure') setSubmit({ status: 'idle' });
   };
 
   const inputStyle = [styles.input, { backgroundColor: theme.backgroundElement }];
@@ -71,7 +89,7 @@ export function RemoteConnectForm({
         autoCorrect={false}
         keyboardType="url"
         value={serverUrl}
-        onChangeText={setServerUrl}
+        onChangeText={handleChangeServerUrl}
       />
       <ThemedTextInput
         style={inputStyle}
@@ -108,15 +126,23 @@ export function RemoteConnectForm({
         </ThemedText>
       )}
 
+      {submit.status === 'confirmingInsecure' && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {RemoteSourceMessage.insecureHttp}
+        </ThemedText>
+      )}
+
       <Pressable
         accessibilityRole="button"
         disabled={submit.status === 'submitting'}
-        onPress={handlePressConnect}
+        onPress={
+          submit.status === 'confirmingInsecure'
+            ? () => void connectTo(submit.serverUrl)
+            : handlePressConnect
+        }
         style={[REMOTE_SOURCE_STYLES.button, { backgroundColor: theme.backgroundSelected }]}
       >
-        <ThemedText type="smallBold">
-          {submit.status === 'submitting' ? 'Connecting…' : 'Connect'}
-        </ThemedText>
+        <ThemedText type="smallBold">{connectLabel(submit)}</ThemedText>
       </Pressable>
     </>
   );

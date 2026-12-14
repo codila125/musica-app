@@ -8,5 +8,7 @@ export const RemoteSourceMessage = {
   unsupportedScheme: 'Only http:// and https:// server addresses are supported.',
   embeddedCredentials:
     'Remove the username and password from the address and enter them in the login fields instead.',
+  insecureHttp:
+    'This server address uses unencrypted HTTP over the internet. Your login and music can be read by others on the network. Use https:// if your server supports it.',
   trackCountUnavailable: 'Could not read the track count.',
 } as const;
