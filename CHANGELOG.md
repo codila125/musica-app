@@ -12,6 +12,5 @@
 
 ### Fixes
 
-* **ci:** keep the line coverage floor under the Linux runner's figure ([975db80](https://github.com/codila125/musica-app/commit/975db80943c465af35d942f0c9567ba70247dad2))
 * **deps:** bump @noble/hashes from 2.4.0 to 2.5.0 ([#3](https://github.com/codila125/musica-app/issues/3)) ([b896ee3](https://github.com/codila125/musica-app/commit/b896ee33cc75fb6ace9a17ea8255dd2c6a46468a))
 * **sources:** validate server addresses and warn before plain HTTP over the internet ([#10](https://github.com/codila125/musica-app/issues/10)) ([6d441b7](https://github.com/codila125/musica-app/commit/6d441b732aa5766959396beb5b5b19afc9a9c1a1))
