@@ -35,31 +35,32 @@ Use Bun only — never npm, pnpm, yarn, or npx.
 
 ## How each rule is enforced
 
-| AGENTS.md rule                                   | Checked by                                                                                            |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Bun only, `bun.lock` only                        | `check:rules` (foreign lockfiles, npm/npx/yarn/pnpm in scripts and workflows), CI `--frozen-lockfile` |
-| TypeScript only, `strict` on                     | `check:rules` (no `.js`, `strict: true`), `allowJs: false`                                            |
-| No `any`, no unexplained `@ts-` suppressions     | Biome `noExplicitAny`, `noTsIgnore`; `check:rules` (reason + issue link)                              |
-| 500-line cap                                     | `check:rules`                                                                                         |
-| Explicit return types on exports                 | TypeScript `isolatedDeclarations`                                                                     |
-| Null handling explicit                           | TypeScript `noUncheckedIndexedAccess`, Biome `noNonNullAssertion`                                     |
-| Named exports (default only in `src/app/`)       | Biome `noDefaultExport`                                                                               |
-| `@/` alias, no parent-relative imports in `src/` | Biome `noRestrictedImports`                                                                           |
-| `type` over `interface`, no enums                | Biome `useConsistentTypeDefinitions`, `noEnum`                                                        |
-| Max 3 parameters                                 | Biome `useMaxParams`                                                                                  |
-| File naming (kebab-case / PascalCase)            | Biome `useFilenamingConvention`                                                                       |
-| No dead code                                     | knip, TypeScript `noUnusedLocals`/`noUnusedParameters`, Biome `noUnused*`                             |
-| DRY                                              | jscpd (zero clones anywhere, tests included)                                                          |
-| TDD                                              | coverage floor in `scripts/repo-rules/check-coverage.ts` (only ever raised), PR checklist             |
-| `bun:test`, Given-When-Then                      | `check:rules`                                                                                         |
-| TODOs have an owner or issue                     | `check:rules`                                                                                         |
-| Formatting and import order                      | `biome ci` over the whole repository                                                                  |
-| Conventional Commits, no co-author trailers      | `commit-msg` hook, CI `check:commits`, pull request title check                                       |
-| Secure dependencies, Expo SDK alignment          | `bun audit` (high and critical), `expo-doctor`, Dependabot, dependency review (public repo)           |
-| The app actually bundles                         | `check:bundle` (`expo export` for Android)                                                            |
-| No leaked secrets, no insecure code              | gitleaks over the full history, Semgrep, CodeQL (public repo)                                         |
-| Spelling                                         | typos                                                                                                 |
-| Secure workflows                                 | actionlint, zizmor (pedantic), SHA-pinned actions enforced by GitHub                                  |
+| AGENTS.md rule                                       | Checked by                                                                                            |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Bun only, `bun.lock` only                            | `check:rules` (foreign lockfiles, npm/npx/yarn/pnpm in scripts and workflows), CI `--frozen-lockfile` |
+| TypeScript only, `strict` on                         | `check:rules` (no `.js`, `strict: true`), `allowJs: false`                                            |
+| No `any`, no unexplained `@ts-` suppressions         | Biome `noExplicitAny`, `noTsIgnore`; `check:rules` (reason + issue link)                              |
+| 500-line cap                                         | `check:rules`                                                                                         |
+| Explicit return types on exports                     | TypeScript `isolatedDeclarations`                                                                     |
+| Null handling explicit                               | TypeScript `noUncheckedIndexedAccess`, Biome `noNonNullAssertion`                                     |
+| Named exports (default only in `src/app/`)           | Biome `noDefaultExport`                                                                               |
+| `@/` alias, no parent-relative imports in `src/`     | Biome `noRestrictedImports`                                                                           |
+| `type` over `interface`, no enums                    | Biome `useConsistentTypeDefinitions`, `noEnum`                                                        |
+| Max 3 parameters                                     | Biome `useMaxParams`                                                                                  |
+| File naming (kebab-case / PascalCase)                | Biome `useFilenamingConvention`                                                                       |
+| No dead code                                         | knip, TypeScript `noUnusedLocals`/`noUnusedParameters`, Biome `noUnused*`                             |
+| DRY                                                  | jscpd (zero clones anywhere, tests included)                                                          |
+| TDD                                                  | coverage floor in `scripts/repo-rules/check-coverage.ts` (only ever raised), PR checklist             |
+| `bun:test`, Given-When-Then                          | `check:rules`                                                                                         |
+| TODOs have an owner or issue                         | `check:rules`                                                                                         |
+| Formatting and import order                          | `biome ci` over the whole repository                                                                  |
+| Conventional Commits, no AI attribution              | `commit-msg` hook, CI `check:commits`, pull request title check                                       |
+| Pull request follows the template, no AI attribution | CI `Pull request description` (`scripts/repo-rules/check-pull-request.ts`)                            |
+| Secure dependencies, Expo SDK alignment              | `bun audit` (high and critical), `expo-doctor`, Dependabot, dependency review (public repo)           |
+| The app actually bundles                             | `check:bundle` (`expo export` for Android)                                                            |
+| No leaked secrets, no insecure code                  | gitleaks over the full history, Semgrep, CodeQL (public repo)                                         |
+| Spelling                                             | typos                                                                                                 |
+| Secure workflows                                     | actionlint, zizmor (pedantic), SHA-pinned actions enforced by GitHub                                  |
 
 Rules no tool can judge — naming by intent, no abbreviations, one job per
 function, comments that explain _why_, dumb components, checking the Expo v58
