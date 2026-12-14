@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in Musica doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Tap …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Shown in the error report, or in Android Settings → Apps → musica
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Music source
+      options:
+        - Local library
+        - Jellyfin
+        - Subsonic / Navidrome
+    validations:
+      required: true
+  - type: textarea
+    id: error-report
+    attributes:
+      label: Error report
+      description: If the error screen appeared, paste the shared report. Check it contains no server addresses or passwords.
+      render: text
