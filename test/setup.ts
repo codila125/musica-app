@@ -100,6 +100,18 @@ plugin({
         `,
       loader: 'js',
     }));
+    // expo-linear-gradient falls back to a shim view that warns on web; render a plain view.
+    build.onLoad(
+      { filter: /expo-linear-gradient\/(src|build)\/LinearGradient\.(tsx|js)$/ },
+      () => ({
+        contents: `
+          import React from 'react';
+          import { View } from 'react-native-web';
+          export const LinearGradient = (props) => React.createElement(View, props);
+        `,
+        loader: 'js',
+      }),
+    );
     // expo-symbols renders native SF Symbols; no meaning in the test DOM.
     // Stub SymbolView as a passthrough view so screens using it render.
     build.onLoad({ filter: /expo-symbols\/build\/.*\.js$/ }, () => ({

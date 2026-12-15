@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { act } from '@testing-library/react';
 import { MAX_WINDOW_SIZE } from '@/features/player/playlist-window.service';
+import { silenceExpectedWarnings } from '@/lib/console.test-support';
 import {
   cycleModeTo,
   moveNativeForward,
@@ -10,6 +11,7 @@ import {
   setupPlayerWindowHarness,
 } from './player-window.test-support';
 
+silenceExpectedWarnings();
 const harness = setupPlayerWindowHarness();
 pinShuffleOrder();
 

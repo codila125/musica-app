@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { silenceExpectedWarnings } from '@/lib/console.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
+
+silenceExpectedWarnings();
 
 let permissionGranted = false;
 let requestPermissionGranted = false;

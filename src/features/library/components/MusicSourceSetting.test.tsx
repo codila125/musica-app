@@ -1,7 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { silenceExpectedWarnings } from '@/lib/console.test-support';
 import * as mediaLibrary from '@/lib/media-library';
 import type { SourceRadioSelection } from '@/shared/components/SourceRadio';
+
+silenceExpectedWarnings();
 
 const permissionSpy = spyOn(mediaLibrary, 'getAudioPermission');
 const requestPermissionSpy = spyOn(mediaLibrary, 'requestAudioPermission');

@@ -14,6 +14,7 @@ import type { ReactElement } from 'react';
 import { Platform, Share, Text } from 'react-native';
 import { makeExpoRouterMock } from '@/app-shell/expo-router.test-support';
 import { clearFatalError } from '@/features/crash-report/fatal-error.store';
+import { silenceExpectedErrors } from '@/lib/console.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import { actAsync } from '@/lib/react.test-support';
 import * as usageMonitoring from '@/lib/usage-monitoring';
@@ -69,6 +70,8 @@ mockUpdates();
 
 // react-native-web has no Appearance.setColorScheme, which the remounted shell calls in an effect.
 await mockModuleForFile('@/lib/appearance', () => ({ setNativeAppearance: () => undefined }));
+
+silenceExpectedErrors();
 
 const { default: RootLayout } = await import('@/app/_layout');
 

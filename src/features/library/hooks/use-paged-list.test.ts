@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { silenceExpectedWarnings } from '@/lib/console.test-support';
 
 import { type PageLoader, usePagedList } from './use-paged-list';
+
+silenceExpectedWarnings();
 
 const PAGE_SIZE = 2;
 const LOAD_ERROR = 'Could not load.';
