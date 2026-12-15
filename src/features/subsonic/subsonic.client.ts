@@ -1,4 +1,3 @@
-import * as Crypto from 'expo-crypto';
 import { requestSubsonic } from '@/features/subsonic/subsonic.request';
 import {
   buildAuthParams,
@@ -12,6 +11,7 @@ import {
   parseStarredTracksResponse,
 } from '@/features/subsonic/subsonic.service';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
+import { md5Hex, randomHex } from '@/lib/crypto';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
@@ -19,14 +19,10 @@ import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { PlaylistSummary } from '@/shared/types/playlist';
 import type { Track } from '@/shared/types/track';
 
-function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 /** Subsonic token auth: salt is random, token = md5(password + salt). */
 export async function createAuth(password: string): Promise<{ salt: string; token: string }> {
-  const salt = toHex(Crypto.getRandomBytes(8));
-  const token = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.MD5, password + salt);
+  const salt = randomHex(8);
+  const token = await md5Hex(password + salt);
   return { salt, token };
 }
 

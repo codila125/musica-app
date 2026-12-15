@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import { readSecureValue, writeSecureValue } from '@/lib/secure-store';
 import type { SortSelection } from '@/shared/types/track-sort';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 import type { PlaybackMode } from './player.service';
@@ -37,11 +37,11 @@ export async function saveSortSelection(
   scope: PlaybackPreferenceScope,
   selection: SortSelection,
 ): Promise<void> {
-  await SecureStore.setItemAsync(sortKey(scope), JSON.stringify(selection));
+  await writeSecureValue(sortKey(scope), JSON.stringify(selection));
 }
 
 export async function loadSortSelection(scope: PlaybackPreferenceScope): Promise<SortSelection> {
-  const raw = await SecureStore.getItemAsync(sortKey(scope));
+  const raw = await readSecureValue(sortKey(scope));
   if (raw === null) return DEFAULT_SORT_SELECTION;
 
   try {
@@ -57,12 +57,12 @@ export async function savePlaybackMode(
   scope: PlaybackPreferenceScope,
   mode: PlaybackMode,
 ): Promise<void> {
-  await SecureStore.setItemAsync(playbackModeKey(scope), mode);
+  await writeSecureValue(playbackModeKey(scope), mode);
 }
 
 export async function loadPlaybackMode(scope: PlaybackPreferenceScope): Promise<PlaybackMode> {
-  const storedMode = await SecureStore.getItemAsync(playbackModeKey(scope));
-  const raw = storedMode ?? (await SecureStore.getItemAsync(legacyShuffleKey(scope)));
+  const storedMode = await readSecureValue(playbackModeKey(scope));
+  const raw = storedMode ?? (await readSecureValue(legacyShuffleKey(scope)));
   if (raw === 'true') return 'shuffle';
   if (raw === 'repeat' || raw === 'shuffle' || raw === 'normal') return raw;
   return 'normal';
