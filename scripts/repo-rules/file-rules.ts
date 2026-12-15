@@ -102,8 +102,16 @@ function checkCodeComments(file: RepoFile): readonly Violation[] {
   ];
 }
 
-function missingPhase(testBody: readonly string[]): string | undefined {
-  return GWT_PHASES.find((phase) => !testBody.some((line) => line.includes(`// ${phase}`)));
+function phaseViolation(testBody: readonly string[]): string | undefined {
+  let previous = -1;
+  for (const phase of GWT_PHASES) {
+    const pattern = new RegExp(`^\\s*// ${phase}(?:\\s|$)`);
+    const position = testBody.findIndex((line) => pattern.test(line));
+    if (position === -1) return `test is missing a // ${phase} comment`;
+    if (position < previous) return 'test comments must be ordered Given, When, Then';
+    previous = position;
+  }
+  return undefined;
 }
 
 function checkGivenWhenThen(file: RepoFile): readonly Violation[] {
@@ -113,10 +121,8 @@ function checkGivenWhenThen(file: RepoFile): readonly Violation[] {
   const lines = file.content.split('\n');
   const testStarts = lines.flatMap((line, index) => (TEST_START.test(line) ? [index] : []));
   return testStarts.flatMap((start, position) => {
-    const phase = missingPhase(lines.slice(start, testStarts[position + 1] ?? lines.length));
-    return phase
-      ? [{ path: `${file.path}:${start + 1}`, message: `test is missing a // ${phase} comment` }]
-      : [];
+    const violation = phaseViolation(lines.slice(start, testStarts[position + 1] ?? lines.length));
+    return violation ? [{ path: `${file.path}:${start + 1}`, message: violation }] : [];
   });
 }
 
