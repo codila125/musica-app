@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-
 import * as mediaLibrary from '@/lib/media-library';
+import type { SourceRadioSelection } from '@/shared/components/SourceRadio';
 
 const permissionSpy = spyOn(mediaLibrary, 'getAudioPermission');
 const requestPermissionSpy = spyOn(mediaLibrary, 'requestAudioPermission');
@@ -20,35 +20,39 @@ afterAll(() => {
   requestPermissionSpy.mockRestore();
 });
 
+async function renderMusicSourceSetting(selection?: SourceRadioSelection): Promise<void> {
+  await act(async () => {
+    render(<MusicSourceSetting selection={selection} />);
+  });
+}
+
 describe('MusicSourceSetting', () => {
-  it('selects local music from its source setting', () => {
+  it('selects local music from its source setting', async () => {
     // Given local music is an available but inactive source
     let selectCount = 0;
 
     // When the source radio is pressed
-    render(
-      <MusicSourceSetting
-        selection={{
-          selected: false,
-          disabled: false,
-          onPress: () => {
-            selectCount += 1;
-          },
-        }}
-      />,
-    );
+    await renderMusicSourceSetting({
+      selected: false,
+      disabled: false,
+      onPress: () => {
+        selectCount += 1;
+      },
+    });
     fireEvent.click(screen.getByRole('radio', { name: 'Local music' }));
 
     // Then local music becomes selected
     expect(selectCount).toBe(1);
   });
 
-  it('asks for access when the local library is idle', () => {
+  it('asks for access when the local library is idle', async () => {
     // Given local music access has not been requested
 
     // When the setting renders and its action is pressed
-    render(<MusicSourceSetting />);
-    fireEvent.click(screen.getByText('Grant access'));
+    await renderMusicSourceSetting();
+    await act(async () => {
+      fireEvent.click(screen.getByText('Grant access'));
+    });
 
     // Then access is requested
     expect(requestPermissionSpy).toHaveBeenCalledTimes(1);
@@ -65,7 +69,7 @@ describe('MusicSourceSetting', () => {
     );
 
     // When the user requests local music access
-    render(<MusicSourceSetting />);
+    await renderMusicSourceSetting();
     fireEvent.click(screen.getByText('Grant access'));
 
     // Then access progress is visible until permission resolves
@@ -80,7 +84,7 @@ describe('MusicSourceSetting', () => {
     requestPermissionSpy.mockResolvedValue(false);
 
     // When the setting renders and access is requested
-    render(<MusicSourceSetting />);
+    await renderMusicSourceSetting();
     fireEvent.click(screen.getByText('Grant access'));
 
     // Then the denial message and retry action are visible
@@ -93,11 +97,13 @@ describe('MusicSourceSetting', () => {
     permissionSpy.mockRejectedValue(new Error('permission check failed'));
 
     // When the retry action is pressed
-    render(<MusicSourceSetting />);
+    await renderMusicSourceSetting();
 
     // Then the error is visible and access is requested again
     expect(await screen.findByText('Could not check local music access. Try again.')).toBeTruthy();
-    fireEvent.click(screen.getByText('Try again'));
+    await act(async () => {
+      fireEvent.click(screen.getByText('Try again'));
+    });
     expect(requestPermissionSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -106,7 +112,7 @@ describe('MusicSourceSetting', () => {
     permissionSpy.mockResolvedValue(true);
 
     // When the setting renders
-    render(<MusicSourceSetting />);
+    await renderMusicSourceSetting();
 
     // Then it confirms access without enumerating tracks
     expect(

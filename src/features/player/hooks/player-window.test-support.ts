@@ -89,6 +89,23 @@ export function pinShuffleOrder(): ReturnType<typeof spyOn<typeof shuffleModule,
   return shuffleSpy;
 }
 
+/** Moves the native playlist forward `count` times from its live index, as remote Next or auto-advance does. */
+export function moveNativeForward(harness: PlayerWindowHarness, count: number): void {
+  for (let move = 0; move < count; move += 1) {
+    act(() => harness.fake.moveNatively(harness.fake.playlist.currentIndex + 1));
+  }
+}
+
+/** Moves native forward one index per tick, starting after the current one. */
+export function advanceNatively(harness: PlayerWindowHarness, times: number): void {
+  for (let move = 1; move <= times; move += 1) act(() => harness.fake.moveNatively(move));
+}
+
+/** Presses the in-app Next control `count` times. */
+export function pressPlayNext(player: Pick<RenderedPlayer, 'result'>, count: number): void {
+  for (let press = 0; press < count; press += 1) act(() => player.result.current.playNext());
+}
+
 export async function cycleModeTo(
   player: Pick<RenderedPlayer, 'result'>,
   mode: 'normal' | 'shuffle' | 'repeat',

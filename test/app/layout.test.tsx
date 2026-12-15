@@ -15,6 +15,7 @@ import { Platform, Share, Text } from 'react-native';
 import { makeExpoRouterMock } from '@/app-shell/expo-router.test-support';
 import { clearFatalError } from '@/features/crash-report/fatal-error.store';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
+import { actAsync } from '@/lib/react.test-support';
 import * as usageMonitoring from '@/lib/usage-monitoring';
 
 type ScreenBehaviour = { shouldThrow: boolean; error: unknown };
@@ -71,6 +72,12 @@ await mockModuleForFile('@/lib/appearance', () => ({ setNativeAppearance: () => 
 
 const { default: RootLayout } = await import('@/app/_layout');
 
+async function renderRootLayout(): Promise<void> {
+  await act(async () => {
+    render(<RootLayout />);
+  });
+}
+
 function makeScreenThrow(error: unknown): void {
   screenBehaviour.shouldThrow = true;
   screenBehaviour.error = error;
@@ -81,8 +88,8 @@ function readMailDraft(): { url: URL; body: string } {
   return { url, body: url.searchParams.get('body') ?? '' };
 }
 
-function pressShare(): void {
-  fireEvent.click(screen.getByText('Share error report'));
+async function pressShare(): Promise<void> {
+  await actAsync(() => fireEvent.click(screen.getByText('Share error report')));
 }
 
 type GlobalHandler = (error: unknown, isFatal?: boolean) => void;
@@ -112,8 +119,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
-  clearFatalError();
+afterEach(async () => {
+  await act(async () => {
+    clearFatalError();
+  });
   setDevelopmentBuild(false);
   previousHandler.mockReset();
   screenBehaviour.shouldThrow = false;
@@ -136,50 +145,50 @@ afterAll(() => {
 });
 
 describe('RootLayout', () => {
-  it('shows the error screen when a non-Error value is thrown while rendering', () => {
+  it('shows the error screen when a non-Error value is thrown while rendering', async () => {
     // Given a screen that throws a plain string while rendering
     makeScreenThrow('boom');
 
     // When the root layout renders
-    render(<RootLayout />);
+    await renderRootLayout();
 
     // Then the error screen replaces the routes
     expect(screen.getByText('Something went wrong')).toBeTruthy();
     expect(screen.getByText('Try again')).toBeTruthy();
   });
 
-  it('renders the routes again when Try again is pressed and the screen no longer throws', () => {
+  it('renders the routes again when Try again is pressed and the screen no longer throws', async () => {
     // Given the error screen is showing for a throwing screen
     makeScreenThrow(new Error('boom'));
-    render(<RootLayout />);
+    await renderRootLayout();
     screenBehaviour.shouldThrow = false;
 
     // When Try again is pressed
-    fireEvent.click(screen.getByText('Try again'));
+    await actAsync(() => fireEvent.click(screen.getByText('Try again')));
 
     // Then the normal screen is back and the heading is gone
     expect(screen.getByText('Home screen')).toBeTruthy();
     expect(screen.queryByText('Something went wrong')).toBeNull();
   });
 
-  it('shows the error screen again when Try again is pressed and the screen still throws', () => {
+  it('shows the error screen again when Try again is pressed and the screen still throws', async () => {
     // Given the error screen is showing for a throwing screen
     makeScreenThrow(new Error('boom'));
-    render(<RootLayout />);
+    await renderRootLayout();
 
     // When Try again is pressed while the screen still throws
-    fireEvent.click(screen.getByText('Try again'));
+    await actAsync(() => fireEvent.click(screen.getByText('Try again')));
 
     // Then the error screen is shown again
     expect(screen.getByText('Something went wrong')).toBeTruthy();
   });
 
-  it('shows the error screen with Try again and Share error report when a screen throws while rendering', () => {
+  it('shows the error screen with Try again and Share error report when a screen throws while rendering', async () => {
     // Given a screen that throws an Error while rendering
     makeScreenThrow(new Error('boom'));
 
     // When the root layout renders
-    render(<RootLayout />);
+    await renderRootLayout();
 
     // Then the error screen offers both buttons
     expect(screen.getByText('Something went wrong')).toBeTruthy();
@@ -193,13 +202,12 @@ describe('RootLayout', () => {
     const error = new Error('boom');
     error.stack = 'Error: boom\n    at HomeScreen (home.tsx:12:3)';
     makeScreenThrow(error);
-    render(<RootLayout />);
+    await renderRootLayout();
 
     // When Share error report is pressed
-    pressShare();
+    await pressShare();
 
     // Then one mail draft opens addressed to support with the full report
-    await act(async () => {});
     const { url, body } = readMailDraft();
     expect(openURL).toHaveBeenCalledTimes(1);
     expect(url.protocol).toBe('mailto:');
@@ -222,13 +230,12 @@ describe('RootLayout', () => {
     mockUpdates();
     constantsState.expoConfig = null;
     makeScreenThrow(new Error('boom'));
-    render(<RootLayout />);
+    await renderRootLayout();
 
     // When Share error report is pressed
-    pressShare();
+    await pressShare();
 
     // Then the report uses the placeholders
-    await act(async () => {});
     const { url, body } = readMailDraft();
     expect(url.searchParams.get('subject')).toBe('Musica error report unknown');
     expect(body).toContain('App version: unknown');
@@ -237,12 +244,12 @@ describe('RootLayout', () => {
     expect(body).toContain('Channel: none');
   });
 
-  it('exposes the error heading and both buttons to screen readers', () => {
+  it('exposes the error heading and both buttons to screen readers', async () => {
     // Given a throwing screen
     makeScreenThrow(new Error('boom'));
 
     // When the error screen shows
-    render(<RootLayout />);
+    await renderRootLayout();
 
     // Then the heading and both buttons carry their roles and names
     expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeTruthy();
@@ -255,13 +262,12 @@ describe('RootLayout', () => {
     openURL.mockRejectedValueOnce(new Error('no mail app'));
     shareSpy.mockResolvedValue({ action: 'sharedAction', activityType: undefined });
     makeScreenThrow(new Error('boom'));
-    render(<RootLayout />);
+    await renderRootLayout();
 
     // When Share error report is pressed
-    pressShare();
+    await pressShare();
 
     // Then the share sheet opens with the report text that the mail draft carried
-    await act(async () => {});
     const { body } = readMailDraft();
     expect(shareSpy).toHaveBeenCalledTimes(1);
     expect(shareSpy.mock.calls[0]?.[0]).toEqual({
@@ -276,13 +282,12 @@ describe('RootLayout', () => {
     openURL.mockRejectedValueOnce(new Error('no mail app'));
     shareSpy.mockRejectedValue(new Error('no share sheet'));
     makeScreenThrow(new Error('boom'));
-    render(<RootLayout />);
+    await renderRootLayout();
 
     // When Share error report is pressed
-    pressShare();
+    await pressShare();
 
     // Then the screen says so and Share can be pressed again
-    await act(async () => {});
     expect(screen.getByRole('alert').textContent).toBe("Couldn't open an app to share the report.");
     expect(
       screen.getByRole('button', { name: 'Share error report' }).hasAttribute('disabled'),
@@ -306,13 +311,12 @@ describe('RootLayout', () => {
     );
     error.stack = 'Error: boom\n    at login (api_key=k3y&password=hunter2)';
     makeScreenThrow(error);
-    render(<RootLayout />);
+    await renderRootLayout();
 
     // When Share error report is pressed
-    pressShare();
+    await pressShare();
 
     // Then the shared text is redacted and keeps none of the original values
-    await act(async () => {});
     const { body } = readMailDraft();
     expect(body).toContain('[redacted]');
     expect(body).not.toMatch(
@@ -322,7 +326,7 @@ describe('RootLayout', () => {
 
   it('shows the error screen and reports a fatal error raised outside rendering in a release build', async () => {
     // Given the routes are showing in a release build
-    render(<RootLayout />);
+    await renderRootLayout();
     const error = new Error('timer exploded');
 
     // When a fatal error is raised outside rendering
@@ -331,26 +335,25 @@ describe('RootLayout', () => {
     // Then the error screen shows, the previous handler is skipped and the report describes it
     expect(screen.getByRole('heading', { name: 'Something went wrong' })).toBeTruthy();
     expect(previousHandler).not.toHaveBeenCalled();
-    pressShare();
-    await act(async () => {});
+    await pressShare();
     expect(readMailDraft().body).toContain('timer exploded');
   });
 
-  it('records a render error with usage monitoring', () => {
+  it('records a render error with usage monitoring', async () => {
     // Given a screen that throws while rendering
     const error = new Error('render exploded');
     makeScreenThrow(error);
 
     // When the root layout renders
-    render(<RootLayout />);
+    await renderRootLayout();
 
     // Then the caught error is sent to usage monitoring
     expect(reportUsageErrorSpy).toHaveBeenCalledWith(error);
   });
 
-  it('records a fatal error raised outside rendering with usage monitoring', () => {
+  it('records a fatal error raised outside rendering with usage monitoring', async () => {
     // Given the routes are showing in a release build
-    render(<RootLayout />);
+    await renderRootLayout();
     const error = new Error('timer exploded');
 
     // When a fatal error is raised outside rendering
@@ -360,9 +363,9 @@ describe('RootLayout', () => {
     expect(reportUsageErrorSpy).toHaveBeenCalledWith(error);
   });
 
-  it('records a non-fatal error raised outside rendering with usage monitoring', () => {
+  it('records a non-fatal error raised outside rendering with usage monitoring', async () => {
     // Given the routes are showing
-    render(<RootLayout />);
+    await renderRootLayout();
     const error = new Error('soft failure');
 
     // When a non-fatal error is raised outside rendering
@@ -377,29 +380,28 @@ describe('RootLayout', () => {
     // Given nothing has been saved
 
     // When the root layout mounts
-    render(<RootLayout />);
-    await act(async () => {});
+    await renderRootLayout();
 
     // Then usage monitoring is told not to collect until the listener agrees
     expect(setUsageSharingSpy).toHaveBeenCalledWith(false);
   });
 
-  it('renders the routes again when Try again is pressed after a fatal error', () => {
+  it('renders the routes again when Try again is pressed after a fatal error', async () => {
     // Given the error screen is showing for a fatal error
-    render(<RootLayout />);
+    await renderRootLayout();
     raiseGlobalError(new Error('timer exploded'), true);
 
     // When Try again is pressed
-    fireEvent.click(screen.getByText('Try again'));
+    await actAsync(() => fireEvent.click(screen.getByText('Try again')));
 
     // Then the routes are back
     expect(screen.getByText('Home screen')).toBeTruthy();
     expect(screen.queryByText('Something went wrong')).toBeNull();
   });
 
-  it('passes a non-fatal error unchanged to the previously installed handler', () => {
+  it('passes a non-fatal error unchanged to the previously installed handler', async () => {
     // Given the routes are showing
-    render(<RootLayout />);
+    await renderRootLayout();
     const error = new Error('minor');
 
     // When a non-fatal error is raised
@@ -410,10 +412,10 @@ describe('RootLayout', () => {
     expect(screen.getByText('Home screen')).toBeTruthy();
   });
 
-  it('passes a fatal error unchanged to the previously installed handler in a development build', () => {
+  it('passes a fatal error unchanged to the previously installed handler in a development build', async () => {
     // Given the routes are showing in a development build
     setDevelopmentBuild(true);
-    render(<RootLayout />);
+    await renderRootLayout();
     const error = new Error('dev crash');
 
     // When a fatal error is raised

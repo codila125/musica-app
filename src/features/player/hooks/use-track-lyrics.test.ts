@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
 import type { Track } from '@/shared/types/track';
 import { useTrackLyrics } from './use-track-lyrics';
@@ -133,5 +133,6 @@ describe('useTrackLyrics', () => {
 
     // Then the old lyrics are not shown while the new ones load
     expect(result.current).toEqual({ status: 'loading' });
+    await act(async () => {});
   });
 });
