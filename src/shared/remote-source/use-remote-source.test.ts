@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, type RenderHookResult, renderHook, waitFor } from '@testing-library/react';
+import { silenceExpectedWarnings } from '@/lib/console.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import { notifySourceAvailabilityChanged } from '@/shared/source-availability-events';
 import type {
@@ -8,6 +9,8 @@ import type {
   RemoteCredentials,
   RemoteSourceAdapter,
 } from './remote-source.contract';
+
+silenceExpectedWarnings();
 
 type TestConnection = { readonly serverUrl: string; readonly session: string };
 

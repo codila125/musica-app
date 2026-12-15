@@ -1,5 +1,4 @@
 import { Button } from '@expo/ui';
-import { MenuView } from '@expo/ui/community/menu';
 import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,9 +9,9 @@ import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedTextInput } from '@/shared/components/ThemedTextInput';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { useTheme } from '@/shared/hooks/use-theme';
-import { SETTINGS_STYLES } from '@/shared/settings-styles';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 import type { PlaylistSummary } from '@/shared/types/playlist';
+import { PlaylistCollectionRow } from './components/PlaylistCollectionRow';
 import { usePlaylistCollections } from './hooks/use-playlist-collections';
 import type { PlaylistCollectionRoute } from './playlist.types';
 
@@ -24,15 +23,6 @@ type PlaylistsScreenProps = {
 function songCount(count: number): string {
   return `${count} ${count === 1 ? 'song' : 'songs'}`;
 }
-
-type CollectionRowOptions = {
-  readonly id: string;
-  readonly title: string;
-  readonly subtitle: string;
-  readonly onPress: () => void;
-  readonly disabled?: boolean;
-  readonly onDelete?: () => void;
-};
 
 export function PlaylistsScreen({
   isFocused = true,
@@ -62,89 +52,25 @@ export function PlaylistsScreen({
     setPlaylistToDelete(null);
   }
 
-  function renderCollectionRow({
-    id,
-    title,
-    subtitle,
-    onPress,
-    disabled = false,
-    onDelete,
-  }: CollectionRowOptions) {
-    return (
-      <View
-        style={[
-          SETTINGS_STYLES.card,
-          styles.collectionRow,
-          { backgroundColor: theme.backgroundElement },
-        ]}
-      >
-        {onDelete ? (
-          <MenuView
-            actions={[
-              { id: 'delete-playlist', title: 'Delete', attributes: { destructive: true } },
-            ]}
-            onPressAction={(event) => {
-              if (event.nativeEvent.event === 'delete-playlist') onDelete();
-            }}
-            style={styles.menuTrigger}
-            testID={`playlist-actions-${id}`}
-          >
-            <View
-              accessibilityLabel={`Actions for playlist ${title}`}
-              accessibilityRole="button"
-              style={styles.menuTriggerContent}
-            >
-              <ThemedText type="subtitle" themeColor="textSecondary" style={styles.menuDots}>
-                ⋮
-              </ThemedText>
-            </View>
-          </MenuView>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled }}
-          disabled={disabled}
-          onPress={onPress}
-          style={({ pressed }) => [
-            styles.collectionMain,
-            pressed && styles.pressed,
-            disabled && styles.disabled,
-          ]}
-          testID={`playlist-collection-${id}`}
-        >
-          <View style={styles.collectionCopy}>
-            <ThemedText type="default" numberOfLines={1} style={styles.collectionTitle}>
-              {title}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {subtitle}
-            </ThemedText>
-          </View>
-          <ThemedText type="subtitle" themeColor="textSecondary" style={styles.chevron}>
-            ›
-          </ThemedText>
-        </Pressable>
-      </View>
-    );
-  }
-
   function renderPlaylist(playlist: PlaylistSummary) {
-    return renderCollectionRow({
-      id: playlist.id,
-      title: playlist.name,
-      subtitle: songCount(playlist.trackCount),
-      onPress: () => {
-        if (activeSource === 'jellyfin' || activeSource === 'subsonic') {
-          onOpenCollection({
-            kind: 'playlist',
-            source: activeSource,
-            playlistId: playlist.id,
-            playlistName: playlist.name,
-          });
-        }
-      },
-      onDelete: isRemoteSource ? () => setPlaylistToDelete(playlist) : undefined,
-    });
+    return (
+      <PlaylistCollectionRow
+        id={playlist.id}
+        title={playlist.name}
+        subtitle={songCount(playlist.trackCount)}
+        onPress={() => {
+          if (activeSource === 'jellyfin' || activeSource === 'subsonic') {
+            onOpenCollection({
+              kind: 'playlist',
+              source: activeSource,
+              playlistId: playlist.id,
+              playlistName: playlist.name,
+            });
+          }
+        }}
+        onDelete={isRemoteSource ? () => setPlaylistToDelete(playlist) : undefined}
+      />
+    );
   }
 
   return (
@@ -161,17 +87,17 @@ export function PlaylistsScreen({
           ListHeaderComponent={
             <View style={styles.listHeader}>
               <ThemedText type="title">Playlists</ThemedText>
-              {renderCollectionRow({
-                id: 'favorites',
-                title: 'Favorites',
-                subtitle: songCount(collections.favoriteIds.length),
-                onPress: () => {
+              <PlaylistCollectionRow
+                id="favorites"
+                title="Favorites"
+                subtitle={songCount(collections.favoriteIds.length)}
+                onPress={() => {
                   if (activeSource !== null) {
                     onOpenCollection({ kind: 'favorites', source: activeSource });
                   }
-                },
-                disabled: activeSource === null,
-              })}
+                }}
+                disabled={activeSource === null}
+              />
 
               <View style={styles.sectionHeader}>
                 <ThemedText type="default" style={styles.sectionTitle}>
@@ -318,45 +244,6 @@ const styles = StyleSheet.create({
   },
   listHeader: {
     gap: Spacing.four,
-  },
-  collectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  collectionMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  menuTrigger: {
-    marginRight: Spacing.two,
-  },
-  menuTriggerContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    minWidth: 44,
-  },
-  menuDots: {
-    fontSize: 24,
-    lineHeight: 24,
-  },
-  collectionCopy: {
-    flex: 1,
-    gap: Spacing.two,
-  },
-  collectionTitle: {
-    fontWeight: '700',
-  },
-  chevron: {
-    marginLeft: Spacing.two,
-  },
-  pressed: {
-    opacity: 0.65,
-  },
-  disabled: {
-    opacity: 0.5,
   },
   sectionHeader: {
     flexDirection: 'row',

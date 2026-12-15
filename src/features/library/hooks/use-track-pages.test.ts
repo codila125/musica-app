@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
-
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import type { AudioAssetRecord, MusicSource } from '@/features/library/library.types';
 import type { SubsonicConnection } from '@/features/subsonic/subsonic.types';
+import { silenceExpectedWarnings } from '@/lib/console.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import {
   capturedRequest,
@@ -13,6 +13,8 @@ import {
   restoreFetch,
 } from '@/shared/remote-source/fetch.test-support';
 import { SortDirection, TrackSort } from '@/shared/types/track-sort';
+
+silenceExpectedWarnings();
 
 let audioAssets: readonly AudioAssetRecord[] = [];
 let audioAssetsError: Error | null = null;

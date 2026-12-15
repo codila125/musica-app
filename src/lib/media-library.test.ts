@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'bun:test';
+import { beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 type FakeAssetInfo = {
@@ -227,6 +227,7 @@ describe('media library', () => {
     ]);
 
     // When the saved favorite ids are resolved
+    const warning = spyOn(console, 'warn').mockImplementation(() => {});
     const records = await fetchAudioAssetsByIds(['asset-1', 'asset-deleted']);
 
     // Then the deleted id is omitted after one library query
@@ -239,6 +240,11 @@ describe('media library', () => {
       },
     ]);
     expect(queryExecutions).toBe(0);
+    expect(warning).toHaveBeenCalledWith(
+      'Could not resolve a saved audio asset',
+      expect.any(Error),
+    );
+    warning.mockRestore();
   });
 });
 

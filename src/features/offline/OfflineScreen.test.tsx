@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import * as playerHook from '@/features/player/hooks/use-player';
 import { PlayerProvider } from '@/features/player/player-provider';
@@ -57,16 +57,22 @@ beforeEach(() => {
   }));
 });
 
-describe('OfflineScreen', () => {
-  it('keeps sort at the top and moves shuffle into the player', () => {
-    // Given a downloaded track that can be played
-
-    // When the offline screen opens and the track starts playing
+async function renderOfflineScreen(): Promise<void> {
+  await act(async () => {
     render(
       <PlayerProvider>
         <OfflineScreen />
       </PlayerProvider>,
     );
+  });
+}
+
+describe('OfflineScreen', () => {
+  it('keeps sort at the top and moves shuffle into the player', async () => {
+    // Given a downloaded track that can be played
+
+    // When the offline screen opens and the track starts playing
+    await renderOfflineScreen();
     fireEvent.click(screen.getByText('Track One'));
     const shuffleButton = screen.getByTestId('shuffle-button');
 
@@ -75,15 +81,11 @@ describe('OfflineScreen', () => {
     expect(screen.getByTestId('player-bar-overlay').contains(shuffleButton)).toBe(true);
   });
 
-  it('shows downloaded tracks and removes one from its action menu', () => {
+  it('shows downloaded tracks and removes one from its action menu', async () => {
     // Given one downloaded track
 
     // When the Offline screen opens and the removal action is pressed
-    render(
-      <PlayerProvider>
-        <OfflineScreen />
-      </PlayerProvider>,
-    );
+    await renderOfflineScreen();
     fireEvent.click(screen.getByLabelText('Actions for Track One'));
     fireEvent.click(screen.getByText('Remove from downloads'));
 
@@ -92,28 +94,20 @@ describe('OfflineScreen', () => {
     expect(removeCount).toBe(1);
   });
 
-  it('does not offer playlist membership from downloaded tracks', () => {
+  it('does not offer playlist membership from downloaded tracks', async () => {
     // Given a downloaded track in the Offline section
 
     // When the track action menu opens
-    render(
-      <PlayerProvider>
-        <OfflineScreen />
-      </PlayerProvider>,
-    );
+    await renderOfflineScreen();
     fireEvent.click(screen.getByLabelText('Actions for Track One'));
 
     // Then no curated Offline Songs action is offered
     expect(screen.queryByText('Add to Offline Songs')).toBeNull();
   });
 
-  it('shows playback controls after a downloaded track is selected', () => {
+  it('shows playback controls after a downloaded track is selected', async () => {
     // Given one downloaded track in the offline library
-    render(
-      <PlayerProvider>
-        <OfflineScreen />
-      </PlayerProvider>,
-    );
+    await renderOfflineScreen();
 
     // When the user selects that track
     fireEvent.click(screen.getByText('Track One'));
@@ -125,11 +119,7 @@ describe('OfflineScreen', () => {
 
   it('plays a random downloaded track from the random button', async () => {
     // Given one downloaded track and nothing playing
-    render(
-      <PlayerProvider>
-        <OfflineScreen />
-      </PlayerProvider>,
-    );
+    await renderOfflineScreen();
 
     // When the random button is pressed
     fireEvent.click(screen.getByLabelText('Play a random song'));
@@ -141,11 +131,7 @@ describe('OfflineScreen', () => {
   it('queues every download in random order from the random button', async () => {
     // Given two downloads listed in title order
     downloadedTracks = [TRACK, SECOND_TRACK];
-    render(
-      <PlayerProvider>
-        <OfflineScreen />
-      </PlayerProvider>,
-    );
+    await renderOfflineScreen();
 
     // When the random button is pressed
     fireEvent.click(screen.getByLabelText('Play a random song'));
@@ -156,31 +142,23 @@ describe('OfflineScreen', () => {
     expect([...queuedIds].sort()).toEqual(['track-1', 'track-2']);
   });
 
-  it('shows the empty state when no tracks are downloaded', () => {
+  it('shows the empty state when no tracks are downloaded', async () => {
     // Given there are no downloaded tracks
     downloadedTracks = [];
 
     // When the offline screen opens
-    render(
-      <PlayerProvider>
-        <OfflineScreen />
-      </PlayerProvider>,
-    );
+    await renderOfflineScreen();
 
     // Then it explains that the library has no tracks
     expect(screen.getByText('No tracks found')).toBeTruthy();
   });
 
-  it('hides search, sort, and random when nothing is downloaded', () => {
+  it('hides search, sort, and random when nothing is downloaded', async () => {
     // Given there are no downloaded tracks
     downloadedTracks = [];
 
     // When the offline screen opens
-    render(
-      <PlayerProvider>
-        <OfflineScreen />
-      </PlayerProvider>,
-    );
+    await renderOfflineScreen();
 
     // Then there is nothing to search, sort, or pick at random
     expect(screen.queryByTestId('random-button')).toBeNull();
@@ -188,16 +166,12 @@ describe('OfflineScreen', () => {
     expect(screen.queryByTestId('sort-button')).toBeNull();
   });
 
-  it('keeps search available when a search matches no downloads', () => {
+  it('keeps search available when a search matches no downloads', async () => {
     // Given a downloaded track
     downloadedTracks = [TRACK];
 
     // When a search matches nothing
-    render(
-      <PlayerProvider>
-        <OfflineScreen />
-      </PlayerProvider>,
-    );
+    await renderOfflineScreen();
     fireEvent.click(screen.getByTestId('search-button'));
     const input = screen.getByPlaceholderText('Search tracks');
     fireEvent.change(input, { target: { value: 'missing' } });
@@ -207,16 +181,12 @@ describe('OfflineScreen', () => {
     expect(screen.getByPlaceholderText('Search tracks')).toBeTruthy();
   });
 
-  it('filters downloaded tracks from the native search control', () => {
+  it('filters downloaded tracks from the native search control', async () => {
     // Given multiple downloaded tracks
     downloadedTracks = [TRACK, SECOND_TRACK];
 
     // When the Offline screen searches for one title
-    render(
-      <PlayerProvider>
-        <OfflineScreen />
-      </PlayerProvider>,
-    );
+    await renderOfflineScreen();
     fireEvent.click(screen.getByTestId('search-button'));
     const input = screen.getByPlaceholderText('Search tracks');
     fireEvent.change(input, { target: { value: 'second' } });

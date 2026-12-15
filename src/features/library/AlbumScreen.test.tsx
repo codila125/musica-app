@@ -1,10 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { recordPlayerControls } from '@/features/player/hooks/player-controls.test-support';
 import * as playlistCollectionsHook from '@/features/playlists/hooks/use-playlist-collections';
 import { makeCollections } from '@/features/playlists/playlist-collections.test-support';
 import type { Track } from '@/shared/types/track';
 import * as browseService from './browse.service';
+import type { BrowseTarget } from './browse-target';
 
 const TRACK: Track = { id: 'track-1', uri: 'https://jf/track-1', title: 'Carey', durationMs: 1 };
 
@@ -31,12 +32,20 @@ afterAll(() => {
   collectionsSpy.mockRestore();
 });
 
+async function renderAlbum(
+  album: BrowseTarget | null,
+  onBack: () => void = () => {},
+): Promise<void> {
+  await act(async () => {
+    render(<AlbumScreen album={album} onBack={onBack} />);
+  });
+}
 describe('AlbumScreen', () => {
   it('shows the album name and its tracks', async () => {
     // Given an album with one track
 
     // When the album screen opens
-    render(<AlbumScreen album={ALBUM} onBack={() => {}} />);
+    await renderAlbum(ALBUM);
 
     // Then the name and the track are shown
     expect(screen.getByText('Blue')).toBeTruthy();
@@ -45,7 +54,7 @@ describe('AlbumScreen', () => {
 
   it('plays a pressed track from the album queue', async () => {
     // Given the album's tracks are listed
-    render(<AlbumScreen album={ALBUM} onBack={() => {}} />);
+    await renderAlbum(ALBUM);
     await waitFor(() => expect(screen.getByText('Carey')).toBeTruthy());
 
     // When the track is pressed
@@ -56,17 +65,12 @@ describe('AlbumScreen', () => {
     expect(recorded.registeredQueue?.sourceKey).toBe('album:jellyfin:album-1');
   });
 
-  it('goes back when the back button is pressed', () => {
+  it('goes back when the back button is pressed', async () => {
     // Given the album screen
     let wentBack = false;
-    render(
-      <AlbumScreen
-        album={ALBUM}
-        onBack={() => {
-          wentBack = true;
-        }}
-      />,
-    );
+    await renderAlbum(ALBUM, () => {
+      wentBack = true;
+    });
 
     // When back is pressed
     fireEvent.click(screen.getByLabelText('Back'));
@@ -75,11 +79,11 @@ describe('AlbumScreen', () => {
     expect(wentBack).toBe(true);
   });
 
-  it('explains when the album cannot be opened', () => {
+  it('explains when the album cannot be opened', async () => {
     // Given route params that name no album
 
     // When the album screen opens
-    render(<AlbumScreen album={null} onBack={() => {}} />);
+    await renderAlbum(null);
 
     // Then it says the album is unavailable
     expect(screen.getByText('This album is unavailable.')).toBeTruthy();

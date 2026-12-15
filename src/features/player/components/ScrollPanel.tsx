@@ -170,6 +170,7 @@ export function ScrollPanel({
           contentContainerStyle={styles.content}
           onContentSizeChange={handleContentSizeChange}
           onScroll={handleScroll}
+          scrollEventThrottle={16}
         />
       ) : (
         <ScrollView
@@ -182,6 +183,7 @@ export function ScrollPanel({
           contentContainerStyle={styles.content}
           onContentSizeChange={handleContentSizeChange}
           onScroll={handleScroll}
+          scrollEventThrottle={16}
         >
           {children}
         </ScrollView>
