@@ -154,9 +154,6 @@ for ruleset in .github/rulesets/*.json; do
 done
 ```
 
-See [docs/operations.md](./docs/operations.md) for the maintainer access,
-recovery and rollback model.
-
 ## Reporting issues
 
 Report bugs and feature requests in
