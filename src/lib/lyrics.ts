@@ -94,7 +94,10 @@ async function fetchLyricsPayload(
     const contentType = response.headers.get('content-type') ?? '';
     return contentType.includes('json') ? await response.json() : await response.text();
   } catch (error) {
-    if (!signal?.aborted) console.warn(`Failed to fetch lyrics from ${withoutQuery(uri)}`, error);
+    // Timeouts and caller cancellations are expected misses, not failures.
+    if (!controller.signal.aborted) {
+      console.warn(`Failed to fetch lyrics from ${withoutQuery(uri)}`, error);
+    }
     return null;
   } finally {
     clearTimeout(timeout);
