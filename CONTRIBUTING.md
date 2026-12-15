@@ -32,8 +32,11 @@ Use Bun for everything. npm, pnpm, yarn and npx are rejected by the checks.
    for example `fix(player): resume after a phone call`. The git hooks run the
    type checker, linter, formatter, repository rules and tests on every commit,
    and check the message.
-4. Run `bun run verify` before pushing. It runs the same checks as CI.
-5. Open a pull request against `preview` and fill in the template:
+4. Run `bun run verify` before pushing. It runs the same code-quality checks
+   as CI. The security scanners (gitleaks, Semgrep, typos, actionlint, zizmor
+   and CodeQL) run in CI only.
+5. Open a pull request against `preview` and fill in the template. Its sections
+   are guidance; the description check is advisory and does not block merging.
    - **Summary:** the smallest view of the change, such as a diff sketch, call
      tree or pseudocode.
    - **Evidence:** before and after. Screenshots for visual changes, otherwise
@@ -61,8 +64,8 @@ CI and tooling work uses `ci:` or `chore:`, even when it fixes something.
 
 ## Checks
 
-Every rule in AGENTS.md that a tool can judge runs twice: locally through the
-git hooks and `bun run verify`, and again in CI.
+Every rule in AGENTS.md that a tool can judge runs in CI. Most also run locally
+through the git hooks and `bun run verify`; the security scanners are CI-only.
 
 | Rule                                         | Checked by                                                                      |
 | -------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -84,7 +87,7 @@ git hooks and `bun run verify`, and again in CI.
 | TODOs have an owner or issue                 | `check:rules`                                                                   |
 | Formatting and import order                  | `biome ci`                                                                      |
 | Conventional Commits, no AI attribution      | `commit-msg` hook, `check:commits`, pull request title check                    |
-| Pull request description                     | `Pull request description` check                                                |
+| Pull request template (advisory)             | `Pull request description` check (not required to merge)                        |
 | Safe, SDK-compatible dependencies            | `bun audit`, `expo-doctor`, Dependabot, dependency review                       |
 | The app builds                               | `check:bundle` (Android `expo export`)                                          |
 | No secrets or insecure code                  | gitleaks, Semgrep, CodeQL                                                       |
@@ -93,6 +96,9 @@ git hooks and `bun run verify`, and again in CI.
 
 Naming, one job per function, useful comments and render-only components are
 judged in review.
+
+Required status checks come from the branch rulesets. They include CodeQL and
+Dependency review alongside the quality, security and workflow jobs.
 
 A bot also comments on each pull request saying whether it changes the native
 layer. If it does, shipping it needs a new APK instead of an over-the-air
@@ -117,6 +123,14 @@ Dependabot proposes dependency updates weekly. It skips the Expo SDK, React,
 React Native and TypeScript, which are updated with `bunx expo install --fix`
 so they stay on versions the SDK supports.
 
+Musica currently has one maintainer, so no approving review is required.
+GitHub does not let a maintainer approve their own pull request. The
+repository-admin role has an `always` bypass on both branch rulesets and on the
+release-tag ruleset. It exists for recovery and unavoidable CI failures;
+routine merges still wait for the required checks. A bypass is recorded on the
+pull request and in the audit log. The production environment is restricted to
+`main` and waits 20 minutes before a deployment runs.
+
 ### Releasing (maintainers)
 
 1. Merge the release pull request into `preview` using the admin bypass, since
@@ -129,14 +143,19 @@ so they stay on versions the SDK supports.
 
 Both branches are protected by the rulesets in
 [.github/rulesets/](./.github/rulesets/): pull requests only, all checks green,
-no force pushes or deletion, with a bypass for admins only. To apply them to a
-new copy of the repository:
+no force pushes or deletion, with a bypass for admins only. The release-tag
+ruleset additionally stops a `v*` tag from being deleted or moved. These JSON
+files are a copy for review and for setting up a new clone; they are not
+applied automatically. To apply them to a new copy of the repository:
 
 ```bash
 for ruleset in .github/rulesets/*.json; do
   gh api -X POST repos/codila125/musica-app/rulesets --input "$ruleset"
 done
 ```
+
+See [docs/operations.md](./docs/operations.md) for the maintainer access,
+recovery and rollback model.
 
 ## Reporting issues
 
