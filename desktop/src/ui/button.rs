@@ -184,7 +184,7 @@ impl<'a> Button<'a> {
         });
         // Fills a button stretched wider than its words, which then sit in its middle.
         let content = row()
-            .grow(1.0)
+            .w_full()
             .h_full()
             .px(self.size.side_padding())
             .center()
@@ -313,6 +313,27 @@ mod tests {
         let mut window = Runtime::new(presses, view, (320.0, 200.0), Env::new(false, 1.0));
         window.frame(0.0);
         window
+    }
+
+    #[test]
+    fn is_as_wide_as_its_words_at_the_start_of_a_page() {
+        // Given a button that its parent does not stretch
+        fn page(presses: &Presses, cx: &mut Cx<Presses>) -> El {
+            col().items_start().child(view(presses, cx).items_start())
+        }
+        let mut window = Runtime::new(
+            Presses::default(),
+            page,
+            (320.0, 200.0),
+            Env::new(false, 1.0),
+        );
+
+        // When it is shown
+        window.frame(0.0);
+
+        // Then its words fit between its sides
+        let [_, _, width, height] = window.find_by_role("button", "Play").unwrap().rect;
+        assert!(width > height * 1.5, "{width} wide");
     }
 
     #[test]

@@ -1,9 +1,11 @@
 //! A playable track and the ways a list of them can be ordered.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 /// A playable audio track, resolved from any source.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Track {
     pub id: String,
@@ -28,6 +30,17 @@ pub struct Track {
     pub playlist_entry_id: Option<String>,
 }
 
+impl fmt::Debug for Track {
+    /// Leaves the addresses out, because they can carry a login.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Track")
+            .field("id", &self.id)
+            .field("title", &self.title)
+            .finish_non_exhaustive()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TrackSort {
@@ -49,4 +62,27 @@ pub enum SortDirection {
 pub struct SortSelection {
     pub sort: TrackSort,
     pub direction: SortDirection,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Track;
+
+    #[test]
+    fn never_prints_an_address() {
+        // Given a song whose addresses carry a login
+        let address = "https://music.example.org/stream?token=secret".to_owned();
+        let track = Track {
+            uri: address.clone(),
+            artwork_url: Some(address.clone()),
+            lyrics_uri: Some(address),
+            ..Track::default()
+        };
+
+        // When it is printed
+        let printed = format!("{track:?}");
+
+        // Then the login is not in it
+        assert!(!printed.contains("secret"));
+    }
 }

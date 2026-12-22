@@ -3,6 +3,7 @@
 pub mod audio;
 pub mod fetch;
 pub mod keychain;
+pub mod logger;
 pub mod media_controls;
 pub mod network;
 pub mod paths;

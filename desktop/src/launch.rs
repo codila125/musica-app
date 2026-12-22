@@ -12,6 +12,7 @@ use crate::platform::audio::silent::SilentAudio;
 use crate::platform::audio::{AudioEngine, NativeAudio};
 use crate::platform::fetch::{Fetch, UreqFetch};
 use crate::platform::keychain::Keychain;
+use crate::platform::logger;
 use crate::platform::paths::{Paths, file_path};
 use crate::preferences::PreferencesFile;
 use crate::servers::fetch_bytes;
@@ -38,6 +39,7 @@ pub fn state(handle: AppHandle<State>) -> State {
 /// Before the window opens: crashes are written down from here on, and the window opens where
 /// it was.
 pub fn prepare() -> Option<WindowPlacement> {
+    logger::install();
     let paths = Paths::system()?;
     crash_report::install(&paths.data);
     let (_, preferences) = PreferencesFile::open(&paths);
