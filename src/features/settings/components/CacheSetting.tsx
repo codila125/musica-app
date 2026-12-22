@@ -11,6 +11,7 @@ import { ThemedHost } from '@/shared/components/ThemedHost';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
 import { SETTINGS_STYLES } from '@/shared/settings-styles';
+import { CacheLimitChoices } from './CacheLimitChoices';
 
 const CACHE_SIZE_UNITS = ['B', 'KB', 'MB', 'GB'] as const;
 
@@ -55,6 +56,11 @@ export function CacheSetting(): ReactElement {
       <ThemedText type="small" themeColor="textSecondary">
         {cacheSummary(stats)}
       </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Keeps songs prepared on Wi-Fi so they start faster. Choose 256 MB or more to include
+        lossless songs.
+      </ThemedText>
+      <CacheLimitChoices />
       <ThemedHost matchContents style={SETTINGS_STYLES.action}>
         <Button
           variant="filled"
