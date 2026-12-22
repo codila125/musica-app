@@ -4,7 +4,13 @@ import { mockSecureStore } from '@/lib/secure-store.test-support';
 await mockSecureStore();
 const SecureStore = await import('expo-secure-store');
 
-const { deleteSecureValue, readSecureValue, writeSecureValue } = await import('./secure-store');
+const {
+  deleteSecureValue,
+  readSecureValue,
+  readSecureValueSync,
+  writeSecureValue,
+  writeSecureValueSync,
+} = await import('./secure-store');
 
 beforeEach(async () => {
   await SecureStore.deleteItemAsync('player.session');
@@ -51,5 +57,16 @@ describe('secure store', () => {
 
     // Then the key holds no value
     expect(await readSecureValue('player.session')).toBeNull();
+  });
+
+  it('writes and reads a value without waiting', () => {
+    // Given a value written synchronously
+    writeSecureValueSync('downloads.credentials', 'value-1');
+
+    // When it is read synchronously
+    const value = readSecureValueSync('downloads.credentials');
+
+    // Then the stored string is returned
+    expect(value).toBe('value-1');
   });
 });

@@ -53,8 +53,9 @@ over the existing app to keep your library and settings.
 
 ## Privacy
 
-- Server addresses and logins are stored only on the device, in secure
-  storage. The app connects directly to your servers.
+- Passwords are never saved. Server addresses, usernames and access tokens stay
+  on the device, with tokens kept in secure storage. The app connects directly
+  to your servers.
 - Plain HTTP is allowed for home servers. The app warns before connecting to
   an HTTP address outside your local network.
 - Anonymous crash reports and performance data are sent to

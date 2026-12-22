@@ -83,6 +83,8 @@ plugin({
     // Stub it as empty storage so the Jellyfin hook starts disconnected.
     build.onLoad({ filter: /expo-secure-store\/build\/SecureStore\.js$/ }, () => ({
       contents: `
+          export function getItem() { return null; }
+          export function setItem() {}
           export async function getItemAsync() { return null; }
           export async function setItemAsync() {}
           export async function deleteItemAsync() {}
