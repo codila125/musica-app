@@ -45,6 +45,13 @@ impl fmt::Debug for System {
     }
 }
 
+/// How what plays differs from what the system was told last.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Change {
+    Song,
+    State,
+}
+
 /// What can be picked in a menu outside the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pick {
@@ -108,11 +115,32 @@ impl State {
         self.arrange_menu_bar();
         self.look_up_startup();
         self.index_for_spotlight();
+        self.follow_system();
     }
 
     /// Brings everything outside the window up to date. Cheap while nothing changed, as it runs
-    /// whenever the player says something.
+    /// whenever the player says something. What happens before the system is connected is told
+    /// once it is.
     pub fn follow_system(&mut self) {
+        if self.system.handle.is_none() {
+            return;
+        }
+        let Some(change) = self.take_change() else {
+            return;
+        };
+        self.tell_system();
+        self.show_live_activity();
+        self.show_menus();
+        if let Some(menu_bar) = &self.system.menu_bar {
+            menu_bar.show(&self.system.shown);
+        }
+        if change == Change::Song {
+            self.announce_song();
+        }
+    }
+
+    /// What is different from what the system was told last.
+    fn take_change(&mut self) -> Option<Change> {
         let player = self.playback.player();
         let track = player.current_track().cloned();
         let shown = Shown {
@@ -122,22 +150,15 @@ impl State {
             track,
         };
         if shown == self.system.shown {
-            return;
+            return None;
         }
         let is_new_song = shown.track != self.system.shown.track;
         self.system.shown = shown;
-        if self.system.handle.is_none() {
-            return;
-        }
-        self.tell_system();
-        self.show_live_activity();
-        self.show_menus();
-        if let Some(menu_bar) = &self.system.menu_bar {
-            menu_bar.show(&self.system.shown);
-        }
-        if is_new_song {
-            self.announce_song();
-        }
+        Some(if is_new_song {
+            Change::Song
+        } else {
+            Change::State
+        })
     }
 
     fn pick(&mut self, pick: Pick, tx: &mut Tx) {
@@ -167,7 +188,7 @@ impl State {
 mod tests {
     use rune::Tx;
 
-    use super::{Pick, Shown};
+    use super::{Change, Pick, Shown};
     use crate::now_playing::tests::playing;
 
     #[test]
@@ -206,10 +227,25 @@ mod tests {
         for pick in [Pick::Toggle, Pick::Favorite] {
             bench.state.pick(pick, &mut Tx::default());
         }
+        bench.state.take_change();
 
         // Then the menus say so
         let labels =
             [Pick::Toggle, Pick::Favorite].map(|pick| pick.label(&bench.state.system.shown));
         assert_eq!(labels, ["Play", "Remove from Favorites"]);
+    }
+
+    #[test]
+    fn keeps_a_song_that_started_before_the_system_was_connected() {
+        // Given a song that plays, such as one the app was opened with
+        let mut bench = playing(&["a"]);
+
+        // When the system is told what changed for the first time
+        bench.state.follow_system();
+        let change = bench.state.take_change();
+
+        // Then that song is news, and only once
+        assert_eq!(change, Some(Change::Song));
+        assert_eq!(bench.state.take_change(), None);
     }
 }

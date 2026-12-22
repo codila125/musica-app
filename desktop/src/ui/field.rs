@@ -31,6 +31,8 @@ pub struct FieldState {
 }
 
 impl FieldState {
+    /// A field that is filled in already, for tests and pictures of the app.
+    #[cfg(debug_assertions)]
     pub fn new(text: impl Into<String>) -> Self {
         Self {
             edit: TextEdit::new(text),

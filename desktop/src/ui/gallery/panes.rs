@@ -21,7 +21,7 @@ use crate::ui::words::Lettering;
 
 const LOOKS: [(ButtonLook, &str, Glyph); 5] = [
     (ButtonLook::Primary, "Play", Glyph::Play),
-    (ButtonLook::Quiet, "Edit", Glyph::Edit),
+    (ButtonLook::Quiet, "Remove", Glyph::Delete),
     (ButtonLook::Plain, "Not now", Glyph::Close),
     (ButtonLook::Danger, "Delete", Glyph::Delete),
     (ButtonLook::DangerQuiet, "Sign out", Glyph::LinkOff),

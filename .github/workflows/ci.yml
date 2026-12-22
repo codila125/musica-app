@@ -107,7 +107,7 @@ jobs:
 
       - name: Release build
         working-directory: desktop
-        run: cargo build --release --locked
+        run: cargo rustc --release --locked -- -D warnings
 
   dependencies:
     name: Dependency health

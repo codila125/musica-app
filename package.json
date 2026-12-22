@@ -78,6 +78,7 @@
     "desktop:coverage": "cd desktop && cargo llvm-cov --locked --lcov --output-path target/lcov.info && cd .. && bun scripts/repo-rules/check-coverage.ts desktop",
     "desktop:duplication": "jscpd desktop/src --config .jscpd.json",
     "desktop:dependencies": "cd desktop && cargo deny --locked check && cargo machete",
+    "desktop:package": "bun scripts/desktop/package.ts",
     "desktop:verify": "bun run desktop:lint && bun run desktop:coverage && bun run desktop:duplication && bun run desktop:dependencies && bun run check:rules",
     "check:bundle": "expo export --platform android --output-dir dist --no-minify"
   },

@@ -2,7 +2,7 @@ import { $ } from 'bun';
 
 import { findFileViolations, type RepoFile } from './file-rules';
 
-const BINARY_FILE = /\.(png|jpg|jpeg|gif|webp|ico|ttf|otf|woff2?)$/i;
+const BINARY_FILE = /\.(png|jpg|jpeg|gif|webp|ico|ttf|otf|woff2?|icns)$/i;
 
 const trackedPaths = (await $`git ls-files`.text()).split('\n').filter(Boolean);
 const files: readonly RepoFile[] = await Promise.all(

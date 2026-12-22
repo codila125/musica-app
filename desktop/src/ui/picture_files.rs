@@ -74,7 +74,6 @@ picture_files! {
         Download => "download",
         DownloadDone => "download-done",
         DragIndicator => "drag-indicator",
-        Edit => "edit",
         Error => "error",
         Favorite => "favorite",
         FavoriteFilled => "favorite-filled",

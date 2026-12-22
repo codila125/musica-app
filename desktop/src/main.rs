@@ -192,7 +192,19 @@ fn scenes() -> &'static [ui::gallery::Scene] {
     .leak()
 }
 
+#[expect(
+    clippy::print_stdout,
+    reason = "the answer to `--version` belongs on the terminal"
+)]
+fn print_version() {
+    println!("Musica {}", env!("CARGO_PKG_VERSION"));
+}
+
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        print_version();
+        return;
+    }
     // A second launch hands its files to the app that is open already.
     if !rune::is_headless() && !rune::single_instance(APPLICATION_ID) {
         return;
