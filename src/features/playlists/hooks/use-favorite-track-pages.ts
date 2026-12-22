@@ -54,6 +54,7 @@ export function useFavoriteTrackPages({
   const { items, removeItems, ...pages } = usePagedList(isFocused ? load : null, {
     pageSize: TRACK_PAGE_SIZE,
     errorMessage,
+    listKey: [playlistId, sort, direction].join(':'),
   });
   const removeTrack = useCallback(
     (trackId: string): void =>
