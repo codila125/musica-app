@@ -6,10 +6,15 @@ import {
   useAudioPlaylist,
   useAudioPlaylistStatus,
 } from 'expo-audio';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type PlaybackFailure, playbackFailureIn } from './playback-failure';
 
 // Static so the hook never recreates the native playlist; sources are managed imperatively.
 const PLAYLIST_OPTIONS = { updateInterval: 500 } as const;
+// expo-audio 58.0.12 never prepares its Android player again after an error, so a failed playlist
+// stays silent for good. Changed options are what make the hook build a new one; alternating
+// between these two replaces it after every failure.
+const REPLACEMENT_PLAYLIST_OPTIONS = { updateInterval: 501 } as const;
 // Seek buttons are left out so native shows Previous / Play-Pause / Next with a scrub bar.
 const LOCK_SCREEN_OPTIONS = {
   showNextTrack: true,
@@ -29,6 +34,13 @@ type PlaybackStatus = {
   /** Seconds, 0 when unknown. */
   readonly duration: number;
   readonly didJustFinish: boolean;
+  readonly isBuffering: boolean;
+  /** Why the loaded track stopped, until something is loaded again. */
+  readonly failure: PlaybackFailure | null;
+};
+
+type FailedPlayback = Pick<PlaybackStatus, 'currentTime' | 'duration'> & {
+  readonly reason: PlaybackFailure;
 };
 
 type LockScreenState = { readonly status: 'inactive' } | { readonly status: 'active' };
@@ -59,12 +71,12 @@ export type AudioPlaylistController = {
 };
 
 export type AudioPlaylistState = {
-  /** Stable for the playlist's lifetime, so callbacks can depend on it. */
+  /** Stable until a failure replaces the native playlist, so callbacks can depend on it. */
   readonly playlist: AudioPlaylistController;
   readonly status: PlaybackStatus;
 };
 
-function makeController(playlist: AudioPlaylist): AudioPlaylistController {
+function makeController(playlist: AudioPlaylist, onReload: () => void): AudioPlaylistController {
   const addAll = (uris: readonly string[]): void => {
     for (const uri of uris) playlist.add({ uri });
   };
@@ -92,6 +104,7 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
 
   return {
     load: (uris, startIndex) => {
+      onReload();
       playlist.clear();
       addAll(uris);
       nativeCount = uris.length;
@@ -111,6 +124,7 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
       }
     },
     clear: () => {
+      onReload();
       playlist.clear();
       nativeCount = 0;
     },
@@ -165,8 +179,25 @@ function makeController(playlist: AudioPlaylist): AudioPlaylistController {
 }
 
 export function useAudioPlaylistController(): AudioPlaylistState {
-  const playlist = useAudioPlaylist(PLAYLIST_OPTIONS);
-  const { playing, currentTime, duration, didJustFinish } = useAudioPlaylistStatus(playlist);
+  const [failureCount, setFailureCount] = useState(0);
+  const [failed, setFailed] = useState<FailedPlayback | null>(null);
+  const playlist = useAudioPlaylist(
+    failureCount % 2 === 0 ? PLAYLIST_OPTIONS : REPLACEMENT_PLAYLIST_OPTIONS,
+  );
+  const { playing, currentTime, duration, didJustFinish, isBuffering } =
+    useAudioPlaylistStatus(playlist);
+
+  useEffect(() => {
+    let hasFailed = false;
+    const subscription = playlist.addListener('playlistStatusUpdate', (status) => {
+      const reason = playbackFailureIn(status);
+      if (reason === null || hasFailed) return;
+      hasFailed = true;
+      setFailed({ reason, currentTime: status.currentTime, duration: status.duration });
+      setFailureCount((count) => count + 1);
+    });
+    return () => subscription.remove();
+  }, [playlist]);
 
   useEffect(() => {
     setAudioModeAsync({
@@ -178,12 +209,33 @@ export function useAudioPlaylistController(): AudioPlaylistState {
     });
   }, []);
 
-  const controller = useMemo(() => makeController(playlist), [playlist]);
+  const clearFailure = useCallback((): void => setFailed(null), []);
+  const controller = useMemo(
+    () => makeController(playlist, clearFailure),
+    [clearFailure, playlist],
+  );
   return useMemo(
     () => ({
       playlist: controller,
-      status: { isPlaying: playing, currentTime, duration, didJustFinish },
+      // The replacement playlist starts at zero, so a failure keeps where the track stopped.
+      status: failed
+        ? {
+            isPlaying: false,
+            currentTime: failed.currentTime,
+            duration: failed.duration,
+            didJustFinish: false,
+            isBuffering: false,
+            failure: failed.reason,
+          }
+        : {
+            isPlaying: playing,
+            currentTime,
+            duration,
+            didJustFinish,
+            isBuffering,
+            failure: null,
+          },
     }),
-    [controller, playing, currentTime, duration, didJustFinish],
+    [controller, playing, currentTime, duration, didJustFinish, isBuffering, failed],
   );
 }

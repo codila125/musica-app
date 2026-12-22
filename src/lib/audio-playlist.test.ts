@@ -416,6 +416,7 @@ describe('useAudioPlaylistController', () => {
         currentTime: 12,
         duration: 180,
         didJustFinish: true,
+        isBuffering: true,
       }),
     );
 
@@ -428,6 +429,8 @@ describe('useAudioPlaylistController', () => {
       currentTime: 12,
       duration: 180,
       didJustFinish: true,
+      isBuffering: true,
+      failure: null,
     });
   });
 

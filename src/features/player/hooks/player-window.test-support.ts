@@ -15,7 +15,7 @@ import * as shuffleModule from '@/shared/utils/shuffle';
 import { usePlayer } from './use-player';
 
 export type PlayerWindowHarness = {
-  /** The fake native playlist of the current test. */
+  /** The live fake native playlist; a new one replaces it after a playback error. */
   readonly fake: FakeAudioPlaylist;
   /** Publishes a native status reporting that the current item finished. */
   readonly finishTrack: () => void;
@@ -32,7 +32,15 @@ export function setupPlayerWindowHarness(): PlayerWindowHarness {
 
   beforeEach(() => {
     fake = makeFakeAudioPlaylist();
-    spies.useAudioPlaylist.mockImplementation(() => fake.playlist);
+    let updateInterval: number | undefined;
+    spies.useAudioPlaylist.mockImplementation((options) => {
+      // expo-audio builds a new native player whenever its creation options change.
+      if (updateInterval !== undefined && options?.updateInterval !== updateInterval) {
+        fake = makeFakeAudioPlaylist();
+      }
+      updateInterval = options?.updateInterval;
+      return fake.playlist;
+    });
     spies.useAudioPlaylistStatus.mockImplementation((): AudioPlaylistStatus => {
       const [status, setStatus] = useState(makeAudioPlaylistStatus);
       publishStatus = setStatus;

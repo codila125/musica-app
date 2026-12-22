@@ -19,6 +19,8 @@ export function LibraryPlayerBar({
     <PlayerBarController
       track={currentTrack}
       isPlaying={controls.isPlaying}
+      isBuffering={controls.isBuffering}
+      playbackFailure={controls.playbackFailure}
       hasNext={controls.hasNext}
       hasPrevious={controls.hasPrevious}
       isLiked={trackActions.favoriteTrackIds.has(currentTrack.id)}

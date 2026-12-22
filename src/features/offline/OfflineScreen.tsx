@@ -49,6 +49,8 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps): ReactEl
   const {
     currentTrack,
     isPlaying,
+    isBuffering,
+    playbackFailure,
     queueTracks,
     hasNext,
     hasPrevious,
@@ -97,6 +99,8 @@ export function OfflineScreen({ isFocused = true }: OfflineScreenProps): ReactEl
         <PlayerBarController
           track={currentTrack}
           isPlaying={isPlaying}
+          isBuffering={isBuffering}
+          playbackFailure={playbackFailure}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
           isLiked={

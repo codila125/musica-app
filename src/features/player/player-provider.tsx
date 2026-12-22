@@ -205,9 +205,18 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [loadTrack, seekTo, setPlayingTrack],
   );
 
+  // Null unless playback failed, so normal progress never rebuilds the controls.
+  const failedAtSeconds = status.failure === null ? null : status.currentTime;
   const toggleCurrentTrack = useCallback((): void => {
     const currentTrack = currentTrackRef.current;
     if (currentTrack === null) return;
+
+    if (failedAtSeconds !== null) {
+      advancedFromRef.current = null;
+      restoreTrack(currentTrack, currentSourceKeyRef.current, failedAtSeconds);
+      playlist.play();
+      return;
+    }
 
     const action = nextPlaybackAction(
       { currentTrackId: currentTrack.id, isPlaying: status.isPlaying },
@@ -221,7 +230,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     markCachedTrackActive(cachedUri(currentTrack) ? currentTrack : null);
     advancedFromRef.current = null;
     playlist.play();
-  }, [playlist, status.isPlaying]);
+  }, [failedAtSeconds, playlist, restoreTrack, status.isPlaying]);
 
   const toggleTrack = useCallback(
     (track: Track, sourceKey: PlayerSourceKey): void => {
@@ -301,6 +310,8 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     () => ({
       currentTrack,
       isPlaying: status.isPlaying,
+      isBuffering: status.isBuffering,
+      playbackFailure: status.failure,
       queueTracks: activeQueue,
       hasNext,
       hasPrevious: stepQueue(activeQueue, currentTrack?.id ?? null, -1) !== null,
@@ -320,6 +331,8 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [
       currentTrack,
       status.isPlaying,
+      status.isBuffering,
+      status.failure,
       activeQueue,
       hasNext,
       registerQueue,
