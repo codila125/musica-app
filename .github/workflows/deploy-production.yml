@@ -3,9 +3,9 @@ name: deploy-production
 # Every merge of preview into main that changes the shipped app (see
 # scripts/deploy/app-changes.ts) ships to production: an over-the-air update
 # when the native layer is unchanged, or a new production APK on EAS when it
-# changed. The GitHub release for the version in package.json is promoted from
-# pre-release to latest and always carries the APK that installs this version
-# as musica.apk, so releases/latest/download/musica.apk is a permanent link.
+# changed. The draft GitHub release for the version in package.json gets the APK
+# that installs this version as musica.apk, and only then is it published as
+# latest, so releases/latest/download/musica.apk is a permanent link.
 
 on:
   push:
@@ -56,7 +56,7 @@ jobs:
     timeout-minutes: 90
     environment: production
     permissions:
-      contents: write # create or promote the release and attach the APK
+      contents: write # create or publish the release and attach the APK
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -78,7 +78,7 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "$tag" --generate-notes --prerelease
+              --title "$tag" --generate-notes --draft
           fi
 
       - name: Install dependencies
@@ -133,10 +133,10 @@ jobs:
           echo "::error::No earlier release carries musica.apk and no new build was needed"
           exit 1
 
-      - name: Publish the APK and promote the release
+      - name: Attach the APK and publish the release
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           sha256sum musica.apk > musica.apk.sha256
           gh release upload "$TAG" musica.apk musica.apk.sha256 --clobber --repo "$GITHUB_REPOSITORY"
-          gh release edit "$TAG" --prerelease=false --latest --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --draft=false --prerelease=false --latest --repo "$GITHUB_REPOSITORY"
