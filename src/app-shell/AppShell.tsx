@@ -35,7 +35,7 @@ export function AppShell(): ReactElement {
                 style={[styles.pages, isPlayerOpen ? styles.covered : null]}
               >
                 <AmbientMotionScope isSeen={!isPlayerOpen}>
-                  <AppTabs />
+                  <AppTabs isLaunchOver={launch.stage === 'played'} />
                 </AmbientMotionScope>
               </View>
               <PlayerDock isMiniHidden={isPlayerHidden} onOpenChange={setIsPlayerOpen} />

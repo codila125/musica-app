@@ -26,6 +26,7 @@ import { PressScale } from '@/shared/motion/PressScale';
 import { NavIcon } from './NavIcon';
 import { bottomTabStep, railTabStep, tabRimPoint } from './nav-placement';
 import { NAV_TABS } from './nav-tabs';
+import { useTabRequest } from './use-tab-request';
 
 const SUN_RADIUS = 15;
 const RAIL_SUN_RADIUS = 17;
@@ -49,6 +50,7 @@ export function HorizonNav({ state, emitter, navigateToTab }: HorizonNavProps): 
   const isPhone = useWindowLayout().windowClass === 'phone';
   const currentRoute = state.routes[state.index]?.name;
   const currentIndex = NAV_TABS.findIndex(({ route }) => route === currentRoute);
+  const { shownIndex, request } = useTabRequest(currentIndex);
 
   const handleSelect = (index: number): void => {
     const route = state.routes.find(({ name }) => name === NAV_TABS[index]?.route);
@@ -58,11 +60,13 @@ export function HorizonNav({ state, emitter, navigateToTab }: HorizonNavProps): 
       target: route.key,
       canPreventDefault: true,
     });
-    if (index !== currentIndex && !event.defaultPrevented) navigateToTab(route.key);
+    if (index !== shownIndex && !event.defaultPrevented) {
+      request(index, () => navigateToTab(route.key));
+    }
   };
 
   const Nav = isPhone ? BottomNav : RailNav;
-  return <Nav currentIndex={currentIndex} onSelect={handleSelect} />;
+  return <Nav currentIndex={shownIndex} onSelect={handleSelect} />;
 }
 
 function BottomNav({ currentIndex, onSelect }: RimNavProps): ReactElement {

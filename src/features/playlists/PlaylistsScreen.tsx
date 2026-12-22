@@ -1,6 +1,5 @@
 import { type ReactElement, useCallback, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-
 import { useActiveMusicSource } from '@/features/library/hooks/use-active-music-source';
 import { Button } from '@/shared/components/Button';
 import { LoadingRows } from '@/shared/components/LoadingRows';
@@ -9,6 +8,7 @@ import { Page } from '@/shared/components/Page';
 import { TitleHeader } from '@/shared/components/PageHeader';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { useDock } from '@/shared/layout/dock';
+import { ROWS_PER_BATCH } from '@/shared/layout/list-batches';
 import type { SheetAnchor } from '@/shared/overlays/sheet-position';
 import { PAGE_MARGIN } from '@/shared/theme';
 import type { PlaylistSummary } from '@/shared/types/playlist';
@@ -110,7 +110,8 @@ export function PlaylistsScreen({
         keyExtractor={(playlist) => playlist.id}
         renderItem={renderPlaylist}
         initialNumToRender={8}
-        windowSize={11}
+        maxToRenderPerBatch={ROWS_PER_BATCH}
+        windowSize={7}
         style={styles.list}
         contentContainerStyle={{ paddingBottom: dock.nav + dock.player + LIST_END_GAP }}
         ListHeaderComponent={

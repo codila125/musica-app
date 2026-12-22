@@ -1,12 +1,12 @@
 import { memo, type NamedExoticComponent, type ReactElement, useCallback } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-
 import { ALBUM_COLUMN_GAP, albumTileSize } from '@/features/library/album-tile-size';
 import type { BrowseRow } from '@/features/library/browse-rows';
 import type { LibraryView } from '@/features/library/library-view';
 import { LoadingRows } from '@/shared/components/LoadingRows';
 import { Spinner } from '@/shared/components/Spinner';
 import { useDock } from '@/shared/layout/dock';
+import { ROWS_PER_BATCH } from '@/shared/layout/list-batches';
 import { useWindowLayout } from '@/shared/layout/use-window-layout';
 import { PAGE_MARGIN } from '@/shared/theme';
 
@@ -82,6 +82,7 @@ export const BrowseList: NamedExoticComponent<BrowseListProps> = memo(function B
       keyExtractor={(row) => row.id}
       renderItem={renderItem}
       initialNumToRender={isAlbums ? 4 : 12}
+      maxToRenderPerBatch={ROWS_PER_BATCH}
       windowSize={5}
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"

@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 
 import { HorizonNav } from './HorizonNav';
@@ -39,7 +39,7 @@ describe('HorizonNav', () => {
     expect(screen.getByRole('tab', { name: 'Home' }).getAttribute('aria-selected')).toBe('false');
   });
 
-  it('opens another tab when it is pressed', () => {
+  it('opens another tab when it is pressed', async () => {
     // Given Home is open
     const { props, navigateToTab } = makeNav();
     render(<HorizonNav {...props} />);
@@ -47,8 +47,11 @@ describe('HorizonNav', () => {
     // When Playlists is pressed
     fireEvent.click(screen.getByRole('tab', { name: 'Playlists' }));
 
-    // Then it opens
-    expect(navigateToTab).toHaveBeenCalledWith('playlists-key');
+    // Then it is current at once, and opens
+    expect(screen.getByRole('tab', { name: 'Playlists' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    await waitFor(() => expect(navigateToTab).toHaveBeenCalledWith('playlists-key'));
   });
 
   it('lets the current tab return to its first page without navigating', () => {

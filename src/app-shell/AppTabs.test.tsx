@@ -27,7 +27,7 @@ describe('AppTabs', () => {
     // Given the four tabs of the app
 
     // When they are rendered
-    render(<AppTabs />);
+    render(<AppTabs isLaunchOver />);
 
     // Then every route has its tab
     expect(screen.getByTestId('(home)').textContent).toBe('Home');

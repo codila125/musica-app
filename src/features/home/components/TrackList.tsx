@@ -6,6 +6,7 @@ import { type TrackRowHandlers, useTrackRows } from '@/features/home/hooks/use-t
 import { ListMessage } from '@/shared/components/ListMessage';
 import { Spinner } from '@/shared/components/Spinner';
 import { useDock } from '@/shared/layout/dock';
+import { ROWS_PER_BATCH } from '@/shared/layout/list-batches';
 import { useWindowLayout } from '@/shared/layout/use-window-layout';
 import type { Track } from '@/shared/types/track';
 
@@ -83,7 +84,8 @@ export const TrackList: NamedExoticComponent<TrackListProps> = memo(function Tra
         keyExtractor={(track) => track.playlistEntryId ?? track.id}
         renderItem={renderItem}
         initialNumToRender={INITIAL_ROWS}
-        windowSize={7}
+        maxToRenderPerBatch={ROWS_PER_BATCH}
+        windowSize={5}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         onEndReached={hasMore && onLoadMore ? onLoadMore : undefined}
