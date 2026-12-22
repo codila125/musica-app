@@ -1,9 +1,9 @@
 name: release-please
 
 # Every merge to the preview branch is checked, then release-please keeps a
-# release pull request open against preview; merging it tags the version as a
-# GitHub pre-release, which deploy-production promotes once preview is merged
-# into main.
+# release pull request open against preview; merging it tags the version and
+# drafts its GitHub release. The draft stays hidden, so the download link keeps
+# serving the previous version until deploy-production publishes the new APK.
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write # tag the pre-release and publish its notes
+      contents: write # tag the version and draft its release
       pull-requests: write # open and update the release pull request
     steps:
       - name: Release please

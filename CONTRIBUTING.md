@@ -148,11 +148,11 @@ pull request and in the audit log. The production environment is restricted to
 ### Releasing (maintainers)
 
 1. Merge the release pull request into `preview` using the admin bypass, since
-   pull requests opened by bots don't run CI. This tags the version as a
-   pre-release.
+   pull requests opened by bots don't run CI. This tags the version and
+   drafts its release, which stays hidden for now.
 2. Open a pull request from `preview` to `main` and merge it with a merge
-   commit once the checks pass. Production is updated, the release is marked
-   latest, and `musica.apk` with its SHA-256 is attached.
+   commit once the checks pass. Production is updated, `musica.apk` with its
+   SHA-256 is attached, and the release is published as latest.
    `releases/latest/download/musica.apk` always serves the current version.
 
 Both branches are protected by the rulesets in
