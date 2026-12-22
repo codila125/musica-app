@@ -118,9 +118,16 @@ touches those paths, run the checklist in
 | `preview` | any branch                 | squash       | testers  |
 | `main`    | `preview` only             | merge commit | everyone |
 
-Merging into either branch ships automatically: an over-the-air update when
-only JavaScript changed, or a new APK when the native layer changed. Merges that
-only touch CI, tooling, tests or docs don't ship anything.
+Merging into `preview` doesn't ship anything. To send the current `preview`
+branch to testers, run the **deploy-preview** workflow from the Actions tab, or:
+
+```bash
+gh workflow run deploy-preview.yml --ref preview
+```
+
+Merging into `main` ships automatically, unless the merge only touches CI,
+tooling, tests or docs. Both deploys send an over-the-air update when only
+JavaScript changed, or build a new APK when the native layer changed.
 
 [release-please](https://github.com/googleapis/release-please) keeps a release
 pull request open against `preview` with the next version and changelog.

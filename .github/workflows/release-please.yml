@@ -1,0 +1,38 @@
+name: release-please
+
+# Every merge to the preview branch is checked, then release-please keeps a
+# release pull request open against preview; merging it tags the version as a
+# GitHub pre-release, which deploy-production promotes once preview is merged
+# into main.
+
+on:
+  push:
+    branches: [preview]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] actionlint rejects the $/ form
+
+  release-please:
+    name: Version and changelog
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # tag the pre-release and publish its notes
+      pull-requests: write # open and update the release pull request
+    steps:
+      - name: Release please
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          target-branch: preview
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
