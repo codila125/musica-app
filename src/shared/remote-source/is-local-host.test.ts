@@ -37,27 +37,23 @@ describe('isLocalServerUrl', () => {
     'http://10.0.0.5.example.com',
   ];
 
-  for (const url of localUrls) {
-    it(`treats ${url} as local`, () => {
-      // Given a private-network address
+  it.each(localUrls)('treats %s as local', (url) => {
+    // Given a private-network address
 
-      // When checked
-      const isLocal = isLocalServerUrl(url);
+    // When checked
+    const isLocal = isLocalServerUrl(url);
 
-      // Then it is local
-      expect(isLocal).toBe(true);
-    });
-  }
+    // Then it is local
+    expect(isLocal).toBe(true);
+  });
 
-  for (const url of remoteUrls) {
-    it(`treats ${url} as not local`, () => {
-      // Given an internet-routable address
+  it.each(remoteUrls)('treats %s as not local', (url) => {
+    // Given an internet-routable address
 
-      // When checked
-      const isLocal = isLocalServerUrl(url);
+    // When checked
+    const isLocal = isLocalServerUrl(url);
 
-      // Then it is not local
-      expect(isLocal).toBe(false);
-    });
-  }
+    // Then it is not local
+    expect(isLocal).toBe(false);
+  });
 });

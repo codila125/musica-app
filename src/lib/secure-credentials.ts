@@ -1,11 +1,11 @@
-import * as SecureStore from 'expo-secure-store';
+import { deleteSecureValue, readSecureValue, writeSecureValue } from './secure-store';
 
 export async function saveConnection<C>(key: string, connection: C): Promise<void> {
-  await SecureStore.setItemAsync(key, JSON.stringify(connection));
+  await writeSecureValue(key, JSON.stringify(connection));
 }
 
 export async function loadConnection<C>(key: string): Promise<C | null> {
-  const raw = await SecureStore.getItemAsync(key);
+  const raw = await readSecureValue(key);
   if (raw === null) {
     return null;
   }
@@ -13,11 +13,11 @@ export async function loadConnection<C>(key: string): Promise<C | null> {
     return JSON.parse(raw) as C;
   } catch {
     // Corrupt entry — drop it so the user can reconnect cleanly.
-    await SecureStore.deleteItemAsync(key);
+    await deleteSecureValue(key);
     return null;
   }
 }
 
 export async function clearConnection(key: string): Promise<void> {
-  await SecureStore.deleteItemAsync(key);
+  await deleteSecureValue(key);
 }

@@ -58,12 +58,14 @@ afterAll(() => {
   fetchFavoriteTracksPageSpy.mockRestore();
 });
 
-function renderCollection(collection: PlaylistCollectionRoute): void {
-  render(
-    <PlayerProvider>
-      <PlaylistCollectionScreen collection={collection} onBack={() => {}} />
-    </PlayerProvider>,
-  );
+async function renderCollection(collection: PlaylistCollectionRoute): Promise<void> {
+  await act(async () => {
+    render(
+      <PlayerProvider>
+        <PlaylistCollectionScreen collection={collection} onBack={() => {}} />
+      </PlayerProvider>,
+    );
+  });
 }
 
 function recordFavoriteChanges(): { readonly latest: () => boolean | undefined } {
@@ -85,7 +87,7 @@ describe('PlaylistCollectionScreen', () => {
     fetchFavoriteTracksPageSpy.mockResolvedValue([SECOND_TRACK, FIRST_TRACK]);
 
     // When the user opens Favorites and searches for the second track
-    renderCollection({ kind: 'favorites', source: 'jellyfin' });
+    await renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(fetchFavoriteTracksPageSpy).toHaveBeenCalled());
     fireEvent.click(screen.getByTestId('search-button'));
     const searchInput = screen.getByPlaceholderText('Search tracks');
@@ -106,11 +108,11 @@ describe('PlaylistCollectionScreen', () => {
     });
   });
 
-  it('hides the Favorites heading while keeping the back button', () => {
+  it('hides the Favorites heading while keeping the back button', async () => {
     // Given the Favorites collection
 
     // When the collection opens
-    renderCollection({
+    await renderCollection({
       kind: 'favorites',
       source: 'jellyfin',
     });
@@ -121,9 +123,9 @@ describe('PlaylistCollectionScreen', () => {
     expect(screen.getByTestId('sort-button')).toBeTruthy();
   });
 
-  it('aligns the collection controls with the Home and Offline controls', () => {
+  it('aligns the collection controls with the Home and Offline controls', async () => {
     // Given an open collection
-    renderCollection({ kind: 'favorites', source: 'jellyfin' });
+    await renderCollection({ kind: 'favorites', source: 'jellyfin' });
 
     // When the collection header is laid out
     const header = screen.getByLabelText('Back to Playlists').parentElement;
@@ -133,11 +135,11 @@ describe('PlaylistCollectionScreen', () => {
     expect(getComputedStyle(header ?? document.body).top).toBe('8px');
   });
 
-  it('hides the selected playlist name from the page header', () => {
+  it('hides the selected playlist name from the page header', async () => {
     // Given a selected playlist with a route title
 
     // When that playlist opens
-    renderCollection({
+    await renderCollection({
       kind: 'playlist',
       source: 'jellyfin',
       playlistId: 'playlist-1',
@@ -155,7 +157,7 @@ describe('PlaylistCollectionScreen', () => {
     fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);
 
     // When the user searches for the second track
-    renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
+    await renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
     fireEvent.click(screen.getByTestId('search-button'));
     const searchInput = screen.getByPlaceholderText('Search tracks');
@@ -173,7 +175,7 @@ describe('PlaylistCollectionScreen', () => {
     fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK]);
 
     // When the user removes it from Favorites
-    renderCollection({ kind: 'favorites', source: 'jellyfin' });
+    await renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
     fireEvent.click(screen.getByLabelText('Actions for First Track'));
     // The removal resolves through promises; flushing them inside act makes the result
@@ -196,7 +198,7 @@ describe('PlaylistCollectionScreen', () => {
     downloadsSpy.mockImplementation(() => downloadsState);
     fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK, thirdTrack]);
     const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
-    renderCollection({ kind: 'favorites', source: 'jellyfin' });
+    await renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(screen.getByText('Third Track')).toBeTruthy());
     fireEvent.click(screen.getByText('First Track'));
     const thirdRowRenders = (): number =>
@@ -218,7 +220,7 @@ describe('PlaylistCollectionScreen', () => {
     // Given a favorite track that is not marked in the player collections state
     const favoriteChanges = recordFavoriteChanges();
     fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK]);
-    renderCollection({ kind: 'favorites', source: 'jellyfin' });
+    await renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
 
     // When the track is played and liked in the player
@@ -234,7 +236,7 @@ describe('PlaylistCollectionScreen', () => {
     fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);
 
     // When the user selects reverse title order
-    renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
+    await renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
     fireEvent.click(screen.getByText('Title · Z–A'));
 
@@ -265,7 +267,7 @@ describe('PlaylistCollectionScreen', () => {
     // When the first occurrence is removed
     const consoleErrorSpy = spyOn(console, 'error').mockImplementation(() => {});
     try {
-      renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
+      await renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
       await waitFor(() => expect(screen.getAllByText('First Track')).toHaveLength(2));
       expect(
         consoleErrorSpy.mock.calls.some(([message]) => String(message).includes('same key')),

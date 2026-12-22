@@ -42,31 +42,33 @@ afterAll(() => {
 });
 
 describe('PlayerBarController', () => {
-  it('reads playback progress from the player provider', () => {
+  it('reads playback progress from the player provider', async () => {
     // Given a player provider and a current track
 
     // When the connected player bar renders
-    render(
-      <PlayerProvider>
-        <PlayerBarController
-          track={TRACK}
-          isPlaying={false}
-          hasNext={false}
-          hasPrevious={false}
-          onSeek={() => {}}
-          onPressPlayPause={() => {}}
-          onPressNext={() => {}}
-          onPressPrevious={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    await act(async () => {
+      render(
+        <PlayerProvider>
+          <PlayerBarController
+            track={TRACK}
+            isPlaying={false}
+            hasNext={false}
+            hasPrevious={false}
+            onSeek={() => {}}
+            onPressPlayPause={() => {}}
+            onPressNext={() => {}}
+            onPressPrevious={() => {}}
+          />
+        </PlayerProvider>,
+      );
+    });
 
     // Then it displays the provider's current progress and duration
     expect(screen.getByText('0:12')).toBeTruthy();
     expect(screen.getByText('1:05')).toBeTruthy();
   });
 
-  it('keeps the open queue from rerendering on progress updates', () => {
+  it('keeps the open queue from rerendering on progress updates', async () => {
     // Given a player with its Up Next panel open
     let publishStatus: (status: AudioPlaylistStatus) => void = () => {};
     useAudioPlaylistStatusSpy.mockImplementation(() => {
@@ -74,22 +76,24 @@ describe('PlayerBarController', () => {
       publishStatus = setStatus;
       return status;
     });
-    render(
-      <PlayerProvider>
-        <PlayerBarController
-          track={TRACK}
-          isPlaying={false}
-          hasNext
-          hasPrevious={false}
-          queueTracks={[TRACK, NEXT_TRACK]}
-          onSeek={() => {}}
-          onPressPlayPause={() => {}}
-          onPressNext={() => {}}
-          onPressPrevious={() => {}}
-          onSelectQueueTrack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    await act(async () => {
+      render(
+        <PlayerProvider>
+          <PlayerBarController
+            track={TRACK}
+            isPlaying={false}
+            hasNext
+            hasPrevious={false}
+            queueTracks={[TRACK, NEXT_TRACK]}
+            onSeek={() => {}}
+            onPressPlayPause={() => {}}
+            onPressNext={() => {}}
+            onPressPrevious={() => {}}
+            onSelectQueueTrack={() => {}}
+          />
+        </PlayerProvider>,
+      );
+    });
     fireEvent.click(screen.getByLabelText('Open Up Next'));
     const initialArtworkRenderCount = artworkSpy.mock.calls.length;
 

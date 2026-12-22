@@ -1,6 +1,7 @@
 import { type Mock, spyOn } from 'bun:test';
 import type {
   AudioPlaylist,
+  AudioPlaylistEvents,
   AudioPlaylistLoopMode,
   AudioPlaylistStatus,
   AudioSource,
@@ -115,11 +116,15 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
       record('updateLockScreenMetadata', metadata);
       if (lockScreenSession) lockScreenSession = { ...lockScreenSession, metadata, currentIndex };
     },
-    addListener: (eventName: string, listener: TrackChangedListener) => {
-      if (eventName === 'trackChanged') listeners.add(listener);
-      return { remove: () => listeners.delete(listener) };
+    addListener: <EventName extends keyof AudioPlaylistEvents>(
+      eventName: EventName,
+      listener: AudioPlaylistEvents[EventName],
+    ): { remove: () => boolean } => {
+      const trackListener = listener as TrackChangedListener;
+      if (eventName === 'trackChanged') listeners.add(trackListener);
+      return { remove: () => listeners.delete(trackListener) };
     },
-  };
+  } satisfies Partial<AudioPlaylist>;
 
   const moveNatively = (index: number): void => {
     // MediaControllerImplBase.mergePlayerInfo rejects an index-only update that lands outside

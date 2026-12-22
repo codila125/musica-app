@@ -67,7 +67,11 @@ describe('player remote controls', () => {
     act(() => result.current.toggleTrack(track('a')));
 
     // When the lock screen Next moves native forward five times
-    for (const index of [1, 2, 3, 4, 5]) act(() => harness.fake.moveNatively(index));
+    act(() => harness.fake.moveNatively(1));
+    act(() => harness.fake.moveNatively(2));
+    act(() => harness.fake.moveNatively(3));
+    act(() => harness.fake.moveNatively(4));
+    act(() => harness.fake.moveNatively(5));
 
     // Then each move is followed on the session built for the first play
     expect(result.current.currentTrack?.id).toBe('f');
@@ -80,7 +84,9 @@ describe('player remote controls', () => {
     act(() => result.current.toggleTrack(track('f')));
 
     // When the lock screen Previous moves native back three times
-    for (const index of [4, 3, 2]) act(() => harness.fake.moveNatively(index));
+    act(() => harness.fake.moveNatively(4));
+    act(() => harness.fake.moveNatively(3));
+    act(() => harness.fake.moveNatively(2));
 
     // Then each move is followed on the session built for the first play
     expect(result.current.currentTrack?.id).toBe('c');

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { silenceExpectedWarnings } from '@/lib/console.test-support';
 
 import { RemoteConnectModal } from './RemoteConnectModal';
+
+silenceExpectedWarnings();
 
 function renderModal(
   overrides: Partial<React.ComponentProps<typeof RemoteConnectModal>> = {},

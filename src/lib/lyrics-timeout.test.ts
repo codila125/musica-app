@@ -42,6 +42,7 @@ function makeFakeClock() {
         return id;
       },
       { __promisify__: originalSetTimeout.__promisify__ },
+      // Numeric timer ids are what clearTimeout receives at runtime; Bun types model Timer objects.
     ) as unknown as typeof globalThis.setTimeout,
   );
   const clearSpy = spyOn(globalThis, 'clearTimeout').mockImplementation(((id?: number) => {
@@ -128,5 +129,22 @@ describe('lyrics source timeouts', () => {
 
     // Then the caller completes with no lyrics
     expect(await request).toBeNull();
+  });
+
+  it('does not warn when a lyrics request times out', async () => {
+    // Given a server and LRCLIB that never answer
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    const clock = makeFakeClock();
+    makeSources();
+    const request = fetchLyricsForTrack(makeTrack('timed-out'));
+
+    // When each source's budget runs out in turn
+    await clock.advanceBy(10_000);
+    await clock.advanceBy(30_000);
+    await request;
+
+    // Then the timeouts are treated as an expected miss, not a failure
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
   });
 });

@@ -1,4 +1,4 @@
-import * as Crypto from 'expo-crypto';
+import { randomUuid } from '@/lib/crypto';
 import { validateServerUrl } from '@/shared/remote-source/normalize-url';
 import { unwrapParseResult } from '@/shared/remote-source/parse-result';
 import type {
@@ -11,7 +11,7 @@ import { authenticate, fetchAudioCount, fetchItems } from './jellyfin.client';
 import type { JellyfinConnection } from './jellyfin.types';
 
 function createDeviceId(): string {
-  return `Musica-${Crypto.randomUUID()}`;
+  return `Musica-${randomUuid()}`;
 }
 
 export const jellyfinAdapter: RemoteSourceAdapter<JellyfinConnection> = {

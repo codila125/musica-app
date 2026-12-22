@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import { readSecureValue, writeSecureValue } from './secure-store';
 
 export type PersistedPreferenceOptions<T> = {
   readonly key: string;
@@ -36,11 +36,11 @@ export function createPersistedPreference<T>({
     },
     load: async () => {
       const loadRevision = revision;
-      const stored = await SecureStore.getItemAsync(key);
+      const stored = await readSecureValue(key);
       if (revision === loadRevision) publish(parse(stored));
     },
     save: async (value) => {
-      await SecureStore.setItemAsync(key, String(value));
+      await writeSecureValue(key, String(value));
       revision += 1;
       publish(value);
     },

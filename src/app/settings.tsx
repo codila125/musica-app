@@ -1,35 +1,23 @@
 import { useIsFocused } from 'expo-router';
 import type { ReactElement } from 'react';
-import { Platform, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { jellyfinAdapter } from '@/features/jellyfin/jellyfin.adapter';
-import { MusicSourceSetting } from '@/features/library/components/MusicSourceSetting';
-import { useActiveMusicSource } from '@/features/library/hooks/use-active-music-source';
-import type { MusicSource } from '@/features/library/library.types';
 import { CacheSetting } from '@/features/settings/components/CacheSetting';
+import { LocalMusicSourceSetting } from '@/features/settings/components/LocalMusicSourceSetting';
 import { NormalizationSetting } from '@/features/settings/components/NormalizationSetting';
 import { PrefetchSetting } from '@/features/settings/components/PrefetchSetting';
+import { RemoteSourceSettings } from '@/features/settings/components/RemoteSourceSettings';
 import { ThemeSetting } from '@/features/settings/components/ThemeSetting';
 import { UsageSharingSetting } from '@/features/settings/components/UsageSharingSetting';
-import { subsonicAdapter } from '@/features/subsonic/subsonic.adapter';
-import type { SourceRadioSelection } from '@/shared/components/SourceRadio';
+import { useMusicSourceSelection } from '@/features/settings/hooks/use-music-source-selection';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { ThemedView } from '@/shared/components/ThemedView';
-import { RemoteSourceSetting } from '@/shared/remote-source/RemoteSourceSetting';
 import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
 
 export default function SettingsScreen(): ReactElement {
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { available, activeSource, selectSource } = useActiveMusicSource(isFocused);
-
-  function sourceSelection(source: MusicSource): SourceRadioSelection {
-    return {
-      selected: activeSource === source,
-      disabled: !available.includes(source),
-      onPress: () => selectSource(source),
-    };
-  }
+  const sourceSelection = useMusicSourceSelection(isFocused);
 
   return (
     <ThemedView style={styles.container}>
@@ -45,26 +33,11 @@ export default function SettingsScreen(): ReactElement {
         >
           <ThemedText type="title">Settings</ThemedText>
           <ThemeSetting />
-          {/* iOS music lives in MPMediaLibrary, not the Photos-backed media library
-              expo-media-library reads — hide the control until that path exists. */}
-          {isFocused && Platform.OS !== 'ios' ? (
-            <MusicSourceSetting selection={sourceSelection('local')} />
-          ) : null}
+          <LocalMusicSourceSetting isFocused={isFocused} selection={sourceSelection} />
           <CacheSetting />
           <PrefetchSetting />
           <NormalizationSetting />
-          {isFocused ? (
-            <RemoteSourceSetting
-              adapter={jellyfinAdapter}
-              selection={sourceSelection('jellyfin')}
-            />
-          ) : null}
-          {isFocused ? (
-            <RemoteSourceSetting
-              adapter={subsonicAdapter}
-              selection={sourceSelection('subsonic')}
-            />
-          ) : null}
+          <RemoteSourceSettings isFocused={isFocused} selection={sourceSelection} />
           <UsageSharingSetting />
         </ScrollView>
       </SafeAreaView>

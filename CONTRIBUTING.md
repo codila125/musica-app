@@ -104,6 +104,13 @@ A bot also comments on each pull request saying whether it changes the native
 layer. If it does, shipping it needs a new APK instead of an over-the-air
 update.
 
+## Native smoke test
+
+The Bun tests stub every native module, so playback, lock-screen controls, secure
+storage and downloads need a device check. Before shipping an APK, or when a change
+touches those paths, run the checklist in
+[docs/native-smoke.md](./docs/native-smoke.md).
+
 ## Branches and releases
 
 | Branch    | Accepts pull requests from | Merge method | Ships to |

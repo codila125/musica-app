@@ -65,17 +65,13 @@ beforeEach(() => {
 });
 
 afterAll(() => {
-  for (const spy of [
-    musicSourceSpy,
-    libraryViewSpy,
-    playerControlsSpy,
-    sortSpy,
-    collectionsSpy,
-    albumsSpy,
-    artistsSpy,
-  ]) {
-    spy.mockRestore();
-  }
+  musicSourceSpy.mockRestore();
+  libraryViewSpy.mockRestore();
+  playerControlsSpy.mockRestore();
+  sortSpy.mockRestore();
+  collectionsSpy.mockRestore();
+  albumsSpy.mockRestore();
+  artistsSpy.mockRestore();
 });
 
 describe('HomeScreen library views', () => {

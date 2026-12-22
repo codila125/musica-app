@@ -1,4 +1,4 @@
-import { type Href, useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import type { ReactElement } from 'react';
 
 import { PlaylistsScreen } from '@/features/playlists/PlaylistsScreen';
@@ -8,7 +8,6 @@ export default function PlaylistsRoute(): ReactElement {
   const router = useRouter();
 
   function handleOpenCollection(collection: PlaylistCollectionRoute): void {
-    // The offline Expo CLI cannot refresh the generated typed-route union.
     router.push({
       pathname: '/playlists/collection',
       params:
@@ -20,7 +19,7 @@ export default function PlaylistsRoute(): ReactElement {
               playlistId: collection.playlistId,
               playlistName: collection.playlistName,
             },
-    } as unknown as Href);
+    });
   }
 
   return <PlaylistsScreen isFocused={useIsFocused()} onOpenCollection={handleOpenCollection} />;

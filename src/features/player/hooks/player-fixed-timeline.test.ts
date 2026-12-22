@@ -1,22 +1,19 @@
 import { describe, expect, it } from 'bun:test';
 import { act } from '@testing-library/react';
 import { MAX_WINDOW_SIZE } from '@/features/player/playlist-window.service';
+import { silenceExpectedWarnings } from '@/lib/console.test-support';
 import {
   cycleModeTo,
+  moveNativeForward,
   pinShuffleOrder,
+  pressPlayNext,
   renderPlayer,
   setupPlayerWindowHarness,
 } from './player-window.test-support';
 
+silenceExpectedWarnings();
 const harness = setupPlayerWindowHarness();
 pinShuffleOrder();
-
-/** Moves native forward `count` times from its live index, as remote Next or auto-advance does. */
-function moveForward(count: number): void {
-  for (let move = 0; move < count; move += 1) {
-    act(() => harness.fake.moveNatively(harness.fake.playlist.currentIndex + 1));
-  }
-}
 
 describe('player fixed native timeline', () => {
   it('fills the native timeline with following rounds when the queue is short', async () => {
@@ -42,7 +39,7 @@ describe('player fixed native timeline', () => {
     act(() => result.current.toggleTrack(track('a')));
 
     // When remote Next moves native forward six times, crossing several round boundaries
-    moveForward(6);
+    moveNativeForward(harness, 6);
 
     // Then playback alternates on the session built for the first play
     expect(result.current.currentTrack?.id).toBe('a');
@@ -56,7 +53,7 @@ describe('player fixed native timeline', () => {
     act(() => player.result.current.toggleTrack(player.track('e')));
 
     // When remote Next moves native forward eight times, into the second round
-    moveForward(8);
+    moveNativeForward(harness, 8);
 
     // Then the second round [a, e, d, c, b] is followed on the first session
     expect(player.result.current.currentTrack?.id).toBe('b');
@@ -72,7 +69,7 @@ describe('player fixed native timeline', () => {
     await cycleModeTo(player, 'shuffle');
     await cycleModeTo(player, 'repeat');
     await cycleModeTo(player, 'normal');
-    moveForward(3);
+    moveNativeForward(harness, 3);
 
     // Then every change and move kept the first session
     expect(harness.fake.sessionBuildCount()).toBe(1);
@@ -85,7 +82,7 @@ describe('player fixed native timeline', () => {
     act(() => player.result.current.toggleTrack(player.track('e')));
 
     // When in-app Next is pressed six times, into the second round, then Previous twice
-    for (let press = 0; press < 6; press += 1) act(() => player.result.current.playNext());
+    pressPlayNext(player, 6);
     act(() => player.result.current.playPrevious());
     act(() => player.result.current.playPrevious());
 
@@ -99,7 +96,7 @@ describe('player fixed native timeline', () => {
     act(() => result.current.toggleTrack(track('a')));
 
     // When native moves forward ten times in a row
-    moveForward(10);
+    moveNativeForward(harness, 10);
 
     // Then every move is followed on the first session
     expect(harness.fake.sessionBuildCount()).toBe(1);

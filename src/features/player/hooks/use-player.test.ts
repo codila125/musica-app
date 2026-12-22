@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { act, type RenderHookResult, render, renderHook, waitFor } from '@testing-library/react';
+import { act, type RenderHookResult, render, waitFor } from '@testing-library/react';
 import { createElement, useState } from 'react';
 import type { PlaybackMode } from '@/features/player/player.service';
 import {
@@ -15,6 +15,7 @@ import {
   spyOnAudioPlaylist,
 } from '@/lib/audio-playlist.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
+import { actAsync, renderHookAct } from '@/lib/react.test-support';
 import type { Track } from '@/shared/types/track';
 
 let savedPlaybackModeByScope = new Map<string, PlaybackMode>();
@@ -76,14 +77,14 @@ afterAll(() => {
   spies.restore();
 });
 
-function renderTwoTracksPlaying(playing: 'first' | 'second'): {
+async function renderTwoTracksPlaying(playing: 'first' | 'second'): Promise<{
   readonly result: RenderHookResult<ReturnType<typeof usePlayer>, unknown>['result'];
   readonly first: Track;
   readonly second: Track;
-} {
+}> {
   const first = makeTrack('first');
   const second = makeTrack('second');
-  const { result } = renderHook(() => usePlayer([first, second], 'local'), {
+  const { result } = await renderHookAct(() => usePlayer([first, second], 'local'), {
     wrapper: PlayerProvider,
   });
   act(() => result.current.toggleTrack(playing === 'first' ? first : second));
@@ -96,7 +97,7 @@ async function renderFocusedQueue(): Promise<{
   readonly rerender: (props: { readonly isFocused: boolean }) => void;
 }> {
   const tracks = [makeTrack('first'), makeTrack('second')];
-  const { result, rerender } = renderHook(
+  const { result, rerender } = await renderHookAct(
     ({ isFocused }: { readonly isFocused: boolean }) =>
       usePlayer(tracks, 'playlist:one', isFocused),
     { initialProps: { isFocused: true }, wrapper: PlayerProvider },
@@ -106,7 +107,7 @@ async function renderFocusedQueue(): Promise<{
 }
 
 describe('usePlayer', () => {
-  it('updates progress consumers without rerendering control consumers', () => {
+  it('updates progress consumers without rerendering control consumers', async () => {
     // Given separate consumers for player controls and playback progress
     let publishStatus: (status: AudioPlaylistStatus) => void = () => {};
     let controlsRenderCount = 0;
@@ -131,14 +132,17 @@ describe('usePlayer', () => {
     }
 
     useAudioPlaylistStatusSpy.mockImplementation(StatusSource);
-    const view = render(
-      createElement(
-        PlayerProvider,
-        null,
-        createElement(ControlsProbe),
-        createElement(ProgressProbe),
-      ),
-    );
+    let view!: ReturnType<typeof render>;
+    await actAsync(() => {
+      view = render(
+        createElement(
+          PlayerProvider,
+          null,
+          createElement(ControlsProbe),
+          createElement(ProgressProbe),
+        ),
+      );
+    });
     const initialControlsRenderCount = controlsRenderCount;
     const initialProgressRenderCount = progressRenderCount;
 
@@ -157,9 +161,9 @@ describe('usePlayer', () => {
     }
   });
 
-  it('uses a lower-frequency status update interval for app responsiveness', () => {
+  it('uses a lower-frequency status update interval for app responsiveness', async () => {
     // Given the shared player is created for a music source
-    renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
+    await renderHookAct(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
 
     // When the player is initialized
 
@@ -167,12 +171,14 @@ describe('usePlayer', () => {
     expect(useAudioPlaylistSpy).toHaveBeenCalledWith({ updateInterval: 500 });
   });
 
-  it('exposes progress state for the current track', () => {
+  it('exposes progress state for the current track', async () => {
     // Given a track available to the player
     const track = makeTrack('track');
 
     // When the player hook renders
-    const { result } = renderHook(() => usePlayer([track], 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer([track], 'local'), {
+      wrapper: PlayerProvider,
+    });
     act(() => result.current.toggleTrack(track));
 
     // Then the progress bar receives a zero position and the track duration
@@ -183,7 +189,9 @@ describe('usePlayer', () => {
   it('keeps a mode selected before its saved preference finishes loading', async () => {
     // Given playback mode storage has not returned yet
     isPlaybackModeLoadDelayed = true;
-    const { result } = renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer([], 'local'), {
+      wrapper: PlayerProvider,
+    });
 
     // When the user selects shuffle before the preference resolves
     act(() => result.current.cyclePlaybackMode());
@@ -197,10 +205,10 @@ describe('usePlayer', () => {
     expect(savedPlaybackModeValue).toBe('shuffle');
   });
 
-  it('clears the current track when the music source changes', () => {
+  it('clears the current track when the music source changes', async () => {
     // Given a track playing from the local source
     const track = makeTrack('local-track');
-    const { result, rerender } = renderHook(
+    const { result, rerender } = await renderHookAct(
       ({ source }: { source: string | null }) => usePlayer([track], source),
       { initialProps: { source: 'local' }, wrapper: PlayerProvider },
     );
@@ -213,9 +221,9 @@ describe('usePlayer', () => {
     expect(result.current.currentTrack).toBeNull();
   });
 
-  it('moves to adjacent tracks with next and previous controls', () => {
+  it('moves to adjacent tracks with next and previous controls', async () => {
     // Given two tracks with the first one playing
-    const { result } = renderTwoTracksPlaying('first');
+    const { result } = await renderTwoTracksPlaying('first');
 
     // When next and previous are pressed
     act(() => result.current.playNext());
@@ -227,9 +235,9 @@ describe('usePlayer', () => {
     expect(result.current.currentTrack?.id).toBe('first');
   });
 
-  it('advances when the current track finishes', () => {
+  it('advances when the current track finishes', async () => {
     // Given the first track is playing
-    const { result } = renderTwoTracksPlaying('first');
+    const { result } = await renderTwoTracksPlaying('first');
 
     // When native advances into the queued next track at the end of the first
     act(() => fake.moveNatively(1));
@@ -238,9 +246,9 @@ describe('usePlayer', () => {
     expect(result.current.currentTrack?.id).toBe('second');
   });
 
-  it('keeps playing a new round when the last track finishes', () => {
+  it('keeps playing a new round when the last track finishes', async () => {
     // Given the last of two tracks is playing
-    const { result } = renderTwoTracksPlaying('second');
+    const { result } = await renderTwoTracksPlaying('second');
 
     // When native advances into the queued new-round track at the end of the last
     act(() => fake.moveNatively(2));
@@ -249,9 +257,9 @@ describe('usePlayer', () => {
     expect(result.current.currentTrack?.id).toBe('first');
   });
 
-  it('starts a new round when next is pressed on the last track', () => {
+  it('starts a new round when next is pressed on the last track', async () => {
     // Given the last of two tracks is playing
-    const { result } = renderTwoTracksPlaying('second');
+    const { result } = await renderTwoTracksPlaying('second');
 
     // When next is pressed
     act(() => result.current.playNext());
@@ -261,11 +269,11 @@ describe('usePlayer', () => {
     expect(result.current.hasPrevious).toBe(true);
   });
 
-  it('offers a next track on the last track of a multi-track source', () => {
+  it('offers a next track on the last track of a multi-track source', async () => {
     // Given two tracks in the source
     const first = makeTrack('first');
     const second = makeTrack('second');
-    const { result } = renderHook(() => usePlayer([first, second], 'local'), {
+    const { result } = await renderHookAct(() => usePlayer([first, second], 'local'), {
       wrapper: PlayerProvider,
     });
 
@@ -284,7 +292,9 @@ describe('usePlayer', () => {
     console.warn = () => {
       warningCount += 1;
     };
-    const { result } = renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer([], 'local'), {
+      wrapper: PlayerProvider,
+    });
 
     // When a seek is requested
     await act(async () => {
@@ -303,7 +313,9 @@ describe('usePlayer', () => {
     savedPlaybackModeByScope.set('offline', 'repeat');
 
     // When the player loads its offline preference
-    const { result } = renderHook(() => usePlayer([], 'offline'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer([], 'offline'), {
+      wrapper: PlayerProvider,
+    });
     await waitFor(() => expect(result.current.playbackMode).toBe('repeat'));
 
     // Then repeat-current-track mode is restored
@@ -312,7 +324,9 @@ describe('usePlayer', () => {
 
   it('saves playback mode changes for the current playback context', async () => {
     // Given an online player with its preference loaded
-    const { result } = renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer([], 'local'), {
+      wrapper: PlayerProvider,
+    });
     await waitFor(() => expect(result.current.playbackMode).toBe('normal'));
 
     // When shuffle is selected
@@ -327,7 +341,9 @@ describe('usePlayer', () => {
     // Given preference storage rejects the saved playback mode
     loadPlaybackModeError = new Error('storage failed');
     const warning = spyOn(console, 'warn').mockImplementation(() => {});
-    const { result } = renderHook(() => usePlayer([], 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer([], 'local'), {
+      wrapper: PlayerProvider,
+    });
     await waitFor(() => expect(warning).toHaveBeenCalled());
 
     // When the user enables shuffle after the failed load
@@ -349,7 +365,9 @@ describe('usePlayer', () => {
     savedPlaybackModeByScope.set('offline', 'repeat');
     savePlaybackModeError = new Error('storage failed');
     const warning = spyOn(console, 'warn').mockImplementation(() => {});
-    const { result } = renderHook(() => usePlayer([], 'offline'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer([], 'offline'), {
+      wrapper: PlayerProvider,
+    });
     await waitFor(() => expect(result.current.playbackMode).toBe('repeat'));
 
     // When the user changes to normal playback
@@ -393,7 +411,7 @@ describe('usePlayer', () => {
     // Given a playlist queue whose first track is playing
     const first = makeTrack('first');
     const tracks = [first, makeTrack('second')];
-    const { result, rerender } = renderHook(
+    const { result, rerender } = await renderHookAct(
       ({ isFocused }: { readonly isFocused: boolean }) =>
         usePlayer(tracks, 'playlist:one', isFocused),
       { initialProps: { isFocused: true }, wrapper: PlayerProvider },
@@ -410,14 +428,14 @@ describe('usePlayer', () => {
     expect(result.current.currentTrack?.id).toBe('second');
   });
 
-  it('shares one player and queue state between online and offline playback', () => {
+  it('shares one player and queue state between online and offline playback', async () => {
     // Given online and offline pages with separate queues
     const onlineTrack = makeTrack('online');
     const offlineFirst = { ...makeTrack('online'), uri: 'file:///offline-online.mp3' };
     const offlineSecond = makeTrack('offline-second');
     const onlineTracks = [onlineTrack];
     const offlineTracks = [offlineFirst, offlineSecond];
-    const { result } = renderHook(
+    const { result } = await renderHookAct(
       () => ({
         online: usePlayer(onlineTracks, 'local', true),
         offline: usePlayer(offlineTracks, 'offline', false),

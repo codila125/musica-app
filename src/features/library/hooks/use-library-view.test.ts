@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 
+import { renderHookAct } from '@/lib/react.test-support';
 import { mockSecureStore } from '@/lib/secure-store.test-support';
 
 await mockSecureStore();
@@ -16,17 +17,17 @@ describe('useLibraryView', () => {
     await SecureStore.setItemAsync(STORAGE_KEY, 'albums');
 
     // When the view is read for a Jellyfin source
-    const { result } = renderHook(() => useLibraryView('jellyfin'));
+    const { result } = await renderHookAct(() => useLibraryView('jellyfin'));
 
     // Then the albums view is restored
     await waitFor(() => expect(result.current.view).toBe(LibraryView.Albums));
   });
 
-  it('shows tracks and offers no views for local files', () => {
+  it('shows tracks and offers no views for local files', async () => {
     // Given albums chosen earlier
 
     // When the view is read for the local source
-    const { result } = renderHook(() => useLibraryView('local'));
+    const { result } = await renderHookAct(() => useLibraryView('local'));
 
     // Then local files are listed as tracks with no other view on offer
     expect(result.current.view).toBe(LibraryView.Tracks);
@@ -35,7 +36,7 @@ describe('useLibraryView', () => {
 
   it('switches to and saves a newly chosen view', async () => {
     // Given the view on a Subsonic source
-    const { result } = renderHook(() => useLibraryView('subsonic'));
+    const { result } = await renderHookAct(() => useLibraryView('subsonic'));
 
     // When artists are chosen
     act(() => result.current.setView(LibraryView.Artists));
