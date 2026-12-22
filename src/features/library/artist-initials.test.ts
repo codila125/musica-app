@@ -7,7 +7,7 @@ describe('artistInitials', () => {
     ['Aadesh Shrivastava', 'AS'],
     ['A. R. Rahman', 'AR'],
     ['7!!', '7'],
-    ['9 nin no Mugiwara no Ichimi', '9n'],
+    ['9 nights in Harbour Lane', '9n'],
     ['किशोर कुमार', 'कक'],
     ['!!!', ''],
   ])('shortens %s', (name, expected) => {
