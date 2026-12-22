@@ -11,8 +11,19 @@ use crate::music::SourceKind;
 pub enum QueueOrigin {
     Songs(SourceKind),
     Downloads,
+    /// Files opened from outside the app.
+    Files,
     Favorites(SourceKind),
-    Playlist { source: SourceKind, id: String },
-    Album { source: SourceKind, id: String },
-    Artist { source: SourceKind, id: String },
+    Playlist {
+        source: SourceKind,
+        id: String,
+    },
+    Album {
+        source: SourceKind,
+        id: String,
+    },
+    Artist {
+        source: SourceKind,
+        id: String,
+    },
 }

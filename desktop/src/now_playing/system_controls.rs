@@ -57,7 +57,7 @@ impl State {
     }
 
     /// Does what was pressed outside the app.
-    fn obey(&mut self, command: MediaCommand, tx: &mut Tx) {
+    pub fn obey(&mut self, command: MediaCommand, tx: &mut Tx) {
         match command {
             MediaCommand::Play => self.play(Player::play),
             MediaCommand::Pause => self.play(Player::pause),
@@ -73,7 +73,7 @@ impl State {
     }
 
     /// Shows the song that plays in the system's own controls.
-    pub(super) fn tell_system(&mut self) {
+    pub fn tell_system(&mut self) {
         if self.now_playing.system.connected.is_none() {
             return;
         }

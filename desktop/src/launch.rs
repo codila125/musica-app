@@ -94,7 +94,11 @@ pub fn connect_system_controls(handle: &AppHandle<State>) {
         fetch: Arc::new(fetch_cover),
     };
     let commands = handle.clone();
-    handle.update(move |state, _| state.connect_system_controls(commands, parts));
+    let system = handle.clone();
+    handle.update(move |state, _| {
+        state.connect_system_controls(commands, parts);
+        state.connect_system(system);
+    });
 }
 
 fn fetch_cover(address: &str) -> Option<Vec<u8>> {

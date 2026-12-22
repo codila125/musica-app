@@ -16,9 +16,11 @@ cpal = "0.18.2"
 lofty = "0.26.0"
 log = "0.4"
 md5 = "0.8"
+musica-live-activity = { path = "live-activity" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "af4569582577c27f1b53e6f1999b5bc2dce2d96d", features = ["native-file-dialog"] }
 rtrb = "0.4.1"
 rune-audio = { git = "https://github.com/anomalyco/rune", rev = "af4569582577c27f1b53e6f1999b5bc2dce2d96d" }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "af4569582577c27f1b53e6f1999b5bc2dce2d96d" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

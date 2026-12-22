@@ -195,6 +195,55 @@ impl State {
         theme.settings_card("Playback", rows)
     }
 
+    fn system_card(&self, theme: &Theme) -> El {
+        let preferences = &self.preferences;
+        let menu_bar = if cfg!(target_os = "macos") {
+            ("Menu bar player", "Play and change songs from the menu bar")
+        } else {
+            ("Tray player", "Play and change songs from the system tray")
+        };
+        let rows = [
+            toggle(
+                theme,
+                menu_bar,
+                (
+                    preferences.outside.is_menu_bar_player_enabled,
+                    Self::set_menu_bar_player,
+                ),
+            ),
+            toggle(
+                theme,
+                (
+                    "Announce songs",
+                    "Shows the next song while you use other apps",
+                ),
+                (
+                    preferences.outside.is_song_notification_enabled,
+                    Self::set_song_notifications,
+                ),
+            ),
+            toggle(
+                theme,
+                ("Open at login", "Starts Musica with your computer"),
+                (self.system.is_startup_item, Self::set_startup),
+            ),
+        ];
+        let live_activity = self.has_live_activities().then(|| {
+            toggle(
+                theme,
+                (
+                    "Live Activity",
+                    "Shows the song and its progress in the menu bar",
+                ),
+                (
+                    preferences.outside.is_live_activity_enabled,
+                    Self::set_live_activity,
+                ),
+            )
+        });
+        theme.settings_card("This computer", rows.into_iter().chain(live_activity))
+    }
+
     fn storage_card(&self, theme: &Theme) -> El {
         let storage = &self.settings.storage;
         let saved = summary(self.saving.saved().len(), storage.saved_bytes);
@@ -284,6 +333,7 @@ impl State {
             .child(self.source_card(theme));
         let second = column()
             .child(self.playback_card(theme))
+            .child(self.system_card(theme))
             .child(self.storage_card(theme))
             .child(Self::about_card(theme));
         let cards = if layout.has_two_columns {

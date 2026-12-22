@@ -10,6 +10,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use crate::music::Track;
 use crate::platform::paths::Paths;
 use favorites::Favorites;
 use index::{Index, Song};
@@ -47,6 +48,12 @@ impl LocalLibrary {
 
     fn songs(&self) -> Arc<[Song]> {
         Arc::clone(&self.songs.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// The songs in files that need not be in any folder, in the order given.
+    pub fn read_files(&self, files: &[PathBuf]) -> Vec<Track> {
+        let songs = scan::read_files(files, &self.covers_folder);
+        self.to_tracks(&songs.iter().collect::<Vec<_>>())
     }
 
     /// Brings the index up to date with `folders`, reading only new and changed files.

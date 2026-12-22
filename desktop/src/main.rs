@@ -24,12 +24,14 @@ mod sign_in;
 mod sleep_timer;
 mod sleep_timer_menu;
 mod state;
+mod system;
 mod track_menu;
 mod ui;
 
 use rune::{App, AppSpec, Cursor, Cx, El, HelpLook, KeyEvent, Titlebar, Tx, el};
 
 use crate::library::look::Look;
+use crate::platform::paths::APPLICATION_ID;
 use crate::shell::layout::{Dock, TITLE_STRIP, WindowClass};
 use crate::shell::shortcuts::Shortcut;
 use crate::shell::tabs::Tab;
@@ -66,11 +68,12 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         .intro_overlay(&theme, window)
         .or_else(|| state.reveal_overlay(&theme, window));
     contents.overlay = stacked(stacked(contents.overlay, dialog), veil);
-    theme.shell(
+    let shell = theme.shell(
         (Frame { window, dock }, contents),
         &state.navigation,
         |state: &mut State, tab, _| state.select_tab(tab),
-    )
+    );
+    shell.on_drop_files(|state: &mut State, files, _| state.open_files(files))
 }
 
 /// The look of what Rune draws by itself.
@@ -190,6 +193,10 @@ fn scenes() -> &'static [ui::gallery::Scene] {
 }
 
 fn main() {
+    // A second launch hands its files to the app that is open already.
+    if !rune::is_headless() && !rune::single_instance(APPLICATION_ID) {
+        return;
+    }
     let saved_window = (!rune::is_headless()).then(launch::prepare).flatten();
     let spec = AppSpec {
         min_size: Some(SMALLEST_WINDOW),
@@ -214,10 +221,20 @@ fn main() {
         let ready = handle.clone();
         app.init(move || launch::state(handle))
             .on_ready(move |_| launch::connect_system_controls(&ready))
-            .on_quit(|state, _| state.save_session_now())
+            .on_quit(|state, _| {
+                state.save_session_now();
+                musica_live_activity::end();
+            })
+            .on_open_files(|state, paths, _| state.open_files(paths))
+            .on_spotlight_open(|state, id, _| state.open_from_spotlight(&id))
     };
-    // macOS draws its window buttons over the record; Linux keeps its own window frame.
+    // macOS draws its window buttons over the record; Linux keeps its own window frame, and quits
+    // with its window, as not every desktop has a tray to bring it back from.
     #[cfg(target_os = "macos")]
-    let app = app.titlebar(Titlebar::new(TITLE_STRIP));
+    let app = app
+        .titlebar(Titlebar::new(TITLE_STRIP))
+        // Music plays on without a window, as Mac apps do; the Dock icon brings it back.
+        .keep_running()
+        .release_gpu_when_closed();
     app.run();
 }

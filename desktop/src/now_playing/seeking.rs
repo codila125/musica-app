@@ -85,6 +85,7 @@ impl State {
     /// Moves the song to a moment, as from a sung line or the system's own controls.
     pub(super) fn seek_to(&mut self, seconds: f64) {
         self.play(|player, now| player.seek(seconds, now));
+        self.show_live_activity();
         self.show_progress();
         self.now_playing.pulse.tell_soon();
     }

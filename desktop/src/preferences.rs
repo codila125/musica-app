@@ -58,6 +58,25 @@ pub struct SavedWindow {
     pub display: Option<ScreenArea>,
 }
 
+/// What Musica does outside its own window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OutsidePreferences {
+    pub is_menu_bar_player_enabled: bool,
+    pub is_song_notification_enabled: bool,
+    pub is_live_activity_enabled: bool,
+}
+
+impl Default for OutsidePreferences {
+    fn default() -> Self {
+        Self {
+            is_menu_bar_player_enabled: true,
+            is_song_notification_enabled: false,
+            is_live_activity_enabled: true,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
@@ -76,6 +95,7 @@ pub struct Preferences {
     /// 0 is silent, 1 is full.
     pub volume: f32,
     pub music_folders: Vec<PathBuf>,
+    pub outside: OutsidePreferences,
     pub window: Option<SavedWindow>,
 }
 
@@ -96,6 +116,7 @@ impl Default for Preferences {
             playback_session: None,
             volume: 1.0,
             music_folders: Vec::new(),
+            outside: OutsidePreferences::default(),
             window: None,
         }
     }

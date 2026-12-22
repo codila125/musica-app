@@ -90,6 +90,8 @@ impl State {
                         favorites: favorites.into_iter().collect(),
                         loading: Loading::Idle,
                     };
+                    state.follow_system();
+                    state.index_for_spotlight();
                 }
                 Err(error) => {
                     log::warn!("playlists and favorites did not load: {error}");

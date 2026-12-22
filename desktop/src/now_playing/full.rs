@@ -201,6 +201,7 @@ fn playing_from(state: &State, track: &Track) -> String {
         None => None,
         Some(QueueOrigin::Songs(_)) => Some("Songs"),
         Some(QueueOrigin::Downloads) => Some("Offline"),
+        Some(QueueOrigin::Files) => Some("Files"),
         Some(QueueOrigin::Favorites(_)) => Some("Favorites"),
         Some(QueueOrigin::Album { .. }) => track.album.as_deref(),
         Some(QueueOrigin::Artist { .. }) => track.artist.as_deref(),

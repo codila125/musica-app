@@ -78,6 +78,7 @@ impl State {
                 state.saving.saved = saved;
                 state.arrange_offline();
                 state.playback.act(crate::player::Player::refresh_next);
+                state.index_for_spotlight();
             },
         );
     }

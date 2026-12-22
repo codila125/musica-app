@@ -78,7 +78,7 @@ pub fn route_of(origin: &QueueOrigin) -> Option<Route> {
         name: String::new(),
     };
     match origin {
-        QueueOrigin::Songs(_) | QueueOrigin::Downloads => None,
+        QueueOrigin::Songs(_) | QueueOrigin::Downloads | QueueOrigin::Files => None,
         QueueOrigin::Favorites(source) => Some(Route::Favorites(*source)),
         QueueOrigin::Playlist { source, id } => Some(Route::Playlist(target(source, id))),
         QueueOrigin::Album { source, id } => Some(Route::Album(target(source, id))),

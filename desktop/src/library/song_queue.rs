@@ -50,7 +50,7 @@ impl State {
             QueueOrigin::Songs(kind) if self.sources.active_kind() == Some(*kind) => {
                 self.home.songs()
             }
-            QueueOrigin::Songs(_) => &[],
+            QueueOrigin::Songs(_) | QueueOrigin::Files => &[],
             QueueOrigin::Downloads => self.offline.songs(),
             _ => self.library.opened.songs(origin),
         }

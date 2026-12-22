@@ -31,6 +31,7 @@ use crate::settings::Settings;
 use crate::shell::navigation::Navigation;
 use crate::shell::route::Route;
 use crate::sign_in::SignIn;
+use crate::system::System;
 use crate::track_menu::TrackMenu;
 use crate::ui::covers::Covers;
 use crate::ui::notice::Notices;
@@ -48,6 +49,7 @@ pub struct State {
     pub saving: Saving,
     pub now_playing: NowPlaying,
     pub settings: Settings,
+    pub system: System,
     pub sign_in: SignIn,
     pub intro: Intro,
     pub crash_report: CrashReport,
@@ -77,6 +79,7 @@ impl State {
             saving: Saving::default(),
             now_playing: NowPlaying::default(),
             settings: Settings::default(),
+            system: System::default(),
             sign_in: SignIn::default(),
             intro: Intro::default(),
             crash_report: CrashReport::default(),

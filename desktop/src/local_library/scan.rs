@@ -153,6 +153,20 @@ fn is_unchanged(song: &Song, file: &Found, covers: &Path) -> bool {
     song.size == file.size && song.modified == file.modified && has_cover
 }
 
+pub fn read_files(files: &[PathBuf], covers: &Path) -> Vec<Song> {
+    let mut walk = Walk::default();
+    for file in files {
+        walk.entry(file.clone());
+    }
+    let read = walk.files.into_iter().filter_map(|file| {
+        let tags = read_tags(&file.path)
+            .inspect_err(|error| log::warn!("a music file could not be read: {error}"))
+            .ok()?;
+        Some(song(file, tags, covers))
+    });
+    read.collect()
+}
+
 /// The songs now in `folders`, reusing what `known` already says about unchanged files.
 pub fn scan(folders: &[PathBuf], known: &[Song], covers: &Path) -> (Vec<Song>, ScanReport) {
     let mut walk = Walk::default();

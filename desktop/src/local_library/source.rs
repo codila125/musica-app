@@ -40,7 +40,7 @@ impl LocalLibrary {
             .collect()
     }
 
-    fn to_tracks(&self, songs: &[&Song]) -> Vec<Track> {
+    pub(super) fn to_tracks(&self, songs: &[&Song]) -> Vec<Track> {
         songs
             .iter()
             .map(|song| query::to_track(song, &self.covers_folder))

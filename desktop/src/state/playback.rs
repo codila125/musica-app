@@ -97,7 +97,11 @@ impl State {
 
     /// Takes in what the audio engine reports.
     pub fn hear(&mut self, event: AudioEvent) {
-        self.play(|player, now| player.handle(event, now));
+        self.play(|player, now| {
+            player.handle(event, now);
+            // The window's clock stops with the window, but a sleep timer must still end.
+            player.tick(now);
+        });
     }
 
     /// Hands a page's songs to the player. Call when the page opens and whenever they change.
@@ -172,6 +176,7 @@ impl State {
             self.report_play(&track);
         }
         self.prepare_next();
+        self.follow_system();
     }
 
     fn report_play(&self, track: &Track) {
@@ -254,10 +259,13 @@ impl State {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use crate::music::SourceKind;
     use crate::platform::audio::AudioEvent;
     use crate::player::test_support::{track, tracks};
     use crate::player::{PlaybackMode, QueueOrigin};
+    use crate::sleep_timer::SleepChoice;
     use crate::state::testing::{Bench, FakeSource, jellyfin};
 
     const SONGS: QueueOrigin = QueueOrigin::Songs(SourceKind::Jellyfin);
@@ -330,6 +338,25 @@ mod tests {
 
         // Then the song is gone
         assert!(bench.state.playback.player().current_track().is_none());
+    }
+
+    #[test]
+    fn ends_the_sleep_timer_without_a_window() {
+        // Given a sleep timer that is over
+        let mut bench = playing();
+        bench.state.play(|player, now| {
+            let long_ago = now.checked_sub(Duration::from_hours(2)).unwrap_or(now);
+            player.start_sleep_timer(SleepChoice::Minutes(15), long_ago);
+        });
+
+        // When only the engine reports
+        bench.state.hear(AudioEvent::Position {
+            seconds: 1.0,
+            duration: Some(180.0),
+        });
+
+        // Then the song is paused
+        assert!(!bench.state.playback.player().is_playing());
     }
 
     #[test]

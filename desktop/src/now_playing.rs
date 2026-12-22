@@ -190,4 +190,4 @@ pub fn over_page(state: &State, look: Look<'_>) -> Option<El> {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;
