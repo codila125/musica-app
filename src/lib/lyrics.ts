@@ -11,9 +11,14 @@ const LRCLIB_TIMEOUT_MS = 30_000;
 const DURATION_TOLERANCE_SECONDS = 2;
 const NOT_FOUND_STATUS = 404;
 const SUBSONIC_NOT_FOUND_CODE = 70;
+// OpenSubsonic's timed lyrics, and the plain-text endpoint every Subsonic server has.
+const LYRICS_BY_ID_PATH = '/rest/getLyricsBySongId.view?';
+const LYRICS_BY_TITLE_PATH = '/rest/getLyrics.view?';
 const ARTIST_SEPARATOR = /\s*(?:,|;|&|\b(?:feat\.?|ft\.?|featuring)\b)\s*/i;
 // Jellyfin counts time in 100-nanosecond ticks.
 const TICKS_PER_MILLISECOND = 10_000;
+
+type ServerLine = { readonly startMs: number | null; readonly text: string };
 
 type PayloadRequest = {
   readonly timeoutMs: number;
@@ -31,8 +36,15 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
 }
 
-function joinLines(lines: readonly string[]): string | null {
-  return nonEmptyText(lines.map((line) => line.trimEnd()).join('\n'));
+/** Null when no line has words, so another source can be tried. */
+function joinLines(lines: readonly ServerLine[]): string | null {
+  if (lines.every(({ text }) => nonEmptyText(text) === null)) return null;
+  return nonEmptyText(
+    lines
+      .map(({ startMs, text }) => (startMs === null ? text : formatLrcLine(startMs, text)))
+      .map((line) => line.trimEnd())
+      .join('\n'),
+  );
 }
 
 /** Drops the query string, which carries the source's credentials. */
@@ -45,10 +57,10 @@ function jellyfinLyrics(record: Record<string, unknown>): string | null {
   return joinLines(
     record.Lyrics.map((line: unknown) => {
       const { Text: words, Start: startTicks } = asRecord(line) ?? {};
-      const text = typeof words === 'string' ? words : '';
-      return typeof startTicks === 'number'
-        ? formatLrcLine(startTicks / TICKS_PER_MILLISECOND, text)
-        : text;
+      return {
+        startMs: typeof startTicks === 'number' ? startTicks / TICKS_PER_MILLISECOND : null,
+        text: typeof words === 'string' ? words : '',
+      };
     }),
   );
 }
@@ -65,11 +77,37 @@ function subsonicError(payload: unknown): string | null {
   return nonEmptyText(error?.message) ?? 'unknown error';
 }
 
+/** OpenSubsonic lyrics, taking the first synced version when a song has several. */
+function structuredLyrics(response: Record<string, unknown> | null): string | null {
+  const versions = asRecord(response?.lyricsList)?.structuredLyrics;
+  if (!Array.isArray(versions)) return null;
+  const records = versions.map(asRecord).filter((record) => record !== null);
+  const version = records.find((record) => record.synced === true) ?? records[0];
+  if (!Array.isArray(version?.line)) return null;
+
+  // A positive offset means the lyrics appear sooner.
+  const offsetMs = typeof version.offset === 'number' ? version.offset : 0;
+  return joinLines(
+    version.line.map((line: unknown) => {
+      const { value, start } = asRecord(line) ?? {};
+      return {
+        startMs: typeof start === 'number' ? Math.max(0, start - offsetMs) : null,
+        text: typeof value === 'string' ? value : '',
+      };
+    }),
+  );
+}
+
 /** Reads lyrics from a Jellyfin, Subsonic or plain-text server response. */
 export function parseLyricsResponse(payload: unknown): string | null {
   const record = asRecord(payload);
   if (record === null) return nonEmptyText(payload);
-  return jellyfinLyrics(record) ?? nonEmptyText(asRecord(subsonicResponse(record)?.lyrics)?.value);
+  const response = subsonicResponse(record);
+  return (
+    jellyfinLyrics(record) ??
+    structuredLyrics(response) ??
+    nonEmptyText(asRecord(response?.lyrics)?.value)
+  );
 }
 
 /** Lyrics the track already carries, such as tags or a previous download. */
@@ -111,8 +149,17 @@ async function fetchLyricsPayload(
   }
 }
 
-async function fetchServerLyrics(uri: string, signal: AbortSignal): Promise<string | null> {
-  const payload = await fetchLyricsPayload(uri, { timeoutMs: SERVER_TIMEOUT_MS, signal });
+async function fetchServerLyrics(uri: string, request: PayloadRequest): Promise<string | null> {
+  const deadline = Date.now() + request.timeoutMs;
+  const payload = await fetchLyricsPayload(uri, request);
+  if (uri.includes(LYRICS_BY_ID_PATH) && !subsonicResponse(payload)?.lyricsList) {
+    // An older server without timed lyrics; both requests share one wait.
+    const timeoutMs = deadline - Date.now();
+    if (timeoutMs <= 0) return null;
+    const plainUri = uri.replace(LYRICS_BY_ID_PATH, LYRICS_BY_TITLE_PATH);
+    return fetchServerLyrics(plainUri, { ...request, timeoutMs });
+  }
+
   const error = subsonicError(payload);
   if (error === null) return parseLyricsResponse(payload);
 
@@ -185,7 +232,10 @@ async function fetchLrclibLyrics(track: Track, signal: AbortSignal): Promise<str
 
 async function loadLyricsForTrack(track: Track, signal: AbortSignal): Promise<string | null> {
   if (track.lyricsUri) {
-    const serverLyrics = await fetchServerLyrics(track.lyricsUri, signal);
+    const serverLyrics = await fetchServerLyrics(track.lyricsUri, {
+      timeoutMs: SERVER_TIMEOUT_MS,
+      signal,
+    });
     if (serverLyrics !== null) return serverLyrics;
   }
   if (nonEmptyText(track.title) === null) return null;

@@ -71,7 +71,10 @@ export function coverArtUrl(connection: SubsonicConnection, coverArtId: string):
   return `${connection.serverUrl}/rest/getCoverArt.view?id=${encodeURIComponent(coverArtId)}&size=${COVER_ART_SIZE}&${auth}`;
 }
 
-function lyricsUrl(connection: SubsonicConnection, title: string, artist?: string): string {
+type LyricsSong = { readonly id: string; readonly title: string; readonly artist: string };
+
+/** Asks by song ID; the title and artist let `lib/lyrics` fall back to the older endpoint. */
+function lyricsUrl(connection: SubsonicConnection, { id, title, artist }: LyricsSong): string {
   const params = new URLSearchParams(
     buildAuthParams({
       username: connection.username,
@@ -79,9 +82,10 @@ function lyricsUrl(connection: SubsonicConnection, title: string, artist?: strin
       salt: connection.salt,
     }),
   );
+  params.set('id', id);
   params.set('title', title);
   if (artist) params.set('artist', artist);
-  return `${connection.serverUrl}/rest/getLyrics.view?${params.toString()}`;
+  return `${connection.serverUrl}/rest/getLyricsBySongId.view?${params.toString()}`;
 }
 
 /** OpenSubsonic replay gain: the track gain, or the server's fallback when it has none. */
@@ -113,7 +117,7 @@ function toTrack(
     title,
     durationMs: typeof duration === 'number' ? duration * 1000 : 0,
     uri: streamUrl(connection, id),
-    lyricsUri: lyricsUrl(connection, title, artist || undefined),
+    lyricsUri: lyricsUrl(connection, { id, title, artist }),
     ...(artist ? { artist } : {}),
     ...(typeof coverArt === 'string' ? { artworkUrl: coverArtUrl(connection, coverArt) } : {}),
     ...(typeof suffix === 'string' && suffix.length > 0 ? { format: suffix.toUpperCase() } : {}),
