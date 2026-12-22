@@ -56,6 +56,10 @@ over the existing app to keep your library and settings.
 - Passwords are never saved. Server addresses, usernames and access tokens stay
   on the device, with tokens kept in secure storage. The app connects directly
   to your servers.
+- When your server has no lyrics for a song, the app sends the song title and
+  artist to [LRCLIB](https://lrclib.net) as you open lyrics or download the
+  song. For music on the phone, the title is the file name. You can turn this
+  off in **Settings → Find lyrics online**.
 - Plain HTTP is allowed for home servers. The app warns before connecting to
   an HTTP address outside your local network.
 - Anonymous crash reports and performance data are sent to
