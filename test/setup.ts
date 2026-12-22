@@ -116,7 +116,7 @@ plugin({
       }),
     );
     // Metro turns a required picture into an asset number.
-    build.onLoad({ filter: /assets\/images\/.*\.(png|jpg)$/ }, () => ({
+    build.onLoad({ filter: /assets\/images\/.*\.(png|webp)$/ }, () => ({
       contents: 'module.exports = 1;',
       loader: 'js',
     }));

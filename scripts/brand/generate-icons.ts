@@ -5,16 +5,18 @@
  */
 import { mkdir } from 'node:fs/promises';
 
+import { SPLASH_MARK_SIZE } from '@/features/launch/splash-mark';
 import { PALETTE_NAMES, PALETTES, type PaletteName } from '@/shared/palettes';
 import { type HorizonLogoOptions, horizonLogoSvg, type LogoPictures } from './horizon-logo';
 
 const SIZE = 1024;
-/** An adaptive layer on the sharpest Android screens. */
-const LAYER_SIZE = 432;
+/** Pixels per point. */
+const SHARPEST_SCREEN = 4;
+const LAYER_SIZE = 108 * SHARPEST_SCREEN;
 
 async function pictureUrl(name: PaletteName, file: string): Promise<string> {
-  const picture = Bun.file(`assets/images/materials/${name}/${file}.jpg`);
-  return `data:image/jpeg;base64,${Buffer.from(await picture.arrayBuffer()).toString('base64')}`;
+  const picture = Bun.file(`assets/images/materials/${name}/${file}.webp`);
+  return `data:image/webp;base64,${Buffer.from(await picture.arrayBuffer()).toString('base64')}`;
 }
 
 async function picturesFor(name: PaletteName): Promise<LogoPictures> {
@@ -51,7 +53,7 @@ for (const name of PALETTE_NAMES) {
   const base = { logo: PALETTES[name].logo, pictures: await picturesFor(name) };
   const icons: Readonly<Record<string, HorizonLogoOptions>> = {
     icon: { ...base, size: SIZE, layers: 'full' },
-    'splash-icon': { ...base, size: SIZE, layers: 'mark' },
+    'splash-icon': { ...base, size: SPLASH_MARK_SIZE * SHARPEST_SCREEN, layers: 'mark' },
     'android-icon-background': { ...base, size: LAYER_SIZE, layers: 'background' },
     'android-icon-foreground': { ...base, size: LAYER_SIZE, layers: 'foreground' },
     'android-icon-monochrome': { ...base, size: LAYER_SIZE, layers: 'monochrome' },

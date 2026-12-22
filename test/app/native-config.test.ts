@@ -151,6 +151,27 @@ describe('native app configuration', () => {
     ]);
   });
 
+  it('keeps the APK small, as listeners download it directly', () => {
+    // Given no store compresses the download
+
+    // When the native build plugins are inspected
+    const buildPlugin = appConfig.plugins?.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties',
+    );
+
+    // Then libraries are compressed, and the image formats of React Native's unused image view are left out
+    expect(buildPlugin).toEqual([
+      'expo-build-properties',
+      expect.objectContaining({
+        android: expect.objectContaining({
+          useLegacyPackaging: true,
+          gifEnabled: false,
+          webpEnabled: false,
+        }),
+      }),
+    ]);
+  });
+
   it('starts EAS Observe without consent so nothing is sent before the listener agrees', () => {
     // Given usage data is only shared after the first-launch prompt
 
