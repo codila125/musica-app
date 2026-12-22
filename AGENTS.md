@@ -48,6 +48,9 @@ checks. Never bypass the hooks with `--no-verify`.
 Desktop app (`desktop/`): `bun run desktop` runs it, `bun run desktop:lint` and
 `bun run desktop:test` are its quick checks, and `bun run desktop:verify` is its
 full gate. The `pre-commit` hook runs the quick ones when a commit touches it.
+`bun run desktop:servers` tests the client against a real Navidrome and Jellyfin
+in Docker, for changes to `src/servers`; `bun run desktop:package` builds what a
+release ships.
 
 ---
 

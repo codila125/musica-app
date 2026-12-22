@@ -37,14 +37,20 @@ fn audio_url(connection: &JellyfinConnection, id: &str, what: &str) -> Option<St
     url(connection, &["Audio", id, what], &query)
 }
 
+/// The item's own picture, or its album's: Jellyfin does not repeat an album's cover on its songs.
 fn artwork_url(item: &Value, connection: &JellyfinConnection) -> Option<String> {
-    item.get("ImageTags")?.get("Primary")?;
+    let has_own = (item.get("ImageTags")).is_some_and(|tags| tags.get("Primary").is_some());
+    let id = if has_own {
+        text(item, "Id")?
+    } else {
+        text(item, "AlbumPrimaryImageTag")?;
+        text(item, "AlbumId")?
+    };
     let query = [
         ("fillHeight", COVER_ART_SIZE),
         ("fillWidth", COVER_ART_SIZE),
         ("ApiKey", &connection.token),
     ];
-    let id = text(item, "Id")?;
     url(connection, &["Items", id, "Images", "Primary"], &query)
 }
 
@@ -202,6 +208,22 @@ mod tests {
                 ..Track::default()
             }
         );
+    }
+
+    #[test]
+    fn shows_the_cover_of_the_album_for_a_song_without_its_own() {
+        // Given a song whose picture lies beside it in the album's folder
+        let item = json!({
+            "Id": "a1", "Name": "Song", "ImageTags": {},
+            "AlbumId": "al1", "AlbumPrimaryImageTag": "tag",
+        });
+
+        // When it is read
+        let track = track(&item, &connection()).unwrap();
+
+        // Then its cover is the album's
+        let cover = track.artwork_url.unwrap();
+        assert!(cover.starts_with("https://jf.example.com/Items/al1/Images/Primary?"));
     }
 
     #[test]

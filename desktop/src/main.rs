@@ -28,11 +28,11 @@ mod system;
 mod track_menu;
 mod ui;
 
-use rune::{App, AppSpec, Cursor, Cx, El, HelpLook, KeyEvent, Titlebar, Tx, el};
+use rune::{App, AppSpec, Cursor, Cx, El, HelpLook, KeyEvent, Tx, el};
 
 use crate::library::look::Look;
 use crate::platform::paths::APPLICATION_ID;
-use crate::shell::layout::{Dock, TITLE_STRIP, WindowClass};
+use crate::shell::layout::{Dock, WindowClass};
 use crate::shell::shortcuts::Shortcut;
 use crate::shell::tabs::Tab;
 use crate::shell::{Contents, Frame};
@@ -201,6 +201,8 @@ fn print_version() {
 }
 
 fn main() {
+    // Decides only what is printed.
+    // nosemgrep: rust.lang.security.args.args
     if std::env::args().nth(1).as_deref() == Some("--version") {
         print_version();
         return;
@@ -244,7 +246,7 @@ fn main() {
     // with its window, as not every desktop has a tray to bring it back from.
     #[cfg(target_os = "macos")]
     let app = app
-        .titlebar(Titlebar::new(TITLE_STRIP))
+        .titlebar(rune::Titlebar::new(shell::layout::TITLE_STRIP))
         // Music plays on without a window, as Mac apps do; the Dock icon brings it back.
         .keep_running()
         .release_gpu_when_closed();

@@ -210,6 +210,8 @@ impl TestFolder {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let path =
+        // Tests only.
+        // nosemgrep: rust.lang.security.temp-dir.temp-dir
             std::env::temp_dir().join(format!("musica-test-{}-{number}", std::process::id()));
         fs::create_dir_all(&path).expect("the temporary folder is writable");
         Self(path)

@@ -67,3 +67,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[cfg(feature = "live-servers")]
+mod live_tests;

@@ -44,6 +44,7 @@ mod bridge {
     pub fn show(song: &Song<'_>) {
         let (title, artist) = (text(song.title), text(song.artist));
         // SAFETY: both strings end in a zero byte and outlive the call, which copies them.
+        // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
         unsafe {
             musica_live_activity_show(
                 title.as_ptr(),

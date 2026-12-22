@@ -5,7 +5,7 @@ type CoverageTarget = { readonly report: string; readonly minimum: CoverageSumma
 // Ratchet: raise these as coverage grows, never lower them.
 const TARGETS: Readonly<Record<string, CoverageTarget>> = {
   phone: { report: 'coverage/lcov.info', minimum: { lines: 0.968, functions: 0.944 } },
-  desktop: { report: 'desktop/target/lcov.info', minimum: { lines: 0.8, functions: 0.75 } },
+  desktop: { report: 'desktop/target/lcov.info', minimum: { lines: 0.85, functions: 0.84 } },
 };
 
 const name = process.argv[2] ?? 'phone';

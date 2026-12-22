@@ -73,11 +73,12 @@
     "check:biome": "biome ci .",
     "desktop": "cd desktop && cargo run",
     "desktop:format": "cd desktop && cargo fmt",
-    "desktop:lint": "cd desktop && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings",
+    "desktop:lint": "cd desktop && cargo fmt --check && cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
     "desktop:test": "cd desktop && cargo test --locked",
     "desktop:coverage": "cd desktop && cargo llvm-cov --locked --lcov --output-path target/lcov.info && cd .. && bun scripts/repo-rules/check-coverage.ts desktop",
     "desktop:duplication": "jscpd desktop/src --config .jscpd.json",
     "desktop:dependencies": "cd desktop && cargo deny --locked check && cargo machete",
+    "desktop:servers": "bun scripts/desktop/test-servers.ts",
     "desktop:package": "bun scripts/desktop/package.ts",
     "desktop:verify": "bun run desktop:lint && bun run desktop:coverage && bun run desktop:duplication && bun run desktop:dependencies && bun run check:rules",
     "check:bundle": "expo export --platform android --output-dir dist --no-minify"

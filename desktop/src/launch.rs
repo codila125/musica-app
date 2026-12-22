@@ -69,6 +69,8 @@ fn services_in(paths: &Paths) -> Services {
 }
 
 fn scratch_paths() -> Paths {
+    // Holds no login.
+    // nosemgrep: rust.lang.security.temp-dir.temp-dir
     Paths::under(&std::env::temp_dir().join("musica-desktop"))
 }
 
