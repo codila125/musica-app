@@ -1,70 +1,71 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactElement, ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ThemedText } from '@/shared/components/ThemedText';
-import { ThemedView } from '@/shared/components/ThemedView';
-import { useTheme } from '@/shared/hooks/use-theme';
-import { Spacing } from '@/shared/theme';
+import type { BrowsePlayer } from '@/features/library/hooks/use-browse-player';
+import { MessagePage } from '@/shared/components/MessagePage';
+import { Page } from '@/shared/components/Page';
+import { BackHeader } from '@/shared/components/PageHeader';
 
-import { BROWSE_HEADER_HEIGHT, BrowseHeader } from './BrowseHeader';
+import { LibraryPlayerBar } from './LibraryPlayerBar';
 
 type BrowseScreenFrameProps = {
-  readonly title: string;
-  /** Shown instead of the content when the route named nothing to open. */
-  readonly unavailableMessage: string | null;
+  readonly kind: 'album' | 'artist';
+  readonly name: string;
+  /** False when the route named nothing to open. */
+  readonly isAvailable: boolean;
+  readonly hasFailed: boolean;
+  readonly player: BrowsePlayer;
+  readonly isFocused: boolean;
+  readonly onRetry: () => void;
   readonly onBack: () => void;
-  readonly children: (contentPaddingTop: number) => ReactNode;
+  readonly children: ReactNode;
 };
 
-/** The shell of an album or artist screen: a list scrolling under a floating back header. */
+/** An album or artist page under its back arrow, or a full page saying why it can't be shown. */
 export function BrowseScreenFrame({
-  title,
-  unavailableMessage,
+  kind,
+  name,
+  isAvailable,
+  hasFailed,
+  player,
+  isFocused,
+  onRetry,
   onBack,
   children,
 }: BrowseScreenFrameProps): ReactElement {
-  const insets = useSafeAreaInsets();
-  const theme = useTheme();
-  const headerTop = insets.top + Spacing.two;
-  const contentPaddingTop = headerTop + BROWSE_HEADER_HEIGHT + Spacing.four;
-
-  return (
-    <ThemedView style={styles.container}>
-      {unavailableMessage === null ? (
-        children(contentPaddingTop)
-      ) : (
-        <View style={styles.unavailable}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {unavailableMessage}
-          </ThemedText>
-        </View>
-      )}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[theme.background, `${theme.background}00`]}
-        style={[styles.fade, { height: contentPaddingTop }]}
+  const header = <BackHeader onBack={onBack} />;
+  if (!isAvailable) {
+    return (
+      <MessagePage
+        mood="failure"
+        title={`Can’t open this ${kind}`}
+        message="Go back and choose it again."
+        action={{ label: 'Go back', onPress: onBack }}
+        header={header}
       />
-      <BrowseHeader title={title} top={headerTop} onBack={onBack} />
-    </ThemedView>
+    );
+  }
+  return (
+    <>
+      {hasFailed ? (
+        <MessagePage
+          mood="failure"
+          title={`Can’t load this ${kind}`}
+          message="Check that your server is on and this phone is connected."
+          action={{ label: 'Try again', onPress: onRetry }}
+          header={header}
+        />
+      ) : (
+        <Page>
+          {header}
+          {children}
+        </Page>
+      )}
+      <LibraryPlayerBar
+        controls={player.controls}
+        trackActions={player.trackActions}
+        isFocused={isFocused}
+        sourceLabel={name}
+      />
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  unavailable: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
-  },
-  fade: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-  },
-});

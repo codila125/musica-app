@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { SortDirection, TrackSort } from '@/features/home/sort.service';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
 import {
   capturedRequest,
@@ -9,6 +8,7 @@ import {
   restoreFetch,
 } from '@/shared/remote-source/fetch.test-support';
 import { RemoteSourceMessage } from '@/shared/remote-source/messages';
+import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 import {
   addTrackToPlaylist,
   authenticate,

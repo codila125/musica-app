@@ -9,7 +9,7 @@ export const LibraryView = {
 export type LibraryView = (typeof LibraryView)[keyof typeof LibraryView];
 
 export const LIBRARY_VIEW_LABEL: Readonly<Record<LibraryView, string>> = {
-  tracks: 'Tracks',
+  tracks: 'Songs',
   albums: 'Albums',
   artists: 'Artists',
 };

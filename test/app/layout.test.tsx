@@ -47,13 +47,11 @@ const updatesState: UpdatesState = {
   isEmbeddedLaunch: false,
 };
 
-const NativeTabs = Object.assign(ScreenUnderTest, {
-  Trigger: Object.assign(Nothing, { Icon: Nothing, Label: Nothing }),
-});
+const Tabs = Object.assign(ScreenUnderTest, { Screen: Nothing });
 
 // The real modules cannot load under Bun, so there is nothing to restore after this file.
 mock.module('expo-router', () => makeExpoRouterMock());
-mock.module('expo-router/native-tabs', () => ({ NativeTabs }));
+mock.module('expo-router/js-tabs', () => ({ Tabs }));
 mock.module('expo-linking', () => ({ openURL }));
 mock.module('expo-constants', () => ({
   default: {

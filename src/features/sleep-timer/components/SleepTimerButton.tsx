@@ -1,82 +1,65 @@
-import { type MenuAction, MenuView } from '@expo/ui/community/menu';
-import { SymbolView } from 'expo-symbols';
-import type { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ReactElement, useState } from 'react';
+import { StyleSheet } from 'react-native';
 
-import { SHUFFLE_BUTTON_SIZE } from '@/features/player/components/shuffle-button.types';
 import { useSleepTimer } from '@/features/sleep-timer/hooks/use-sleep-timer';
-import {
-  describeSleepTimer,
-  END_OF_TRACK_CHOICE,
-  SLEEP_TIMER_MINUTES,
-  sleepTimerFromChoice,
-} from '@/features/sleep-timer/sleep-timer.service';
-import { setSleepTimer } from '@/features/sleep-timer/sleep-timer.store';
+import { describeSleepTimer } from '@/features/sleep-timer/sleep-timer.service';
+import { IconButton, TAP_SIZE } from '@/shared/components/IconButton';
+import { Surface } from '@/shared/components/Surface';
 import { ThemedText } from '@/shared/components/ThemedText';
-import { useTheme } from '@/shared/hooks/use-theme';
-import { Spacing } from '@/shared/theme';
+import { PressScale } from '@/shared/motion/PressScale';
+import type { ThemeColor } from '@/shared/theme';
 
-const OFF_CHOICE = 'off';
+import { SleepTimerSheet } from './SleepTimerSheet';
 
-const START_ACTIONS: readonly MenuAction[] = [
-  ...SLEEP_TIMER_MINUTES.map((minutes) => ({ id: String(minutes), title: `${minutes} minutes` })),
-  { id: END_OF_TRACK_CHOICE, title: 'End of track' },
-];
+type SleepTimerButtonProps = {
+  /** Colour of the moon while no timer is set. */
+  readonly color: ThemeColor;
+  readonly glyphSize: number;
+};
 
-const ACTIVE_ACTIONS: readonly MenuAction[] = [
-  ...START_ACTIONS,
-  { id: OFF_CHOICE, title: 'Turn off sleep timer', attributes: { destructive: true } },
-];
-
-export function SleepTimerButton(): ReactElement {
-  const theme = useTheme();
+/** A moon that opens the timer; filled with the sun, and the minutes left, while one runs. */
+export function SleepTimerButton({ color, glyphSize }: SleepTimerButtonProps): ReactElement {
   const { timer, nowMs } = useSleepTimer();
+  const [isOpen, setIsOpen] = useState(false);
   const { countdown, label } = describeSleepTimer(timer, nowMs);
   const isActive = timer.kind !== 'off';
-
-  function handlePressAction(event: { readonly nativeEvent: { readonly event: string } }): void {
-    setSleepTimer(sleepTimerFromChoice(event.nativeEvent.event, Date.now()));
-  }
-
+  const handleOpen = (): void => setIsOpen(true);
   return (
-    <MenuView
-      actions={[...(isActive ? ACTIVE_ACTIONS : START_ACTIONS)]}
-      onPressAction={handlePressAction}
-      testID="sleep-timer-button"
-    >
-      <View accessibilityRole="button" accessibilityLabel={label} style={styles.trigger}>
-        {countdown ? (
-          <ThemedText type="small" themeColor="textSecondary" style={styles.countdown}>
-            {countdown}
-          </ThemedText>
-        ) : null}
-        <SymbolView
-          name={{
-            ios: isActive ? 'moon.zzz.fill' : 'moon.zzz',
-            android: 'bedtime',
-            web: 'bedtime',
-          }}
-          size={SHUFFLE_BUTTON_SIZE}
-          style={styles.icon}
-          tintColor={isActive ? theme.text : theme.textSecondary}
+    <>
+      {countdown === null ? (
+        <IconButton
+          testID="sleep-timer-button"
+          glyph="bedtime"
+          label={label}
+          glyphSize={glyphSize}
+          color={isActive ? 'onSun' : color}
+          material={isActive ? 'play' : undefined}
+          onPress={handleOpen}
         />
-      </View>
-    </MenuView>
+      ) : (
+        <PressScale testID="sleep-timer-button" accessibilityLabel={label} onPress={handleOpen}>
+          <Surface material="play" style={styles.countdown}>
+            <ThemedText type="smallBold" themeColor="onSun" style={styles.minutes}>
+              {countdown}
+            </ThemedText>
+          </Surface>
+        </PressScale>
+      )}
+      <SleepTimerSheet timer={timer} isOpen={isOpen} onClose={() => setIsOpen(false)} />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  trigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.half,
-    minHeight: SHUFFLE_BUTTON_SIZE,
-  },
   countdown: {
-    fontVariant: ['tabular-nums'],
+    width: TAP_SIZE,
+    height: TAP_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: TAP_SIZE / 2,
   },
-  icon: {
-    width: SHUFFLE_BUTTON_SIZE,
-    height: SHUFFLE_BUTTON_SIZE,
+  minutes: {
+    fontWeight: 700,
+    fontVariant: ['tabular-nums'],
   },
 });

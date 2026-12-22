@@ -1,38 +1,45 @@
-import { NativeTabs } from 'expo-router/native-tabs';
+import { type BottomTabNavigationOptions, Tabs } from 'expo-router/js-tabs';
 import type { ReactElement } from 'react';
+import { HorizonNav } from './HorizonNav';
+import { NAV_TABS } from './nav-tabs';
+import { SeenScreen } from './SeenScreen';
 
-import { useTheme } from '@/shared/hooks/use-theme';
+const PAGE_FADE_MS = 240;
+const PAGE_LIFT = 14;
+
+/** The page fades in while rising into place. */
+const liftIn: NonNullable<BottomTabNavigationOptions['sceneStyleInterpolator']> = ({
+  current,
+}) => ({
+  sceneStyle: {
+    opacity: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
+    transform: [
+      {
+        translateY: current.progress.interpolate({
+          inputRange: [-1, 0, 1],
+          outputRange: [PAGE_LIFT, 0, PAGE_LIFT],
+        }),
+      },
+    ],
+  },
+});
 
 export function AppTabs(): ReactElement {
-  const colors = useTheme();
-
   return (
-    <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      iconColor={{ selected: colors.accent }}
-      labelStyle={{ selected: { color: colors.text } }}
-      disableTransparentOnScrollEdge
+    <Tabs
+      tabBar={({ state, emitter, navigateToTab }) => (
+        <HorizonNav state={state} emitter={emitter} navigateToTab={navigateToTab} />
+      )}
+      screenLayout={SeenScreen}
+      screenOptions={{
+        headerShown: false,
+        sceneStyleInterpolator: liftIn,
+        transitionSpec: { animation: 'timing', config: { duration: PAGE_FADE_MS } },
+      }}
     >
-      <NativeTabs.Trigger name="(home)" disableAutomaticContentInsets>
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="offline" disableAutomaticContentInsets>
-        <NativeTabs.Trigger.Label>Offline</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="arrow.down.circle" md="download_for_offline" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="playlists" disableAutomaticContentInsets>
-        <NativeTabs.Trigger.Label>Playlists</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="music.note.list" md="queue_music" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="settings" disableAutomaticContentInsets>
-        <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="gearshape" md="settings" />
-      </NativeTabs.Trigger>
-    </NativeTabs>
+      {NAV_TABS.map(({ route, label }) => (
+        <Tabs.Screen key={route} name={route} options={{ title: label }} />
+      ))}
+    </Tabs>
   );
 }

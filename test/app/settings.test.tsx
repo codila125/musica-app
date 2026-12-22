@@ -1,7 +1,8 @@
-import { describe, expect, it, mock } from 'bun:test';
+import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { act, render, screen } from '@testing-library/react';
 
 import { makeExpoRouterMock } from '@/app-shell/expo-router.test-support';
+import { DockContext } from '@/shared/layout/dock';
 
 let isFocused = false;
 
@@ -9,121 +10,72 @@ let isFocused = false;
 mock.module('expo-router', () => makeExpoRouterMock({ isFocused: () => isFocused }));
 
 const { default: SettingsScreen } = await import('@/app/settings');
-const { Spacing, TabBarHeight } = await import('@/shared/theme');
+
+async function renderSettings(): Promise<void> {
+  await act(async () => {
+    render(
+      <DockContext value={{ left: 0, right: 0, nav: 86, player: 88 }}>
+        <SettingsScreen />
+      </DockContext>,
+    );
+  });
+}
+
+afterEach(() => {
+  isFocused = false;
+});
 
 describe('SettingsScreen', () => {
-  it('renders settings content in a vertical scroll view', async () => {
-    // Given settings content can exceed the available screen height
+  it('lists every section in order under the page title', async () => {
+    // Given the Settings tab
 
-    // When the settings screen renders
-    render(<SettingsScreen />);
-    await act(async () => {
-      await Promise.resolve();
-    });
+    // When it opens
+    await renderSettings();
 
-    // Then the content is hosted by the screen's scroll container
-    expect(getComputedStyle(screen.getByTestId('settings-scroll-view')).overflowY).toBe('auto');
-  });
-
-  it('shows the Settings heading', async () => {
-    // Given the settings screen
-
-    // When it is rendered
-    render(<SettingsScreen />);
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    // Then the Settings heading is visible
-    expect(screen.getByText('Settings')).toBeTruthy();
-  });
-
-  it('shows the music cache controls', async () => {
-    // Given the settings screen
-
-    // When it is rendered
-    render(<SettingsScreen />);
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    // Then the current cache and clear action are visible
-    expect(screen.getByText('Temporary playback cache')).toBeTruthy();
-    expect(screen.getByText('Clear cache')).toBeTruthy();
-  });
-
-  it('shows the volume normalization control', async () => {
-    // Given the settings screen
-
-    // When it is rendered
-    render(<SettingsScreen />);
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    // Then normalization can be switched
-    expect(screen.getByText('Volume normalization')).toBeTruthy();
-    expect(screen.getByText('Turn normalization off')).toBeTruthy();
-  });
-
-  it('lets the listener turn on sharing usage and crash data', async () => {
-    // Given the settings screen
-
-    // When it is rendered
-    render(<SettingsScreen />);
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    // Then data sharing is off until the listener switches it on
-    expect(screen.getByText('Share usage and crash data')).toBeTruthy();
-    expect(screen.getByText('Turn sharing on')).toBeTruthy();
+    // Then the title comes first and the sections follow
+    const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
+    expect(headings).toEqual([
+      'Settings',
+      'Appearance',
+      'Music source',
+      'Playback',
+      'Storage',
+      'Privacy',
+    ]);
   });
 
   it('defers source controls until the Settings tab is focused', async () => {
     // Given the Settings tab is not focused
 
-    // When the settings screen renders
-    render(<SettingsScreen />);
-    await act(async () => {
-      await Promise.resolve();
-    });
+    // When the page renders
+    await renderSettings();
 
-    // Then source controls are not mounted yet
-    expect(screen.queryByText('Jellyfin server')).toBeNull();
-    expect(screen.queryByText('Subsonic server')).toBeNull();
+    // Then no source is checked yet
+    expect(screen.queryByText('Jellyfin')).toBeNull();
+    expect(screen.queryByText('Subsonic')).toBeNull();
   });
 
-  it('shows source radios inside the Settings source cards', async () => {
-    // Given the Settings tab is focused
+  it('offers a way to use every music source', async () => {
+    // Given the Settings tab is focused and nothing is set up
     isFocused = true;
 
-    // When the settings screen renders
-    render(<SettingsScreen />);
-    await act(async () => {
-      await Promise.resolve();
-    });
+    // When the page renders
+    await renderSettings();
 
-    // Then source selection is placed on the source information cards
-    expect(screen.getByRole('radio', { name: 'Local music' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Jellyfin' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Subsonic' })).toBeTruthy();
-    isFocused = false;
+    // Then servers can be connected and the phone's own music allowed
+    expect(await screen.findByRole('button', { name: 'Connect Jellyfin' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect Subsonic' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
   });
 
-  it('lets the last card scroll clear of the tab bar instead of clipping above it', async () => {
-    // Given the settings screen
-    render(<SettingsScreen />);
-    await act(async () => {
-      await Promise.resolve();
-    });
+  it('lets the last card scroll clear of the nav and the player', async () => {
+    // Given the nav and mini player cover the bottom of the page
+    await renderSettings();
 
     // When its scroll content is laid out
     const content = screen.getByTestId('settings-scroll-view').firstElementChild;
 
-    // Then the room for the tab bar sits inside the scrolling content
-    expect(content && getComputedStyle(content).paddingBottom).toBe(
-      `${TabBarHeight + Spacing.four}px`,
-    );
+    // Then the room for them sits inside the scrolling content
+    expect(content && getComputedStyle(content).paddingBottom).toBe(`${86 + 88 + 16}px`);
   });
 });

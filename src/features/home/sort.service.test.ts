@@ -1,66 +1,24 @@
 import { describe, expect, it } from 'bun:test';
 
 import type { Track } from '@/shared/types/track';
-import {
-  getOfflineSortOptions,
-  getSortMenuLabel,
-  getSortOptions,
-  isSameSortSelection,
-  SORT_OPTIONS,
-  SortDirection,
-  sortTracks,
-  TrackSort,
-} from './sort.service';
+import { SortDirection, TrackSort } from '@/shared/types/track-sort';
 
-describe('getSortOptions', () => {
-  it('exposes the server-supported options for Jellyfin', () => {
-    // Given a Jellyfin source
-    const options = getSortOptions('jellyfin');
+import { canSortSongs, sortTracks } from './sort.service';
 
-    // When the source sort options are requested
-    // Then date, length, and alphabetical options are available
-    expect(options).toEqual(SORT_OPTIONS);
-  });
+describe('canSortSongs', () => {
+  it('offers sorting only for a server that sorts', () => {
+    // Given every kind of source, and none
+    const sources = ['jellyfin', 'subsonic', 'local', null] as const;
 
-  it('hides sorting when the source cannot sort on the server', () => {
-    // Given local and Subsonic sources without server-side sort support
-    const localOptions = getSortOptions('local');
-    const subsonicOptions = getSortOptions('subsonic');
+    // When each is asked whether its songs can be sorted
+    const sortable = sources.filter(canSortSongs);
 
-    // When their sort options are requested
-    // Then no client-side fallback options are offered
-    expect(localOptions).toEqual([]);
-    expect(subsonicOptions).toEqual([]);
-  });
-
-  it('keeps date direction values for the server request', () => {
-    // Given the latest-added date option
-    const latestOption = SORT_OPTIONS[1];
-
-    // When the option is inspected
-    // Then it carries descending direction for the server
-    expect(latestOption?.selection.direction).toBe(SortDirection.Descending);
+    // Then only Jellyfin can
+    expect(sortable).toEqual(['jellyfin']);
   });
 });
 
-describe('offline sorting', () => {
-  it('offers length and alphabetical options', () => {
-    // Given the offline library
-
-    // When its sort options are requested
-    const options = getOfflineSortOptions();
-
-    // Then date, length, and alphabetical fields are offered
-    expect(options.map((option) => option.selection)).toEqual([
-      { sort: TrackSort.Date, direction: SortDirection.Ascending },
-      { sort: TrackSort.Date, direction: SortDirection.Descending },
-      { sort: TrackSort.Length, direction: SortDirection.Ascending },
-      { sort: TrackSort.Length, direction: SortDirection.Descending },
-      { sort: TrackSort.Alphabetical, direction: SortDirection.Ascending },
-      { sort: TrackSort.Alphabetical, direction: SortDirection.Descending },
-    ]);
-  });
-
+describe('sortTracks', () => {
   it('orders tracks by length in the selected direction', () => {
     // Given downloaded tracks with different durations
     const tracks: readonly Track[] = [
@@ -122,45 +80,5 @@ describe('offline sorting', () => {
 
     // Then the most recently downloaded track comes first
     expect(sorted.map((track) => track.id)).toEqual(['new', 'old']);
-  });
-});
-
-describe('getSortMenuLabel', () => {
-  it('names the current order when tracks can be sorted', () => {
-    // Given sort options with newest first selected
-    const selection = { sort: TrackSort.Date, direction: SortDirection.Descending };
-
-    // When the menu label is built
-    const label = getSortMenuLabel(SORT_OPTIONS, selection);
-
-    // Then it announces the current order
-    expect(label).toBe('Sort tracks, currently Newest first');
-  });
-
-  it('describes view options when there is nothing to sort', () => {
-    // Given no sort options
-    const selection = { sort: TrackSort.Date, direction: SortDirection.Descending };
-
-    // When the menu label is built
-    const label = getSortMenuLabel([], selection);
-
-    // Then it describes the menu as view options
-    expect(label).toBe('View options');
-  });
-});
-
-describe('isSameSortSelection', () => {
-  it('matches only the same sort in the same direction', () => {
-    // Given title order ascending
-    const selection = { sort: TrackSort.Alphabetical, direction: SortDirection.Ascending };
-
-    // When compared with the same and the reversed order
-    const matches = [
-      isSameSortSelection(selection, { ...selection }),
-      isSameSortSelection(selection, { ...selection, direction: SortDirection.Descending }),
-    ];
-
-    // Then only the identical order matches
-    expect(matches).toEqual([true, false]);
   });
 });

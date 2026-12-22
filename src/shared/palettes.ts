@@ -33,6 +33,16 @@ export type Palette = {
     readonly separator: string;
     readonly danger: string;
     readonly liked: string;
+    /** Selected words and icons on the page; the accent itself is too light or dark to read. */
+    readonly selected: string;
+    /** The part of a progress line that is still to come. */
+    readonly track: string;
+    readonly onRecord: string;
+    readonly onRecordSelected: string;
+    /** Glow behind words that sit straight on the record. */
+    readonly halo: string;
+    readonly onSun: string;
+    readonly shadow: string;
     readonly backdrop: string;
   };
 };
@@ -41,64 +51,97 @@ export type Palette = {
 // home-screen icon blend straight into the app.
 const SUNSET_BACKGROUND = '#F5EEE3';
 const DUSK_BACKGROUND = '#1B1745';
-const NIGHT_BACKGROUND = '#1A1A19';
+const NIGHT_BACKGROUND = '#171716';
 
 export const PALETTES: Readonly<Record<PaletteName, Palette>> = {
   sunset: {
     name: 'sunset',
     label: 'Sunset',
     scheme: 'light',
-    logo: { tile: SUNSET_BACKGROUND, sun: '#D85A30', horizon: '#993C1D' },
+    logo: {
+      tile: SUNSET_BACKGROUND,
+      sun: '#D85A30',
+      horizon: '#993C1D',
+    },
     colors: {
       text: '#4A1B0C',
-      textSecondary: '#993C1D',
+      textSecondary: '#7C4635',
       background: SUNSET_BACKGROUND,
-      backgroundElement: '#ECE2D3',
-      backgroundSelected: '#E4D2BE',
-      accent: '#D85A30',
-      onAccent: SUNSET_BACKGROUND,
-      separator: '#E2D3C0',
+      backgroundElement: '#EADFCF',
+      backgroundSelected: '#DECBB4',
+      accent: '#BD4720',
+      onAccent: '#FFF6E8',
+      separator: '#DECDB8',
       danger: '#A32D2D',
       liked: '#D85A30',
-      backdrop: 'rgba(74, 27, 12, 0.4)',
+      selected: '#A8401D',
+      track: '#DBC6AD',
+      onRecord: '#2E0F05',
+      onRecordSelected: '#2E0F05',
+      halo: '#F0BE82',
+      onSun: '#2E0F05',
+      shadow: 'rgba(0, 0, 0, 0.35)',
+      backdrop: 'rgba(0, 0, 0, 0.55)',
     },
   },
   dusk: {
     name: 'dusk',
     label: 'Dusk',
     scheme: 'dark',
-    logo: { tile: DUSK_BACKGROUND, sun: '#F0997B', horizon: '#CECBF6' },
+    logo: {
+      tile: DUSK_BACKGROUND,
+      sun: '#F0997B',
+      horizon: '#CECBF6',
+    },
     colors: {
       text: '#EEEDFE',
-      textSecondary: '#AFA9EC',
+      textSecondary: '#B9B4F0',
       background: DUSK_BACKGROUND,
-      backgroundElement: '#26215C',
+      backgroundElement: '#29235F',
       backgroundSelected: '#3C3489',
-      accent: '#CECBF6',
-      onAccent: '#26215C',
-      separator: '#3C3489',
-      danger: '#F09595',
+      accent: '#F0997B',
+      onAccent: '#2A0F0A',
+      separator: '#3A3380',
+      danger: '#F6A3A3',
       liked: '#F0997B',
-      backdrop: 'rgba(13, 11, 36, 0.6)',
+      selected: '#F7B49C',
+      track: '#4B429B',
+      onRecord: '#EEEDFE',
+      onRecordSelected: '#FFD2C0',
+      halo: '#251D66',
+      onSun: '#2A0F0A',
+      shadow: 'rgba(0, 0, 0, 0.35)',
+      backdrop: 'rgba(0, 0, 0, 0.55)',
     },
   },
   night: {
     name: 'night',
     label: 'Night',
     scheme: 'dark',
-    logo: { tile: NIGHT_BACKGROUND, sun: '#FAC775', horizon: '#F1EFE8' },
+    logo: {
+      tile: NIGHT_BACKGROUND,
+      sun: '#FAC775',
+      horizon: '#F1EFE8',
+    },
     colors: {
       text: '#F1EFE8',
       textSecondary: '#B4B2A9',
       background: NIGHT_BACKGROUND,
-      backgroundElement: '#2C2C2A',
-      backgroundSelected: '#444441',
+      backgroundElement: '#272725',
+      backgroundSelected: '#3A3A37',
       accent: '#FAC775',
-      onAccent: '#2C2C2A',
-      separator: '#444441',
+      onAccent: '#2B1D05',
+      separator: '#363633',
       danger: '#F09595',
       liked: '#FAC775',
-      backdrop: 'rgba(0, 0, 0, 0.6)',
+      selected: '#FAC775',
+      track: '#4A4A45',
+      onRecord: '#F1EFE8',
+      onRecordSelected: '#FAC775',
+      halo: '#06231A',
+      onSun: '#2B1D05',
+      shadow: 'rgba(0, 0, 0, 0.35)',
+      backdrop: 'rgba(0, 0, 0, 0.55)',
     },
   },
 };

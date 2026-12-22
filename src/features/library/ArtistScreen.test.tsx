@@ -29,6 +29,7 @@ let detail: ArtistDetail = { albums: [], tracks: [] };
 const artistDetailSpy = spyOn(browseService, 'fetchArtistDetail').mockImplementation(
   async () => detail,
 );
+const artistsPageSpy = spyOn(browseService, 'fetchArtistsPage').mockImplementation(async () => []);
 const playerControls = recordPlayerControls();
 const { recorded } = playerControls;
 const collectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollections').mockImplementation(
@@ -50,12 +51,13 @@ beforeEach(() => {
 
 afterAll(() => {
   artistDetailSpy.mockRestore();
+  artistsPageSpy.mockRestore();
   playerControls.spy.mockRestore();
   collectionsSpy.mockRestore();
 });
 
 describe('ArtistScreen', () => {
-  it('previews five albums and five tracks under their headings', async () => {
+  it('previews five songs and five albums under their headings', async () => {
     // Given an artist with seven albums and seven tracks
     detail = { albums: makeAlbums(7), tracks: makeTracks(7) };
 
@@ -65,21 +67,22 @@ describe('ArtistScreen', () => {
     // Then the first five of each are shown, each section offering to show all
     await waitFor(() => expect(screen.getByText('Album 4')).toBeTruthy());
     expect(screen.getByText('Albums')).toBeTruthy();
-    expect(screen.getByText('Tracks')).toBeTruthy();
+    expect(screen.getByText('Songs')).toBeTruthy();
+    expect(screen.getByText('7 albums · 7 songs')).toBeTruthy();
     expect(screen.queryByText('Album 5')).toBeNull();
     expect(screen.getByText('Song 4')).toBeTruthy();
     expect(screen.queryByText('Song 5')).toBeNull();
     expect(screen.getAllByText('Show all')).toHaveLength(2);
   });
 
-  it('shows every track after pressing Show all under tracks', async () => {
+  it('shows every song after pressing Show all under songs', async () => {
     // Given an artist with three albums and seven tracks
     detail = { albums: makeAlbums(3), tracks: makeTracks(7) };
     renderArtist();
     await waitFor(() => expect(screen.getByText('Song 4')).toBeTruthy());
 
     // When Show all is pressed for the tracks
-    fireEvent.click(screen.getByText('Show all'));
+    fireEvent.click(screen.getByLabelText('Show all: Songs'));
 
     // Then the remaining tracks appear and the button goes away
     expect(screen.getByText('Song 6')).toBeTruthy();
@@ -117,6 +120,39 @@ describe('ArtistScreen', () => {
     expect(opened).toEqual({ source: 'jellyfin', id: 'album-0', name: 'Album 0' });
   });
 
+  it('starts all of the artist’s songs from the play button', async () => {
+    // Given an artist with seven songs
+    detail = { albums: [], tracks: makeTracks(7) };
+    renderArtist();
+    await waitFor(() => expect(screen.getByText('Song 0')).toBeTruthy());
+
+    // When play is pressed; the button wakes up just after the songs are shown
+    await waitFor(() => {
+      fireEvent.click(screen.getByLabelText('Play Nina Simone'));
+      expect(recorded.toggledTrack).toBeDefined();
+    });
+
+    // Then the first song plays from a queue of all seven
+    expect(recorded.toggledTrack?.id).toBe('track-0');
+    expect(recorded.registeredQueue?.tracks).toHaveLength(7);
+  });
+
+  it('offers to try again when the artist fails to load', async () => {
+    // Given a server that fails once
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    detail = { albums: [], tracks: makeTracks(1) };
+    artistDetailSpy.mockImplementationOnce(() => Promise.reject(new Error('offline')));
+    renderArtist();
+    await waitFor(() => expect(screen.getByText('Can’t load this artist')).toBeTruthy());
+
+    // When the listener tries again
+    fireEvent.click(screen.getByText('Try again'));
+
+    // Then the artist is shown
+    await waitFor(() => expect(screen.getByText('Song 0')).toBeTruthy());
+    warnSpy.mockRestore();
+  });
+
   it('says so when the artist has nothing to list', async () => {
     // Given an artist with no albums or tracks
 
@@ -124,7 +160,7 @@ describe('ArtistScreen', () => {
     renderArtist();
 
     // Then an empty message is shown
-    await waitFor(() => expect(screen.getByText('No albums or tracks found')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Nothing here')).toBeTruthy());
   });
 
   it('explains when the artist cannot be opened', () => {
@@ -133,7 +169,8 @@ describe('ArtistScreen', () => {
     // When the artist screen opens
     render(<ArtistScreen artist={null} onBack={() => {}} onOpenAlbum={() => {}} />);
 
-    // Then it says the artist is unavailable
-    expect(screen.getByText('This artist is unavailable.')).toBeTruthy();
+    // Then it says so and leads back
+    expect(screen.getByText('Can’t open this artist')).toBeTruthy();
+    expect(screen.getByText('Go back')).toBeTruthy();
   });
 });

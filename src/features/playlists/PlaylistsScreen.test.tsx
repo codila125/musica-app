@@ -1,96 +1,42 @@
-import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import * as activeSourceHook from '@/features/library/hooks/use-active-music-source';
 import type { MusicSource } from '@/features/library/library.types';
-import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import type { PlaylistSummary } from '@/shared/types/playlist';
+
 import * as collectionsHook from './hooks/use-playlist-collections';
-import type { PlaylistCollectionRoute } from './playlist.types';
+import { PlaylistsScreen } from './PlaylistsScreen';
 import { makeCollections } from './playlist-collections.test-support';
 
-let activeSource: MusicSource | null = 'jellyfin';
-let openedCollection: PlaylistCollectionRoute | null = null;
-let createdName = '';
-let deletedPlaylistId = '';
-let collections: ReturnType<typeof makeCollections>;
-
-type NativeButtonProps = {
-  readonly disabled?: boolean;
-  readonly label?: string;
-  readonly onPress?: () => void;
-  readonly style?: { readonly paddingHorizontal?: number; readonly paddingVertical?: number };
-  readonly testID?: string;
-};
-
-function MockNativeButton({
-  disabled,
-  label,
-  onPress,
-  style,
-  testID,
-}: NativeButtonProps): ReactElement {
-  return (
-    <button
-      data-native-button="true"
-      data-testid={testID}
-      disabled={disabled}
-      onClick={onPress}
-      style={{
-        paddingBottom: style?.paddingVertical,
-        paddingLeft: style?.paddingHorizontal,
-        paddingRight: style?.paddingHorizontal,
-        paddingTop: style?.paddingVertical,
-      }}
-      type="button"
-    >
-      {label}
-    </button>
-  );
-}
-
-function MockNativeHost({ children }: { readonly children?: ReactNode }): ReactElement {
-  return <>{children}</>;
-}
-
-await mockModuleForFile('@expo/ui', () => ({ Button: MockNativeButton, Host: MockNativeHost }));
+const NOTHING = (): void => {};
+const ROAD_TRIP: PlaylistSummary = { id: 'road-trip', name: 'Road trip', trackCount: 3 };
 
 const activeSourceSpy = spyOn(activeSourceHook, 'useActiveMusicSource');
 const collectionsSpy = spyOn(collectionsHook, 'usePlaylistCollections');
-const { PlaylistsScreen } = await import('./PlaylistsScreen');
 
-function makePlaylists(count: number): readonly PlaylistSummary[] {
-  return Array.from({ length: count }, (_, index) => ({
-    id: `playlist-${index}`,
-    name: `Playlist ${index}`,
-    trackCount: index,
-  }));
+function activateSource(activeSource: MusicSource | null): void {
+  activeSourceSpy.mockReturnValue({
+    available: ['local', 'jellyfin'],
+    activeSource,
+    selectSource: NOTHING,
+  });
+}
+
+function answerWith(overrides: Parameters<typeof makeCollections>[0]): void {
+  collectionsSpy.mockReturnValue(
+    makeCollections({ playlists: [ROAD_TRIP], favoriteIds: ['track-1'], ...overrides }),
+  );
+}
+
+function openDeleteQuestion(): void {
+  fireEvent.click(screen.getByLabelText('Actions for playlist Road trip'));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete playlist' }));
 }
 
 beforeEach(() => {
-  activeSource = 'jellyfin';
-  openedCollection = null;
-  createdName = '';
-  deletedPlaylistId = '';
-  collections = makeCollections({
-    playlists: [{ id: 'road-trip', name: 'Road trip', trackCount: 3 }],
-    favoriteIds: ['track-1'],
-    create: async (name) => {
-      createdName = name;
-      return true;
-    },
-    deletePlaylist: async (playlistId) => {
-      deletedPlaylistId = playlistId;
-      return true;
-    },
-  });
-  activeSourceSpy.mockImplementation(() => ({
-    available: ['local', 'jellyfin'],
-    activeSource,
-    selectSource: () => {},
-  }));
-  collectionsSpy.mockImplementation(() => collections);
+  activateSource('jellyfin');
+  answerWith({});
 });
 
 afterAll(() => {
@@ -101,74 +47,55 @@ afterAll(() => {
 describe('PlaylistsScreen', () => {
   it('renders only the first playlist window', () => {
     // Given a server with many playlists
-    collections = { ...collections, playlists: makePlaylists(100) };
+    const playlists = Array.from({ length: 100 }, (_, index) => ({
+      id: `playlist-${index}`,
+      name: `Playlist ${index}`,
+      trackCount: index,
+    }));
+    answerWith({ playlists });
 
     // When the Playlists page opens
-    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+    render(<PlaylistsScreen onOpenCollection={NOTHING} />);
 
     // Then distant rows are left unmounted until they enter the list window
     expect(screen.getByTestId('playlist-collection-playlist-0')).toBeTruthy();
     expect(screen.queryByTestId('playlist-collection-playlist-99')).toBeNull();
   });
 
-  it('shows favorites before source playlists', () => {
-    // Given playlists from the active Jellyfin source
+  it('shows Favorites before the server’s playlists', () => {
+    // Given one favorite and one playlist
 
     // When the Playlists page opens
-    render(<PlaylistsScreen onOpenCollection={(collection) => (openedCollection = collection)} />);
+    render(<PlaylistsScreen onOpenCollection={NOTHING} />);
 
-    // Then the page preserves the requested collection order
+    // Then Favorites comes first, each with its size
     const rows = screen.getAllByTestId(/^playlist-collection-/);
-    expect(rows.map((row) => row.textContent)).toEqual(['Favorites1 song›', 'Road trip3 songs›']);
-    expect(screen.queryByTestId('playlist-collection-offline')).toBeNull();
+    expect(rows.map((row) => row.textContent)).toEqual(['Favorites1 song', 'Road trip3 songs']);
   });
 
-  it('shows the Favorites and playlist names at the same larger text size', () => {
-    // Given the Favorites collection and a server playlist
-    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+  it('leaves the size of Favorites out while it is loading', () => {
+    // Given a server that has not answered yet
+    answerWith({ playlists: [], favoriteIds: [], isLoading: true });
 
-    // When both collection names are displayed
-    const favoriteName = screen.getByText('Favorites');
-    const playlistName = screen.getByText('Road trip');
+    // When the Playlists page opens
+    render(<PlaylistsScreen onOpenCollection={NOTHING} />);
 
-    // Then each name uses the same 16-point text size
-    expect(getComputedStyle(favoriteName).fontSize).toBe('16px');
-    expect(getComputedStyle(playlistName).fontSize).toBe('16px');
+    // Then no size is claimed and the list shows it is loading
+    expect(screen.queryByText('0 songs')).toBeNull();
+    expect(screen.getByLabelText('Loading')).toBeTruthy();
+    expect(screen.queryByText('Make your first playlist')).toBeNull();
   });
 
-  it('shows the playlists section title at the larger text size', () => {
-    // Given the playlist screen is open
-    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+  it('opens a playlist of the active source', () => {
+    // Given a playlist from Jellyfin
+    const handleOpen = mock();
+    render(<PlaylistsScreen onOpenCollection={handleOpen} />);
 
-    // When the section heading is displayed
-    const title = screen.getByText('Your playlists');
-
-    // Then it uses the regular 16-point text size
-    expect(getComputedStyle(title).fontSize).toBe('16px');
-  });
-
-  it('renders the new playlist action with a native button and larger padding', () => {
-    // Given a source that supports creating playlists
-    render(<PlaylistsScreen onOpenCollection={() => {}} />);
-
-    // When the playlist actions are displayed
-    const button = screen.getByTestId('create-playlist-button');
-
-    // Then the create action uses the native button with a larger hit area
-    expect(button.getAttribute('data-native-button')).toBe('true');
-    expect(getComputedStyle(button).paddingTop).toBe('8px');
-    expect(getComputedStyle(button).paddingLeft).toBe('16px');
-  });
-
-  it('opens the selected server playlist for the active source', () => {
-    // Given a server playlist from Jellyfin
-    render(<PlaylistsScreen onOpenCollection={(collection) => (openedCollection = collection)} />);
-
-    // When the playlist row is selected
+    // When it is pressed
     fireEvent.click(screen.getByTestId('playlist-collection-road-trip'));
 
-    // Then the playlist id and source are passed to navigation
-    expect(openedCollection).toEqual({
+    // Then its id, source and name are passed on
+    expect(handleOpen).toHaveBeenCalledWith({
       kind: 'playlist',
       source: 'jellyfin',
       playlistId: 'road-trip',
@@ -176,48 +103,133 @@ describe('PlaylistsScreen', () => {
     });
   });
 
-  it('places the playlist action menu at the left of its title row', () => {
-    // Given a server playlist is visible
-    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+  it('opens Favorites of the active source', () => {
+    // Given the active source is Jellyfin
+    const handleOpen = mock();
+    render(<PlaylistsScreen onOpenCollection={handleOpen} />);
 
-    // When the playlist row is displayed
-    const playlistButton = screen.getByTestId('playlist-collection-road-trip');
-    const actionMenu = screen.getByTestId('playlist-actions-road-trip');
+    // When Favorites is pressed
+    fireEvent.click(screen.getByTestId('playlist-collection-favorites'));
 
-    // Then the action menu is the first control beside the playlist title
-    expect(playlistButton.parentElement?.firstElementChild).toBe(actionMenu);
+    // Then its source is passed on
+    expect(handleOpen).toHaveBeenCalledWith({ kind: 'favorites', source: 'jellyfin' });
   });
 
-  it('creates a named server playlist', async () => {
-    // Given the active source supports server playlists
-    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+  it('offers no new playlists for songs on this phone', () => {
+    // Given music from the phone itself
+    activateSource('local');
+    answerWith({ playlists: [] });
 
-    // When a playlist name is submitted
-    fireEvent.click(screen.getByText('New playlist'));
-    fireEvent.change(screen.getByPlaceholderText('Playlist name'), {
-      target: { value: 'Late night' },
+    // When the Playlists page opens
+    render(<PlaylistsScreen onOpenCollection={NOTHING} />);
+
+    // Then it says where playlists come from instead
+    expect(screen.queryByTestId('create-playlist-button')).toBeNull();
+    expect(screen.getByText(/Playlists live on your server/)).toBeTruthy();
+  });
+
+  it('makes the first playlist from the hint in the empty list', async () => {
+    // Given a server without playlists
+    const handleCreate = mock(async () => true);
+    answerWith({ playlists: [], create: handleCreate });
+    render(<PlaylistsScreen onOpenCollection={NOTHING} />);
+
+    // When the hint is pressed and a name is given
+    fireEvent.click(screen.getByText('Make your first playlist'));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Late night' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     });
-    fireEvent.click(screen.getByText('Create'));
 
-    // Then the name is sent to the selected server and the dialog closes
-    await waitFor(() => expect(createdName).toBe('Late night'));
-    await waitFor(() => expect(screen.queryByPlaceholderText('Playlist name')).toBeNull());
+    // Then the playlist is made and the sheet closes
+    expect(screen.queryAllByLabelText('Name')).toHaveLength(0);
+    expect(handleCreate).toHaveBeenCalledWith('Late night');
   });
 
-  it('deletes a playlist from its action menu after confirming the selected name', async () => {
-    // Given a server playlist is visible
-    render(<PlaylistsScreen onOpenCollection={() => {}} />);
+  it('keeps a failed creation inside its sheet', async () => {
+    // Given a server that refuses new playlists
+    answerWith({ create: async () => false, error: null });
+    const { rerender } = render(<PlaylistsScreen onOpenCollection={NOTHING} />);
+    fireEvent.click(screen.getByTestId('create-playlist-button'));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Late night' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    });
 
-    // When Delete is chosen from that playlist's action menu
-    fireEvent.click(screen.getByLabelText('Actions for playlist Road trip'));
-    expect(screen.getByText('⋮')).toBeTruthy();
-    fireEvent.click(screen.getByText('Delete'));
+    // When the hook reports that failure and the sheet is closed
+    answerWith({ error: 'Server returned 500' });
+    rerender(<PlaylistsScreen onOpenCollection={NOTHING} />);
+    expect(screen.getByText('Couldn’t create this playlist. Try again.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    // Then the playlists are still there
+    expect(screen.getByText('Road trip')).toBeTruthy();
+    expect(screen.queryByText('Can’t load your playlists')).toBeNull();
+  });
+
+  it('fills the page with a way to retry when the playlists can’t load', () => {
+    // Given a server that is off
+    const handleRefresh = mock();
+    answerWith({ playlists: [], error: 'Network failed', refresh: handleRefresh });
+    render(<PlaylistsScreen onOpenCollection={NOTHING} />);
+
+    // When Try again is pressed
+    expect(screen.getByText('Can’t load your playlists')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    // Then the playlists are asked for again
+    expect(handleRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes a playlist only after the question is answered', async () => {
+    // Given a playlist's menu
+    const handleDelete = mock(async () => true);
+    answerWith({ deletePlaylist: handleDelete });
+    render(<PlaylistsScreen onOpenCollection={NOTHING} />);
+    openDeleteQuestion();
     expect(screen.getByText('Delete “Road trip”?')).toBeTruthy();
-    expect(deletedPlaylistId).toBe('');
+    expect(handleDelete).not.toHaveBeenCalled();
+
+    // When Delete is pressed
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('confirm-delete-playlist-button'));
+    });
+
+    // Then that playlist is deleted and the sheet closes
+    expect(screen.queryAllByText('Delete “Road trip”?')).toHaveLength(0);
+    expect(handleDelete).toHaveBeenCalledWith('road-trip');
+  });
+
+  it('holds both answers while the playlist is being deleted', () => {
+    // Given a server that takes its time
+    answerWith({ deletePlaylist: () => new Promise<boolean>(NOTHING) });
+    render(<PlaylistsScreen onOpenCollection={NOTHING} />);
+    openDeleteQuestion();
+
+    // When Delete is pressed
     fireEvent.click(screen.getByTestId('confirm-delete-playlist-button'));
 
-    // Then the selected playlist is deleted and the confirmation closes
-    await waitFor(() => expect(deletedPlaylistId).toBe('road-trip'));
-    expect(screen.queryByText('Delete “Road trip”?')).toBeNull();
+    // Then it says so and neither button can be pressed
+    const confirm = screen.getByRole('button', { name: 'Deleting…' });
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Cancel' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
+  it('says in the sheet when the playlist can’t be deleted', async () => {
+    // Given a server that refuses
+    answerWith({ deletePlaylist: async () => false });
+    render(<PlaylistsScreen onOpenCollection={NOTHING} />);
+    openDeleteQuestion();
+
+    // When Delete is pressed
+    fireEvent.click(screen.getByTestId('confirm-delete-playlist-button'));
+
+    // Then the question stays and explains
+    await waitFor(() =>
+      expect(screen.getByText('Couldn’t delete this playlist. Try again.')).toBeTruthy(),
+    );
+    expect(screen.getByText('Delete “Road trip”?')).toBeTruthy();
   });
 });

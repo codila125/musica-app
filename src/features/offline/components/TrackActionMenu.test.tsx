@@ -1,168 +1,201 @@
-import { describe, expect, it } from 'bun:test';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { mockMenuView } from '@/lib/menu-view.test-support';
-import type { Track } from '@/shared/types/track';
+import { describe, expect, it, mock } from 'bun:test';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { Pressable, Text } from 'react-native';
 
-await mockMenuView();
+import { makeDownloadActions } from '@/features/offline/downloads.test-support';
+import { makeTrack } from '@/shared/types/track.test-support';
 
-const { TrackActionMenu } = await import('./TrackActionMenu');
+import { useTrackActionMenu } from './TrackActionMenu';
+import type { TrackMenuSources, TrackPlaylistActions } from './track-menu-entries';
 
-const TRACK: Track = {
-  id: 'track-1',
-  uri: 'file:///music/track-1.mp3',
-  title: 'Track One',
-  durationMs: 65_000,
-};
+const TRACK = makeTrack({ artist: 'Eminem', format: 'FLAC' });
 
-describe('TrackActionMenu', () => {
-  it('opens the download action when its Android trigger is pressed', () => {
-    // Given a track that is not downloaded
-    let downloadedTrackId = '';
-    render(
-      <TrackActionMenu
-        track={TRACK}
-        downloadActions={{
-          allowRemoveDownload: false,
-          isDownloaded: () => false,
-          isDownloading: () => false,
-          onDownload: (track) => {
-            downloadedTrackId = track.id;
-          },
-          onRemoveDownload: () => {},
-        }}
-      />,
-    );
+function MenuHarness({ sources }: { readonly sources: TrackMenuSources }): ReactElement {
+  const { openMenu, menu } = useTrackActionMenu(sources);
+  return (
+    <>
+      <Pressable onPress={() => openMenu(TRACK, { x: 0, y: 0 })}>
+        <Text>Open menu</Text>
+      </Pressable>
+      {menu}
+    </>
+  );
+}
 
-    // When the action trigger is pressed
-    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+function openMenu(sources: Partial<TrackMenuSources>): void {
+  render(<MenuHarness sources={{ currentTrackId: null, ...sources }} />);
+  fireEvent.click(screen.getByText('Open menu'));
+}
 
-    // Then the download action is visible
-    expect(screen.getByText('Download')).toBeTruthy();
-    fireEvent.click(screen.getByText('Download'));
-    expect(downloadedTrackId).toBe(TRACK.id);
+function press(name: string): void {
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
+function makePlaylistActions(overrides: Partial<TrackPlaylistActions> = {}): TrackPlaylistActions {
+  return {
+    playlists: [{ id: 'playlist-1', name: 'Evening drive', trackCount: 24 }],
+    isLoading: false,
+    onAddToPlaylist: () => {},
+    ...overrides,
+  };
+}
+
+describe('useTrackActionMenu', () => {
+  it('names the song it is for', () => {
+    // Given a song with an artist and a format
+
+    // When its menu opens
+    openMenu({ downloadActions: makeDownloadActions() });
+
+    // Then the song and its details head the menu
+    expect(screen.getByText('Track One')).toBeTruthy();
+    expect(screen.getByText('Eminem · FLAC · 1:05')).toBeTruthy();
   });
 
-  it('shows a disabled action while a track is downloading', () => {
-    // Given a track with an active download
-    let downloadStarted = false;
-    render(
-      <TrackActionMenu
-        track={TRACK}
-        downloadActions={{
-          allowRemoveDownload: true,
-          isDownloaded: () => false,
-          isDownloading: () => true,
-          onDownload: () => {
-            downloadStarted = true;
-          },
-          onRemoveDownload: () => {},
-        }}
-      />,
-    );
+  it('does what was chosen and closes', () => {
+    // Given a song that is not downloaded
+    const handleDownload = mock();
+    openMenu({ downloadActions: makeDownloadActions({ onDownload: handleDownload }) });
 
-    // When the action menu is opened
-    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    // When Download is chosen
+    press('Download');
 
-    // Then the downloading action is disabled
-    fireEvent.click(screen.getByText('Downloading…'));
-    expect(downloadStarted).toBe(false);
+    // Then the song downloads and the menu is gone
+    expect(handleDownload).toHaveBeenCalledWith(TRACK);
+    expect(screen.queryByText('Download')).toBeNull();
   });
 
-  it('shows a disabled downloaded action when removal is unavailable', () => {
-    // Given a saved track whose download cannot be removed from this screen
-    let removeStarted = false;
-    render(
-      <TrackActionMenu
-        track={TRACK}
-        downloadActions={{
-          allowRemoveDownload: false,
-          isDownloaded: () => true,
-          isDownloading: () => false,
-          onDownload: () => {},
-          onRemoveDownload: () => {
-            removeStarted = true;
-          },
-        }}
-      />,
-    );
+  it('can’t start a download that is already running', () => {
+    // Given a song that is downloading
+    const handleDownload = mock();
+    openMenu({
+      downloadActions: makeDownloadActions({
+        isDownloading: () => true,
+        onDownload: handleDownload,
+      }),
+    });
 
-    // When the action menu is opened
-    fireEvent.click(screen.getByLabelText('Actions for Track One'));
+    // When the busy entry is pressed
+    press('Downloading…');
 
-    // Then the downloaded state is visible and disabled
-    fireEvent.click(screen.getByText('Downloaded'));
-    expect(removeStarted).toBe(false);
+    // Then nothing starts
+    expect(handleDownload).not.toHaveBeenCalled();
   });
 
-  it('removes a downloaded track when its destructive action is selected', () => {
-    // Given a downloaded track that can be removed
-    let removedTrackId = '';
-    render(
-      <TrackActionMenu
-        track={TRACK}
-        downloadActions={{
-          allowRemoveDownload: true,
-          isDownloaded: () => true,
-          isDownloading: () => false,
-          onDownload: () => {},
-          onRemoveDownload: (track) => {
-            removedTrackId = track.id;
-          },
-        }}
-      />,
-    );
+  it('only states that a song is downloaded where it can’t be removed', () => {
+    // Given a downloaded song on a screen that can't remove it
+    const handleRemove = mock();
+    openMenu({
+      downloadActions: makeDownloadActions({
+        isDownloaded: () => true,
+        onRemoveDownload: handleRemove,
+      }),
+    });
 
-    // When the remove action is selected
-    fireEvent.click(screen.getByLabelText('Actions for Track One'));
-    fireEvent.click(screen.getByText('Remove from downloads'));
+    // When the entry is pressed
+    press('Downloaded');
 
-    // Then the selected track is sent to the removal handler
-    expect(removedTrackId).toBe(TRACK.id);
+    // Then nothing is removed
+    expect(handleRemove).not.toHaveBeenCalled();
   });
 
-  it('plays a track next when that queue action is selected', () => {
-    // Given a track with a play-next action
-    let selectedTrackId = '';
-    render(
-      <TrackActionMenu
-        track={TRACK}
-        onPlayNext={(track) => {
-          selectedTrackId = track.id;
-        }}
-      />,
-    );
+  it('removes a downloaded song', () => {
+    // Given a downloaded song that can be removed
+    const handleRemove = mock();
+    openMenu({
+      downloadActions: makeDownloadActions({
+        allowRemoveDownload: true,
+        isDownloaded: () => true,
+        onRemoveDownload: handleRemove,
+      }),
+    });
 
-    // When Play next is selected from the track menu
-    fireEvent.click(screen.getByLabelText('Actions for Track One'));
-    fireEvent.click(screen.getByText('Play next'));
+    // When removal is chosen
+    press('Remove from downloads');
 
-    // Then the selected track is sent to the player queue
-    expect(selectedTrackId).toBe(TRACK.id);
+    // Then the song is removed
+    expect(handleRemove).toHaveBeenCalledWith(TRACK);
   });
 
-  it('runs a source collection action for its track', () => {
-    // Given a collection action for a track
-    let selectedTrackId = '';
-    render(
-      <TrackActionMenu
-        track={TRACK}
-        additionalActions={[
-          {
-            id: 'favorite',
-            title: 'Add to Favorites',
-            onPress: (track) => {
-              selectedTrackId = track.id;
-            },
-          },
-        ]}
-      />,
-    );
+  it('plays a song next', () => {
+    // Given another song is current
+    const handlePlayNext = mock();
+    openMenu({ currentTrackId: 'another-track', onPlayNext: handlePlayNext });
 
-    // When the collection action is selected
-    fireEvent.click(screen.getByLabelText('Actions for Track One'));
-    fireEvent.click(screen.getByText('Add to Favorites'));
+    // When Play next is chosen
+    press('Play next');
 
-    // Then the action receives the track from its row
-    expect(selectedTrackId).toBe(TRACK.id);
+    // Then the song goes to the queue
+    expect(handlePlayNext).toHaveBeenCalledWith(TRACK);
+  });
+
+  it('marks a favorite and hands the song to its action', () => {
+    // Given a song that is a favorite
+    const handleFavorite = mock();
+    openMenu({
+      getTrackActions: () => [
+        {
+          id: 'favorite',
+          title: 'Remove from Favorites',
+          glyph: 'favorite',
+          isSelected: true,
+          onPress: handleFavorite,
+        },
+      ],
+    });
+    const entry = screen.getByRole('button', { name: 'Remove from Favorites' });
+    expect(entry.getAttribute('aria-selected')).toBe('true');
+
+    // When it is chosen
+    fireEvent.click(entry);
+
+    // Then the action gets the song
+    expect(handleFavorite).toHaveBeenCalledWith(TRACK);
+  });
+
+  it('adds the song to the playlist that is picked', () => {
+    // Given a server with a playlist
+    const handleAdd = mock();
+    openMenu({ playlistActions: makePlaylistActions({ onAddToPlaylist: handleAdd }) });
+
+    // When that playlist is picked
+    press('Add to playlist');
+    expect(screen.getByText('24 songs')).toBeTruthy();
+    press('Add to Evening drive');
+
+    // Then the song goes there and the sheet closes
+    expect(handleAdd).toHaveBeenCalledWith('playlist-1', TRACK);
+    expect(screen.queryByText('Evening drive')).toBeNull();
+  });
+
+  it('returns to the playlists once a new one is made', async () => {
+    // Given a server that can make playlists
+    const handleCreate = mock(async () => true);
+    openMenu({ playlistActions: makePlaylistActions({ onCreatePlaylist: handleCreate }) });
+    press('Add to playlist');
+    press('New playlist');
+
+    // When one is named and made
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' Workout ' } });
+    press('Create');
+
+    // Then it is made and a playlist can be picked
+    expect(handleCreate).toHaveBeenCalledWith('Workout');
+    await waitFor(() => expect(screen.getByText('Evening drive')).toBeTruthy());
+  });
+
+  it('opens at its first step again after being closed on another', () => {
+    // Given the sheet was closed while showing playlists
+    openMenu({ playlistActions: makePlaylistActions() });
+    press('Add to playlist');
+    fireEvent.click(screen.getByLabelText('Close'));
+
+    // When the menu opens again
+    fireEvent.click(screen.getByText('Open menu'));
+
+    // Then it starts with the song's actions
+    expect(screen.getByRole('button', { name: 'Add to playlist' })).toBeTruthy();
+    expect(screen.queryByText('Evening drive')).toBeNull();
   });
 });

@@ -1,16 +1,18 @@
-import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
 
 import * as musicSourceHook from '@/features/library/hooks/use-music-source';
 import * as randomTracksService from '@/features/library/random-tracks.service';
 import { makePlayerControls } from '@/features/player/hooks/player-controls.test-support';
 import * as sortHook from '@/features/player/hooks/use-persistent-sort-selection';
 import * as playerHook from '@/features/player/hooks/use-player';
+import { dockPlayer, getDockedPlayer } from '@/features/player/player-dock.store';
 import * as playlistCollectionsHook from '@/features/playlists/hooks/use-playlist-collections';
 import { makeCollections } from '@/features/playlists/playlist-collections.test-support';
 import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
-import type { SortSelection } from './sort.service';
+import type { SortSelection } from '@/shared/types/track-sort';
 
 type MusicSourceState = {
   readonly available: readonly ['local'] | readonly ['jellyfin'];
@@ -48,6 +50,10 @@ const playlistCollectionsSpy = spyOn(playlistCollectionsHook, 'usePlaylistCollec
 const randomTracksSpy = spyOn(randomTracksService, 'fetchRandomTracks');
 
 const { HomeScreen } = await import('./HomeScreen');
+
+function makeHome(onOpenSettings: () => void = () => {}): ReactElement {
+  return <HomeScreen onOpenSettings={onOpenSettings} />;
+}
 
 const TRACK: Track = {
   id: 'track-1',
@@ -87,6 +93,8 @@ beforeEach(() => {
   playlistCollectionsSpy.mockImplementation(() => playlistCollectionsState);
 });
 
+afterEach(() => dockPlayer(null));
+
 afterAll(() => {
   musicSourceSpy.mockRestore();
   playerControlsSpy.mockRestore();
@@ -112,16 +120,16 @@ describe('HomeScreen', () => {
       playlists: [{ id: 'playlist-1', name: 'Road trip', trackCount: 0 }],
     };
     const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
-    const view = render(<HomeScreen />);
+    const view = render(makeHome());
     const initialRenderCount = artworkSpy.mock.calls.length;
 
     // When playback moves to the second track
     playerState = { ...playerState, currentTrack: secondTrack };
-    view.rerender(<HomeScreen />);
+    view.rerender(makeHome());
 
-    // Then only the previous and current rows and player artwork render again
+    // Then only the previous and current rows render again
     try {
-      expect(artworkSpy.mock.calls.length - initialRenderCount).toBe(3);
+      expect(artworkSpy.mock.calls.length - initialRenderCount).toBe(2);
     } finally {
       artworkSpy.mockRestore();
     }
@@ -133,7 +141,7 @@ describe('HomeScreen', () => {
     playlistCollectionsState = { ...playlistCollectionsState, favoriteIds: [TRACK.id] };
 
     // When the track actions are opened
-    render(<HomeScreen />);
+    render(makeHome());
     fireEvent.click(screen.getByLabelText('Actions for Track One'));
 
     // Then the action removes the existing favorite
@@ -152,10 +160,10 @@ describe('HomeScreen', () => {
         return true;
       },
     };
-    render(<HomeScreen />);
+    render(makeHome());
 
-    // When the player heart is pressed
-    fireEvent.click(screen.getByLabelText('Like track'));
+    // When the player's heart is pressed
+    getDockedPlayer()?.onPressLike?.();
 
     // Then the current track is added to Favorites
     expect(favoritedTrackId).toBe(TRACK.id);
@@ -165,12 +173,12 @@ describe('HomeScreen', () => {
     // Given a loaded source with one visible track
     musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
     const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
-    const view = render(<HomeScreen />);
+    const view = render(makeHome());
     const initialArtworkRenderCount = artworkSpy.mock.calls.length;
 
     // When playback progress changes without changing the track list
     playerState = { ...playerState, currentTime: 1 };
-    view.rerender(<HomeScreen />);
+    view.rerender(makeHome());
 
     // Then the visible track row does not render again
     try {
@@ -200,9 +208,10 @@ describe('HomeScreen', () => {
     };
 
     // When its track is added from the track action menu
-    render(<HomeScreen />);
+    render(makeHome());
     fireEvent.click(screen.getByLabelText('Actions for Track One'));
-    fireEvent.click(screen.getByText('Add to Road trip'));
+    fireEvent.click(screen.getByText('Add to playlist'));
+    fireEvent.click(screen.getByText('Road trip'));
 
     // Then the selected server playlist receives that track
     expect({ playlistId: addedPlaylistId, trackId: addedTrackId }).toEqual({
@@ -211,14 +220,17 @@ describe('HomeScreen', () => {
     });
   });
 
-  it('points to Settings when no source is available', async () => {
+  it('leads to Settings when there is no music source', () => {
     // Given no local permission and no remote connections (test stubs)
+    let openCount = 0;
+    render(makeHome(() => (openCount += 1)));
 
-    // When the home screen renders
-    render(<HomeScreen />);
+    // When a source is asked for
+    fireEvent.click(screen.getByText('Add music source'));
 
-    // Then it hints at setting up a source in Settings
-    await waitFor(() => expect(screen.getByText(/settings/i)).toBeTruthy());
+    // Then Settings opens
+    expect(screen.getByText('Bring your music')).toBeTruthy();
+    expect(openCount).toBe(1);
   });
 
   it('shows the loading indicator while a source is loading', () => {
@@ -226,53 +238,31 @@ describe('HomeScreen', () => {
     musicSourceState = { ...musicSourceState, activeSource: 'local', isLoading: true };
 
     // When the home screen renders
-    render(<HomeScreen />);
+    render(makeHome());
 
     // Then loading is visible
     expect(screen.getByRole('progressbar')).toBeTruthy();
   });
 
-  it('shows tracks and playback controls for a loaded source', () => {
+  it('hands its playback controls to the player', () => {
     // Given a loaded source with a current track
     let toggleCount = 0;
     musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
     playerState = {
       ...playerState,
       currentTrack: TRACK,
-      duration: 60,
       toggleCurrentTrack: () => {
         toggleCount += 1;
       },
     };
+    render(makeHome());
 
-    // When the home screen renders and play is pressed
-    render(<HomeScreen />);
-    fireEvent.click(screen.getByLabelText('Play'));
+    // When play is pressed on the player
+    getDockedPlayer()?.onPressPlayPause();
 
-    // Then the track list and player controls remain connected
-    expect(screen.getAllByText('Track One').length).toBeGreaterThan(0);
-    expect(screen.getByLabelText('Play')).toBeTruthy();
+    // Then the current track is toggled
+    expect(getDockedPlayer()?.track).toEqual(TRACK);
     expect(toggleCount).toBe(1);
-  });
-
-  it('keeps sort in the top controls and puts shuffle in the player', () => {
-    // Given a loaded Jellyfin source with a track playing
-    musicSourceState = {
-      ...musicSourceState,
-      available: ['jellyfin'],
-      activeSource: 'jellyfin',
-      tracks: [TRACK],
-    };
-    playerState = { ...playerState, currentTrack: TRACK };
-
-    // When the Home screen renders
-    render(<HomeScreen />);
-    const shuffleButton = screen.getByTestId('shuffle-button');
-    const playerOverlay = screen.getByTestId('player-bar-overlay');
-
-    // Then sort stays available above the list and shuffle belongs to the player
-    expect(screen.getByTestId('sort-button')).toBeTruthy();
-    expect(playerOverlay.contains(shuffleButton)).toBe(true);
   });
 
   it('hides download actions for local music', () => {
@@ -281,12 +271,12 @@ describe('HomeScreen', () => {
     playerState = { ...playerState, currentTrack: { ...TRACK, id: 'current-track' } };
 
     // When the home screen renders
-    render(<HomeScreen />);
+    render(makeHome());
     fireEvent.click(screen.getByLabelText('Actions for Track One'));
 
-    // Then neither the track menu nor the player bar offers a download
+    // Then neither the track menu nor the player offers a download
     expect(screen.queryByText('Download')).toBeNull();
-    expect(screen.queryByLabelText('Download track')).toBeNull();
+    expect(getDockedPlayer()?.downloadAction).toBeUndefined();
   });
 
   it('keeps download actions for remote music', () => {
@@ -300,23 +290,37 @@ describe('HomeScreen', () => {
     playerState = { ...playerState, currentTrack: { ...TRACK, id: 'current-track' } };
 
     // When the home screen renders
-    render(<HomeScreen />);
+    render(makeHome());
     fireEvent.click(screen.getByLabelText('Actions for Track One'));
 
     // Then both download actions remain available
     expect(screen.getByText('Download')).toBeTruthy();
-    expect(screen.getByLabelText('Download track')).toBeTruthy();
+    expect(getDockedPlayer()?.downloadAction).toBeDefined();
   });
 
-  it('shows the centered native search control for a loaded source', () => {
-    // Given a loaded music source
+  it('offers no search through albums for music on the phone', () => {
+    // Given songs from the phone, which carry no albums or artists
+    musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
+    render(makeHome());
+
+    // When the search opens
+    fireEvent.click(screen.getByTestId('search-button'));
+
+    // Then the search bar takes the title's place without any views to choose
+    expect(screen.getByPlaceholderText('Search songs')).toBeTruthy();
+    expect(screen.queryByText('Albums')).toBeNull();
+  });
+
+  it('offers no sort when the source cannot sort', () => {
+    // Given songs from the phone
     musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
 
     // When the home screen renders
-    render(<HomeScreen />);
+    render(makeHome());
 
-    // Then the search control is available with the other top controls
-    expect(screen.getByTestId('search-button')).toBeTruthy();
+    // Then only Shuffle sits above the songs
+    expect(screen.queryByTestId('sort-button')).toBeNull();
+    expect(screen.getByText('Shuffle')).toBeTruthy();
   });
 
   it('does not render source selection on Home', () => {
@@ -324,7 +328,7 @@ describe('HomeScreen', () => {
     musicSourceState = { ...musicSourceState, activeSource: 'local', tracks: [TRACK] };
 
     // When the Home screen renders
-    render(<HomeScreen />);
+    render(makeHome());
 
     // Then source selection is kept in Settings
     expect(screen.queryByTestId('source-dropdown')).toBeNull();
@@ -342,8 +346,9 @@ describe('HomeScreen', () => {
     };
 
     // When the user selects descending date order
-    render(<HomeScreen />);
-    fireEvent.click(screen.getByText('Date added · Newest first'));
+    render(makeHome());
+    fireEvent.click(screen.getByTestId('sort-button'));
+    fireEvent.click(screen.getByLabelText('Newest'));
 
     // Then the persistent online sort handler receives the selection
     expect(selectedSort).toEqual({ sort: 'date', direction: 'descending' });
@@ -362,10 +367,11 @@ describe('HomeScreen', () => {
     };
 
     // When the error action is pressed
-    render(<HomeScreen />);
+    render(makeHome());
     fireEvent.click(screen.getByText('Try again'));
 
     // Then the source load is retried
+    expect(screen.getByText('Can’t load your songs')).toBeTruthy();
     expect(retryCount).toBe(1);
   });
 
@@ -387,9 +393,9 @@ describe('HomeScreen', () => {
       },
     };
 
-    // When the random button is pressed
-    render(<HomeScreen />);
-    fireEvent.click(screen.getByLabelText('Play a random song'));
+    // When Shuffle is pressed
+    render(makeHome());
+    fireEvent.click(screen.getByText('Shuffle'));
 
     // Then the batch becomes the queue and its first song plays
     await waitFor(() => expect(playedTrackId).toBe('track-9'));
@@ -401,8 +407,8 @@ describe('HomeScreen', () => {
     // Given random playback queued from a Jellyfin library
     randomTracksSpy.mockImplementation(async () => [RANDOM_TRACK]);
     musicSourceState = { ...musicSourceState, activeSource: 'jellyfin', tracks: [TRACK] };
-    render(<HomeScreen />);
-    fireEvent.click(screen.getByLabelText('Play a random song'));
+    render(makeHome());
+    fireEvent.click(screen.getByText('Shuffle'));
     await waitFor(() => expect(playerControlsSpy.mock.lastCall?.[0]).toEqual([RANDOM_TRACK]));
 
     // When a song in the list is tapped

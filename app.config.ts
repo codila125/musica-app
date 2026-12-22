@@ -1,13 +1,14 @@
 import type { ExpoConfig } from 'expo/config';
 
 import packageJson from './package.json';
+import { withNightIcon } from './scripts/brand/with-night-icon.ts';
+import { SPLASH_MARK_SIZE } from './src/features/launch/splash-mark.ts';
 import { FONT_FAMILY } from './src/shared/font.ts';
-import { PALETTES } from './src/shared/palettes.ts';
+import { resolvePalette } from './src/shared/palettes.ts';
 
-// The installed app icon; the in-app theme picker doesn't change it.
-const APP_ICON = PALETTES.sunset;
-const LIGHT_SPLASH = PALETTES.sunset;
-const DARK_SPLASH = PALETTES.night;
+// The icon and splash follow the phone's light or dark mode; the in-app theme picker can't change them.
+const LIGHT = resolvePalette('system', 'light');
+const DARK = resolvePalette('system', 'dark');
 
 const FONT_DIRECTORY = './node_modules/@expo-google-fonts/instrument-sans';
 const FONT_WEIGHTS = [
@@ -36,13 +37,24 @@ const config: ExpoConfig = {
   updates: {
     url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
   },
+  // Phones only: iPads list their own orientations below, and Android 16 and
+  // newer ignore this lock on screens at least 600dp wide.
   orientation: 'portrait',
-  icon: iconPath(APP_ICON.name, 'icon'),
+  icon: iconPath(LIGHT.name, 'icon'),
   scheme: 'musicaapp',
   userInterfaceStyle: 'automatic',
   ios: {
-    icon: iconPath(APP_ICON.name, 'icon'),
+    icon: { light: iconPath(LIGHT.name, 'icon'), dark: iconPath(DARK.name, 'icon') },
+    supportsTablet: true,
+    // Split View needs every orientation below, or the App Store rejects the build.
+    requireFullScreen: false,
     infoPlist: {
+      'UISupportedInterfaceOrientations~ipad': [
+        'UIInterfaceOrientationPortrait',
+        'UIInterfaceOrientationPortraitUpsideDown',
+        'UIInterfaceOrientationLandscapeLeft',
+        'UIInterfaceOrientationLandscapeRight',
+      ],
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: true,
       },
@@ -53,9 +65,9 @@ const config: ExpoConfig = {
   },
   android: {
     adaptiveIcon: {
-      backgroundColor: APP_ICON.logo.tile,
-      foregroundImage: iconPath(APP_ICON.name, 'android-icon-foreground'),
-      monochromeImage: iconPath(APP_ICON.name, 'android-icon-monochrome'),
+      foregroundImage: iconPath(LIGHT.name, 'android-icon-foreground'),
+      backgroundImage: iconPath(LIGHT.name, 'android-icon-background'),
+      monochromeImage: iconPath(LIGHT.name, 'android-icon-monochrome'),
     },
     predictiveBackGestureEnabled: false,
     package: APP_IDENTIFIER,
@@ -70,13 +82,13 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        backgroundColor: LIGHT_SPLASH.logo.tile,
-        image: iconPath(LIGHT_SPLASH.name, 'splash-icon'),
+        backgroundColor: LIGHT.logo.tile,
+        image: iconPath(LIGHT.name, 'splash-icon'),
         dark: {
-          backgroundColor: DARK_SPLASH.logo.tile,
-          image: iconPath(DARK_SPLASH.name, 'splash-icon'),
+          backgroundColor: DARK.logo.tile,
+          image: iconPath(DARK.name, 'splash-icon'),
         },
-        imageWidth: 188,
+        imageWidth: SPLASH_MARK_SIZE,
       },
     ],
     [
@@ -133,4 +145,6 @@ const config: ExpoConfig = {
   },
 };
 
-export default config;
+const configWithNightIcon: ExpoConfig = withNightIcon(config, `./assets/images/icons/${DARK.name}`);
+
+export default configWithNightIcon;

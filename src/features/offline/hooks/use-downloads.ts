@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert } from 'react-native';
 
 import {
   downloadTrack,
@@ -8,6 +7,7 @@ import {
   subscribeToDownloadedTracks,
 } from '@/lib/track-cache';
 import { trackStorageKey } from '@/lib/track-storage-key';
+import { showNotice } from '@/shared/overlays/notice.store';
 import type { Track } from '@/shared/types/track';
 
 type UseDownloads = {
@@ -18,11 +18,12 @@ type UseDownloads = {
   readonly remove: (track: Track) => void;
 };
 
-function alertDownloadFailure(track: Track, onRetry: () => void): void {
-  Alert.alert('Downloads', `Could not download “${track.title}”.`, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Try again', onPress: onRetry },
-  ]);
+function noticeDownloadFailure(track: Track, onRetry: () => void): void {
+  showNotice({
+    glyph: 'error',
+    title: `Couldn’t download “${track.title}”`,
+    action: { label: 'Try again', onPress: onRetry },
+  });
 }
 
 export function useDownloads(): UseDownloads {
@@ -61,7 +62,7 @@ export function useDownloads(): UseDownloads {
         .then((uri) => {
           downloadingTrackIdsRef.current.delete(key);
           setDownloadingTrackIds((current) => current.filter((id) => id !== key));
-          if (uri === null) alertDownloadFailure(track, () => download(track));
+          if (uri === null) noticeDownloadFailure(track, () => download(track));
         });
     },
     [isDownloaded],

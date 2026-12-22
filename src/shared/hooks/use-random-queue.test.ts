@@ -1,12 +1,11 @@
 import { afterAll, afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { Alert } from 'react-native';
 
+import { dismissNotice, getNotice } from '@/shared/overlays/notice.store';
 import type { Track } from '@/shared/types/track';
 
 import { useRandomQueue } from './use-random-queue';
 
-const alertSpy = spyOn(Alert, 'alert').mockImplementation(() => {});
 const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
 
 function makeTrack(id: string): Track {
@@ -17,12 +16,11 @@ const RANDOM_TRACKS = [makeTrack('first'), makeTrack('second')];
 const loadRandomTracks = async (): Promise<readonly Track[]> => RANDOM_TRACKS;
 
 afterEach(() => {
-  alertSpy.mockClear();
+  dismissNotice(getNotice()?.id ?? 0);
   warnSpy.mockClear();
 });
 
 afterAll(() => {
-  alertSpy.mockRestore();
   warnSpy.mockRestore();
 });
 
@@ -110,7 +108,7 @@ describe('useRandomQueue', () => {
     act(() => result.current.start({ currentTrackId: null, play: () => {} }));
 
     // Then the user is told there is nothing to play
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Random', 'No other songs to play.'));
+    await waitFor(() => expect(getNotice()?.title).toBe('No other songs to play'));
   });
 
   it('tells the user when the random songs could not load', async () => {
@@ -125,8 +123,6 @@ describe('useRandomQueue', () => {
     act(() => result.current.start({ currentTrackId: null, play: () => {} }));
 
     // Then the failure is surfaced to the user
-    await waitFor(() =>
-      expect(alertSpy).toHaveBeenCalledWith('Random', 'Could not load random songs.'),
-    );
+    await waitFor(() => expect(getNotice()?.title).toBe('Couldn’t shuffle your songs'));
   });
 });

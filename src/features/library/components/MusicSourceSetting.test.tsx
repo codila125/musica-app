@@ -1,5 +1,6 @@
-import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { AppState, Linking } from 'react-native';
 import { silenceExpectedWarnings } from '@/lib/console.test-support';
 import * as mediaLibrary from '@/lib/media-library';
 import type { SourceRadioSelection } from '@/shared/components/SourceRadio';
@@ -8,10 +9,16 @@ silenceExpectedWarnings();
 
 const permissionSpy = spyOn(mediaLibrary, 'getAudioPermission');
 const requestPermissionSpy = spyOn(mediaLibrary, 'requestAudioPermission');
+const appStateSpy = spyOn(AppState, 'addEventListener');
+// react-native-web's Linking has no settings to open.
+const openSettings = mock(async () => {});
+Object.assign(Linking, { openSettings });
 
 const { MusicSourceSetting } = await import('./MusicSourceSetting');
 
 beforeEach(() => {
+  appStateSpy.mockClear();
+  openSettings.mockClear();
   permissionSpy.mockClear();
   requestPermissionSpy.mockClear();
   permissionSpy.mockResolvedValue(false);
@@ -19,43 +26,50 @@ beforeEach(() => {
 });
 
 afterAll(() => {
+  appStateSpy.mockRestore();
   permissionSpy.mockRestore();
   requestPermissionSpy.mockRestore();
 });
 
-async function renderMusicSourceSetting(selection?: SourceRadioSelection): Promise<void> {
+async function renderMusicSourceSetting(
+  selection: Partial<SourceRadioSelection> = {},
+): Promise<void> {
   await act(async () => {
-    render(<MusicSourceSetting selection={selection} />);
+    render(
+      <MusicSourceSetting
+        selection={{ selected: false, disabled: false, onPress: () => {}, ...selection }}
+      />,
+    );
+  });
+}
+
+async function pressAllow(): Promise<void> {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
   });
 }
 
 describe('MusicSourceSetting', () => {
-  it('selects local music from its source setting', async () => {
-    // Given local music is an available but inactive source
+  it('chooses the music on this phone once access is granted', async () => {
+    // Given access is granted but another source is in use
+    permissionSpy.mockResolvedValue(true);
     let selectCount = 0;
+    await renderMusicSourceSetting({ onPress: () => (selectCount += 1) });
 
-    // When the source radio is pressed
-    await renderMusicSourceSetting({
-      selected: false,
-      disabled: false,
-      onPress: () => {
-        selectCount += 1;
-      },
-    });
-    fireEvent.click(screen.getByRole('radio', { name: 'Local music' }));
+    // When it is chosen
+    fireEvent.click(screen.getByRole('radio', { name: 'Music on this phone' }));
 
-    // Then local music becomes selected
+    // Then it becomes the source
     expect(selectCount).toBe(1);
   });
 
-  it('asks for access when the local library is idle', async () => {
+  it('asks for access when it has none', async () => {
     // Given local music access has not been requested
-
-    // When the setting renders and its action is pressed
     await renderMusicSourceSetting();
-    await act(async () => {
-      fireEvent.click(screen.getByText('Grant access'));
-    });
+    expect(screen.getByText('Needs access to your audio files')).toBeTruthy();
+
+    // When Allow is pressed
+    await pressAllow();
 
     // Then access is requested
     expect(requestPermissionSpy).toHaveBeenCalledTimes(1);
@@ -71,57 +85,72 @@ describe('MusicSourceSetting', () => {
         }),
     );
 
-    // When the user requests local music access
+    // When the listener allows access
     await renderMusicSourceSetting();
-    fireEvent.click(screen.getByText('Grant access'));
+    await pressAllow();
 
-    // Then access progress is visible until permission resolves
-    expect(await screen.findByRole('progressbar')).toBeTruthy();
+    // Then progress is visible until the request resolves
+    expect(screen.getByRole('progressbar')).toBeTruthy();
     await act(async () => resolveRequest?.(true));
-    expect(await screen.findByText(/access granted/i)).toBeTruthy();
+    expect(screen.getByText('Songs stored on this phone')).toBeTruthy();
   });
 
-  it('shows a retry action when access is denied', async () => {
-    // Given local music access was denied
-    permissionSpy.mockResolvedValue(false);
-    requestPermissionSpy.mockResolvedValue(false);
-
-    // When the setting renders and access is requested
+  it('explains how to turn access on when it is denied', async () => {
+    // Given the phone refuses access
     await renderMusicSourceSetting();
-    fireEvent.click(screen.getByText('Grant access'));
+    await pressAllow();
+    expect(screen.getByText('Musica can’t see your music')).toBeTruthy();
 
-    // Then the denial message and retry action are visible
-    expect(await screen.findByText(/access denied/i)).toBeTruthy();
-    expect(await screen.findByText('Try again')).toBeTruthy();
+    // When the explanation is put off
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+
+    // Then it goes away and access can still be allowed
+    expect(screen.queryByText('Musica can’t see your music')).toBeNull();
+    expect(screen.getByText('Audio access is off')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
   });
 
-  it('shows a retry action when checking permission fails', async () => {
+  it('opens the phone settings from the explanation', async () => {
+    // Given access was denied
+    await renderMusicSourceSetting();
+    await pressAllow();
+
+    // When the phone settings are asked for
+    fireEvent.click(screen.getByRole('button', { name: 'Open phone settings' }));
+
+    // Then they open and the explanation is gone
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Musica can’t see your music')).toBeNull();
+  });
+
+  it('notices access that was turned on in the phone settings', async () => {
+    // Given access was denied, then turned on outside Musica
+    await renderMusicSourceSetting();
+    await pressAllow();
+    permissionSpy.mockResolvedValue(true);
+    requestPermissionSpy.mockResolvedValue(true);
+
+    // When the listener comes back
+    await act(async () => {
+      for (const [, listener] of appStateSpy.mock.calls) listener('active');
+    });
+
+    // Then the music can be used
+    expect(screen.getByText('Songs stored on this phone')).toBeTruthy();
+  });
+
+  it('offers another try when checking permission fails', async () => {
     // Given the permission check fails
     permissionSpy.mockRejectedValue(new Error('permission check failed'));
-
-    // When the retry action is pressed
     await renderMusicSourceSetting();
+    expect(screen.getByText('Could not check local music access. Try again.')).toBeTruthy();
 
-    // Then the error is visible and access is requested again
-    expect(await screen.findByText('Could not check local music access. Try again.')).toBeTruthy();
+    // When Try again is pressed
     await act(async () => {
-      fireEvent.click(screen.getByText('Try again'));
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     });
+
+    // Then access is requested again
     expect(requestPermissionSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows access status when permission is already granted', async () => {
-    // Given local music access is already granted
-    permissionSpy.mockResolvedValue(true);
-
-    // When the setting renders
-    await renderMusicSourceSetting();
-
-    // Then it confirms access without enumerating tracks
-    expect(
-      await screen.findByText(
-        'Access granted. Choose Local music as your source to browse tracks.',
-      ),
-    ).toBeTruthy();
   });
 });

@@ -33,12 +33,6 @@ plugin({
       contents: "export * from 'react-native-web';\nexport { default } from 'react-native-web';",
       loader: 'js',
     }));
-    // @expo/ui's keyboard interop deep-imports Flow-typed RN internals on native;
-    // the test DOM is react-native-web, so use its web variant instead.
-    build.onLoad({ filter: /@expo\/ui\/(src|build)\/keyboard\/textInputState\.(ts|js)$/ }, () => ({
-      contents: "export { TextInputState } from './textInputState.web';",
-      loader: 'js',
-    }));
     // Global CSS side-effect imports have no meaning in the test DOM.
     build.onLoad({ filter: /\.css$/ }, () => ({ contents: '', loader: 'js' }));
     build.onLoad({ filter: /expo-network\/build\/Network\.js$/ }, () => ({
@@ -58,6 +52,12 @@ plugin({
         `,
       loader: 'js',
     }));
+    // expo itself loads native code. Stub the one thing we use of it, for our own
+    // module in `modules/`, as a phone without that module.
+    build.onLoad({ filter: /node_modules\/expo\/(src|build)\/Expo\.(ts|js)$/ }, () => ({
+      contents: 'export function requireOptionalNativeModule() { return null; }',
+      loader: 'js',
+    }));
     // expo-media-library is a native module with no meaning in the test DOM.
     // Stub the surface our lib/media-library wrapper uses: permission checks
     // resolve to not-granted and queries return no assets.
@@ -67,10 +67,11 @@ plugin({
             constructor(id) { this.id = id; }
             async getInfo() { return { uri: '', filename: '', duration: null, mediaType: 'audio' }; }
           }
-          export const AssetField = { MEDIA_TYPE: 'mediaType' };
+          export const AssetField = { MEDIA_TYPE: 'mediaType', DURATION: 'duration' };
           export const MediaType = { AUDIO: 'audio' };
           export class Query {
             eq() { return this; }
+            gte() { return this; }
             async exe() { return []; }
             async exeForMetadata() { return []; }
           }
@@ -114,14 +115,77 @@ plugin({
         loader: 'js',
       }),
     );
-    // expo-symbols renders native SF Symbols; no meaning in the test DOM.
-    // Stub SymbolView as a passthrough view so screens using it render.
-    build.onLoad({ filter: /expo-symbols\/build\/.*\.js$/ }, () => ({
+    // Metro turns a required picture into an asset number.
+    build.onLoad({ filter: /assets\/images\/.*\.(png|jpg)$/ }, () => ({
+      contents: 'module.exports = 1;',
+      loader: 'js',
+    }));
+    // Reanimated's worklets need its Babel plugin, which bun doesn't run. Animations
+    // jump straight to their end here, so tests see the settled screen.
+    build.onLoad({ filter: /react-native-reanimated\/(src|lib)\/.*index\.(ts|js)$/ }, () => ({
       contents: `
           import React from 'react';
-          import { View } from 'react-native-web';
-          export const SymbolView = (props) => React.createElement(View, props);
-          export default { name: 'MaterialSymbols_700Bold', font: 700 };
+          import { View, Text, ScrollView, FlatList, Image } from 'react-native-web';
+          const settle = (toValue, config, callback) => {
+            const done = typeof config === 'function' ? config : callback;
+            done?.(true);
+            return toValue;
+          };
+          export const withTiming = settle;
+          export const withSpring = settle;
+          export const withDelay = (_delay, value) => value;
+          export const withSequence = (...values) => values.at(-1);
+          export const withRepeat = (value) => value;
+          export const cancelAnimation = () => {};
+          export const makeMutable = (initial) => {
+            const mutable = {
+              value: initial,
+              get: () => mutable.value,
+              set: (next) => {
+                mutable.value = typeof next === 'function' ? next(mutable.value) : next;
+              },
+            };
+            return mutable;
+          };
+          export const useSharedValue = (initial) => React.useState(() => makeMutable(initial))[0];
+          export const useDerivedValue = (compute) => {
+            const derived = { get: compute };
+            Object.defineProperty(derived, 'value', { get: compute });
+            return derived;
+          };
+          export const useAnimatedStyle = (compute) => compute();
+          export const useAnimatedProps = (compute) => compute();
+          export const useAnimatedReaction = () => {};
+          export const useAnimatedRef = () => React.useRef(null);
+          export const scrollTo = () => {};
+          export const useAnimatedScrollHandler = () => () => {};
+          export const useFrameCallback = () => ({ setActive() {}, isActive: false });
+          export const useReducedMotion = () => false;
+          export const interpolate = (value, input, output) => {
+            const last = input.length - 1;
+            if (value <= input[0]) return output[0];
+            if (value >= input[last]) return output[last];
+            const index = input.findIndex((stop) => stop >= value);
+            const share = (value - input[index - 1]) / (input[index] - input[index - 1]);
+            return output[index - 1] + share * (output[index] - output[index - 1]);
+          };
+          export const interpolateColor = (value, input, output) =>
+            value >= input.at(-1) ? output.at(-1) : output[0];
+          export const Extrapolation = { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' };
+          const curve = (value) => value;
+          export const Easing = {
+            linear: curve, ease: curve, quad: curve, cubic: curve,
+            bezier: () => curve, in: () => curve, out: () => curve, inOut: () => curve,
+          };
+          export const createAnimatedComponent = (Component) => Component;
+          export default { View, Text, ScrollView, FlatList, Image, createAnimatedComponent };
+        `,
+      loader: 'js',
+    }));
+    build.onLoad({ filter: /react-native-worklets\/(src|lib)\/.*index\.(ts|js)$/ }, () => ({
+      contents: `
+          export const scheduleOnRN = (callback, ...values) => callback(...values);
+          export const scheduleOnUI = (callback, ...values) => callback(...values);
         `,
       loader: 'js',
     }));
@@ -132,124 +196,10 @@ plugin({
           import React from 'react';
           import { View } from 'react-native-web';
           export const Image = (props) => React.createElement(View, props);
+          Image.clearMemoryCache = async () => false;
         `,
       loader: 'js',
     }));
-    // @expo/ui's SwiftUI entry pulls in expo internals that expect a native
-    // runtime. Stub the home screen's native controls as passthrough views.
-    build.onLoad({ filter: /@expo\/ui\/(src|build)\/swift-ui\/index\.(tsx|js)$/ }, () => ({
-      contents: `
-          import React from 'react';
-          import { View, Pressable, Text as NativeText, TextInput } from 'react-native-web';
-          const modifierValue = (modifiers = [], key) =>
-            modifiers.find((modifier) => modifier?.[key])?.[key];
-          export const Host = (props) => React.createElement(View, props);
-          export const Slider = ({ value, min = 0, max = 1, onValueChange, onEditingChanged, ...props }) =>
-            React.createElement('input', {
-              ...props,
-              type: 'range',
-              value,
-              min,
-              max,
-              onChange: (event) => onValueChange?.(event.target.valueAsNumber),
-              onBlur: () => onEditingChanged?.(false),
-            });
-          export const Button = ({ onPress, label, children, modifiers, ...props }) =>
-            React.createElement(
-              Pressable,
-              {
-                onPress,
-                accessibilityLabel: modifierValue(modifiers, 'accessibilityLabel'),
-                ...props,
-              },
-              label ?? children,
-            );
-          export const Menu = ({ label, children, ...props }) =>
-            React.createElement(View, { accessibilityLabel: label, ...props }, children);
-          export const HStack = ({ children, ...props }) =>
-            React.createElement(View, props, children);
-          export const Section = ({ title, children }) =>
-            React.createElement(View, { accessibilityLabel: title }, children);
-          export const Spacer = (props) => React.createElement(View, props);
-          export const Text = ({ children, ...props }) =>
-            React.createElement(NativeText, props, children);
-          export const Image = (props) => React.createElement(View, props);
-          export const TextField = React.forwardRef(({ onTextChange, onFocusChange, placeholder, autoFocus, testID, modifiers }, ref) => {
-            const inputRef = React.useRef(null);
-            React.useImperativeHandle(ref, () => ({
-              clear: () => inputRef.current?.clear(),
-            }));
-            return React.createElement(TextInput, {
-              ref: inputRef,
-              autoFocus,
-              onChangeText: onTextChange,
-              onFocus: () => onFocusChange?.(true),
-              onBlur: () => onFocusChange?.(false),
-              onSubmitEditing: () => modifierValue(modifiers, 'onSubmit')?.(),
-              placeholder,
-              returnKeyType: 'search',
-              testID,
-            });
-          });
-        `,
-      loader: 'js',
-    }));
-    // @expo/ui's native menu has no test-DOM meaning. Render its trigger and
-    // actions as ordinary pressables so menu behavior remains testable.
-    build.onLoad({ filter: /@expo\/ui\/(src|build)\/community\/menu\/index\.(tsx|js)$/ }, () => ({
-      contents: `
-          import React from 'react';
-          import { View, Pressable, Text as NativeText } from 'react-native-web';
-          export const MenuView = ({ actions = [], onPressAction, children, ...props }) =>
-            React.createElement(
-              View,
-              props,
-              children,
-              actions.map((action) =>
-                React.createElement(
-                  Pressable,
-                  {
-                    key: action.id ?? action.title,
-                    disabled: action.attributes?.disabled,
-                    onPress: () => onPressAction?.({ nativeEvent: { event: action.id ?? action.title } }),
-                  },
-                  React.createElement(NativeText, null, action.title),
-                ),
-              ),
-            );
-          export default MenuView;
-        `,
-      loader: 'js',
-    }));
-    // Modifier factories only describe native styling, so they are inert here.
-    build.onLoad(
-      { filter: /@expo\/ui\/(src|build)\/swift-ui\/modifiers\/index\.(ts|js)$/ },
-      () => ({
-        contents: `
-          const noop = () => ({});
-          const named = (key) => (value) => ({ [key]: value });
-          export const buttonStyle = noop;
-          export const buttonBorderShape = noop;
-          export const frame = noop;
-          export const accessibilityLabel = named('accessibilityLabel');
-          export const accessibilityValue = noop;
-          export const controlSize = noop;
-          export const labelStyle = noop;
-          export const disabled = noop;
-          export const tint = noop;
-          export const background = noop;
-          export const padding = noop;
-          export const glassEffect = noop;
-          export const onSubmit = named('onSubmit');
-          export const autocorrectionDisabled = noop;
-          export const submitLabel = noop;
-          export const textFieldStyle = noop;
-          export const textInputAutocapitalization = noop;
-          export const shapes = { capsule: noop };
-        `,
-        loader: 'js',
-      }),
-    );
     // expo-file-system is a native module. Stub an always-empty cache so the
     // player falls back to streaming and prefetching is a no-op in tests.
     build.onLoad({ filter: /expo-file-system\/(src|build)\/index\.(ts|js)$/ }, () => ({

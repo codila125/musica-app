@@ -25,12 +25,11 @@ function renderForm(spy: ConnectSpy, onConnected: () => void = () => {}): void {
 }
 
 function pressConnectWithUrl(serverUrl: string): void {
-  fireEvent.change(screen.getByPlaceholderText('Server URL'), { target: { value: serverUrl } });
+  fireEvent.change(screen.getByLabelText('Server address'), { target: { value: serverUrl } });
   fireEvent.click(screen.getByText('Connect'));
 }
 
-const INSECURE_WARNING =
-  'This server address uses unencrypted HTTP over the internet. Your login and music can be read by others on the network. Use https:// if your server supports it.';
+const INSECURE_WARNING = 'This connection isn’t private';
 
 describe('RemoteConnectForm address validation', () => {
   it('shows the reason and does not connect when the address has embedded credentials', async () => {
@@ -39,7 +38,7 @@ describe('RemoteConnectForm address validation', () => {
     renderForm(spy);
 
     // When connecting is pressed
-    pressConnectWithUrl('https://ana:secret@jf.example.com');
+    pressConnectWithUrl('https://ana:secret@music.example.com');
 
     // Then the reason is shown inline and no connection is attempted
     await waitFor(() =>
@@ -75,11 +74,11 @@ describe('RemoteConnectForm address validation', () => {
     renderForm(spy);
 
     // When connecting is pressed
-    pressConnectWithUrl('  jf.example.com/jellyfin/?x=1 ');
+    pressConnectWithUrl('  music.example.com/jellyfin/?x=1 ');
 
     // Then the normalized address is sent
     await waitFor(() => expect(spy.attempts).toHaveLength(1));
-    expect(spy.attempts[0]?.serverUrl).toBe('https://jf.example.com/jellyfin');
+    expect(spy.attempts[0]?.serverUrl).toBe('https://music.example.com/jellyfin');
   });
 });
 
@@ -122,7 +121,7 @@ describe('RemoteConnectForm plain HTTP warning', () => {
     await waitFor(() => expect(screen.getByText(INSECURE_WARNING)).toBeTruthy());
 
     // When the address is changed
-    fireEvent.change(screen.getByPlaceholderText('Server URL'), {
+    fireEvent.change(screen.getByLabelText('Server address'), {
       target: { value: 'https://music.example.com' },
     });
 
@@ -154,5 +153,60 @@ describe('RemoteConnectForm plain HTTP warning', () => {
     // Then it connects immediately and no warning appears
     await waitFor(() => expect(spy.attempts).toHaveLength(1));
     expect(screen.queryByText(INSECURE_WARNING)).toBeNull();
+  });
+});
+
+describe('RemoteConnectForm problems', () => {
+  it('splits a refused login into what happened and what to do', async () => {
+    // Given a server that refuses the login
+    render(
+      <RemoteConnectForm
+        name="Jellyfin"
+        onConnect={async () => ({
+          ok: false,
+          error: 'Login failed. Check your username and password.',
+        })}
+        onConnected={() => {}}
+      />,
+    );
+
+    // When connecting is pressed
+    pressConnectWithUrl('https://music.example.com');
+
+    // Then both parts are shown and the button offers another try
+    await waitFor(() => expect(screen.getByText('Login failed')).toBeTruthy());
+    expect(screen.getByText('Check your username and password.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('is busy until the server answers', async () => {
+    // Given a server that has not answered
+    render(
+      <RemoteConnectForm
+        name="Jellyfin"
+        onConnect={() => new Promise(() => {})}
+        onConnected={() => {}}
+      />,
+    );
+
+    // When connecting is pressed
+    pressConnectWithUrl('https://music.example.com');
+
+    // Then the button says so and cannot be pressed again
+    const button = await screen.findByRole('button', { name: 'Connecting…' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('shows and hides the password', () => {
+    // Given a hidden password
+    renderForm(makeConnectSpy());
+    const field = screen.getByLabelText('Password');
+    expect(field.getAttribute('type')).toBe('password');
+
+    // When it is revealed
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+
+    // Then it can be read
+    expect(field.getAttribute('type')).not.toBe('password');
   });
 });
