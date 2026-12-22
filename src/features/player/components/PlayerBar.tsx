@@ -7,13 +7,16 @@ import type { TrackDownloadAction } from '@/features/offline/offline.types';
 import { useTrackLyrics } from '@/features/player/hooks/use-track-lyrics';
 import type { PlaybackMode } from '@/features/player/player.service';
 import { SleepTimerButton } from '@/features/sleep-timer/components/SleepTimerButton';
+import type { PlaybackFailure } from '@/lib/playback-failure';
 import { ThemedText } from '@/shared/components/ThemedText';
 import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
 import { LyricsText } from './LyricsText';
+import { PlaybackFailureNotice } from './PlaybackFailureNotice';
 import { PlaybackProgress } from './PlaybackProgress';
+import { PlayPauseButton } from './PlayPauseButton';
 import { ScrollPanel } from './ScrollPanel';
 import { ShuffleButton } from './ShuffleButton';
 import { SHUFFLE_BUTTON_SIZE } from './shuffle-button.types';
@@ -22,6 +25,8 @@ import { UpNextPanel } from './UpNextPanel';
 export type PlayerBarProps = {
   readonly track: Track;
   readonly isPlaying: boolean;
+  readonly isBuffering?: boolean;
+  readonly playbackFailure?: PlaybackFailure | null;
   readonly currentTime?: number;
   readonly duration?: number;
   readonly progress?: ReactElement;
@@ -45,6 +50,8 @@ export type PlayerBarProps = {
 export function PlayerBar({
   track,
   isPlaying,
+  isBuffering = false,
+  playbackFailure = null,
   currentTime = 0,
   duration = 0,
   progress,
@@ -226,22 +233,11 @@ export function PlayerBar({
             />
           </Pressable>
 
-          <Pressable
+          <PlayPauseButton
+            isPlaying={isPlaying}
+            isBuffering={isBuffering}
             onPress={onPressPlayPause}
-            hitSlop={Spacing.two}
-            accessibilityRole="button"
-            accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
-          >
-            <SymbolView
-              name={{
-                ios: isPlaying ? 'pause.fill' : 'play.fill',
-                android: isPlaying ? 'pause' : 'play_arrow',
-                web: isPlaying ? 'pause' : 'play_arrow',
-              }}
-              size={22}
-              tintColor={theme.text}
-            />
-          </Pressable>
+          />
 
           <Pressable
             onPress={onPressNext}
@@ -258,6 +254,9 @@ export function PlayerBar({
           </Pressable>
         </View>
       </View>
+      {playbackFailure ? (
+        <PlaybackFailureNotice failure={playbackFailure} onRetry={onPressPlayPause} />
+      ) : null}
       <View
         testID="playback-progress-row"
         accessible

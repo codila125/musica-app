@@ -7,6 +7,8 @@ export function makePlayerControls(overrides: Partial<PlayerControls> = {}): Pla
   return {
     currentTrack: null,
     isPlaying: false,
+    isBuffering: false,
+    playbackFailure: null,
     queueTracks: [],
     hasNext: false,
     hasPrevious: false,

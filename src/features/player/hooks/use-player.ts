@@ -10,11 +10,14 @@ import {
   useSharedPlayerControls,
   useSharedPlayerProgress,
 } from '@/features/player/player-provider';
+import type { PlaybackFailure } from '@/lib/playback-failure';
 import type { Track } from '@/shared/types/track';
 
 export type Player = {
   readonly currentTrack: Track | null;
   readonly isPlaying: boolean;
+  readonly isBuffering: boolean;
+  readonly playbackFailure: PlaybackFailure | null;
   readonly queueTracks: readonly Track[];
   readonly currentTime: number;
   readonly duration: number;
@@ -132,6 +135,8 @@ export function usePlayerControls(
   return {
     currentTrack: sharedPlayer.currentTrack,
     isPlaying: sharedPlayer.isPlaying,
+    isBuffering: sharedPlayer.isBuffering,
+    playbackFailure: sharedPlayer.playbackFailure,
     queueTracks: sharedPlayer.queueTracks,
     hasNext: sharedPlayer.hasNext,
     hasPrevious: sharedPlayer.hasPrevious,

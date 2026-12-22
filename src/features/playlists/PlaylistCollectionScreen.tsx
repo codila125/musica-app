@@ -97,6 +97,8 @@ export function PlaylistCollectionScreen({
   const {
     currentTrack,
     isPlaying,
+    isBuffering,
+    playbackFailure,
     queueTracks,
     playbackMode,
     hasNext,
@@ -329,6 +331,8 @@ export function PlaylistCollectionScreen({
         <PlayerBarController
           track={currentTrack}
           isPlaying={isPlaying}
+          isBuffering={isBuffering}
+          playbackFailure={playbackFailure}
           hasNext={hasNext}
           hasPrevious={hasPrevious}
           isLiked={source === null ? undefined : collections.favoriteIds.includes(currentTrack.id)}

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Alert } from 'react-native';
 
 import {
   downloadTrack,
@@ -16,6 +17,13 @@ type UseDownloads = {
   readonly download: (track: Track) => void;
   readonly remove: (track: Track) => void;
 };
+
+function alertDownloadFailure(track: Track, onRetry: () => void): void {
+  Alert.alert('Downloads', `Could not download “${track.title}”.`, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Try again', onPress: onRetry },
+  ]);
+}
 
 export function useDownloads(): UseDownloads {
   const downloadedTracks = useSyncExternalStore(
@@ -48,10 +56,12 @@ export function useDownloads(): UseDownloads {
       void downloadTrack(track)
         .catch((error: unknown) => {
           console.warn(`Failed to download track ${track.id}`, error);
+          return null;
         })
-        .finally(() => {
+        .then((uri) => {
           downloadingTrackIdsRef.current.delete(key);
           setDownloadingTrackIds((current) => current.filter((id) => id !== key));
+          if (uri === null) alertDownloadFailure(track, () => download(track));
         });
     },
     [isDownloaded],

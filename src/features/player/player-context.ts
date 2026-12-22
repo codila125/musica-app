@@ -1,4 +1,5 @@
 import { type Context, createContext, useContext } from 'react';
+import type { PlaybackFailure } from '@/lib/playback-failure';
 import type { Track } from '@/shared/types/track';
 import type { PlayerSourceKey } from './hooks/use-queue-registry';
 import type { PlaybackMode } from './player.service';
@@ -6,6 +7,9 @@ import type { PlaybackMode } from './player.service';
 type SharedPlayer = {
   readonly currentTrack: Track | null;
   readonly isPlaying: boolean;
+  readonly isBuffering: boolean;
+  /** Why the current track stopped; playing it again retries it. */
+  readonly playbackFailure: PlaybackFailure | null;
   readonly currentTime: number;
   readonly duration: number;
   readonly queueTracks: readonly Track[];
