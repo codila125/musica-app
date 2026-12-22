@@ -19,6 +19,8 @@ const MAX_PANEL_HEIGHT = 400;
 const AUTO_SCROLL_EDGE_SIZE = 56;
 const MAX_AUTO_SCROLL_SPEED = 420;
 const MAX_AUTO_SCROLL_FRAME_MS = 32;
+/** How long the panel stays where the listener scrolled it before following again. */
+const FOLLOW_PAUSE_MS = 4000;
 
 export function scrollPanelHeight(contentHeight: number): number {
   if (!Number.isFinite(contentHeight) || contentHeight <= 0) {
@@ -58,6 +60,8 @@ type ScrollPanelProps = {
   readonly scrollEnabled?: boolean;
   readonly dragPositionY?: number | null;
   readonly onAutoScroll?: (offsetDelta: number) => void;
+  /** A height within the content to keep centred, such as the line being sung. */
+  readonly followedOffset?: number | null;
   readonly children?: ReactNode;
   readonly list?: Pick<
     FlatListProps<Track>,
@@ -74,6 +78,7 @@ export function ScrollPanel({
   scrollEnabled = true,
   dragPositionY = null,
   onAutoScroll,
+  followedOffset = null,
   children,
   list,
 }: ScrollPanelProps): ReactElement {
@@ -87,6 +92,7 @@ export function ScrollPanel({
   const contentHeightRef = useRef(0);
   const scrollOffsetRef = useRef(0);
   const dragPositionYRef = useRef(dragPositionY);
+  const lastTouchedAtRef = useRef(0);
   const isDragging = dragPositionY !== null;
   dragPositionYRef.current = dragPositionY;
 
@@ -107,6 +113,17 @@ export function ScrollPanel({
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>): void => {
     scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
   }, []);
+
+  const handleTouchScroll = useCallback((): void => {
+    lastTouchedAtRef.current = Date.now();
+  }, []);
+
+  useEffect(() => {
+    if (followedOffset === null) return;
+    if (Date.now() - lastTouchedAtRef.current < FOLLOW_PAUSE_MS) return;
+    const top = Math.max(0, followedOffset - scrollPanelHeight(contentHeight) / 2);
+    scrollViewRef.current?.scrollTo({ y: top, animated: true });
+  }, [contentHeight, followedOffset]);
 
   useEffect(() => {
     if (!isDragging) return;
@@ -183,6 +200,8 @@ export function ScrollPanel({
           contentContainerStyle={styles.content}
           onContentSizeChange={handleContentSizeChange}
           onScroll={handleScroll}
+          onScrollBeginDrag={handleTouchScroll}
+          onScrollEndDrag={handleTouchScroll}
           scrollEventThrottle={16}
         >
           {children}

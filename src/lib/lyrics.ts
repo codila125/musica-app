@@ -1,4 +1,5 @@
 import type { Track } from '@/shared/types/track';
+import { formatLrcLine } from './lrc';
 import { readCachedLyrics } from './lyrics-cache';
 import { loadOnlineLyricsEnabled } from './online-lyrics-preference';
 
@@ -11,7 +12,8 @@ const DURATION_TOLERANCE_SECONDS = 2;
 const NOT_FOUND_STATUS = 404;
 const SUBSONIC_NOT_FOUND_CODE = 70;
 const ARTIST_SEPARATOR = /\s*(?:,|;|&|\b(?:feat\.?|ft\.?|featuring)\b)\s*/i;
-const LRC_TIMESTAMPS = /^(?:\[\d+:\d+(?:\.\d+)?\]\s*)+/;
+// Jellyfin counts time in 100-nanosecond ticks.
+const TICKS_PER_MILLISECOND = 10_000;
 
 type PayloadRequest = {
   readonly timeoutMs: number;
@@ -42,8 +44,11 @@ function jellyfinLyrics(record: Record<string, unknown>): string | null {
   if (!Array.isArray(record.Lyrics)) return null;
   return joinLines(
     record.Lyrics.map((line: unknown) => {
-      const text = asRecord(line)?.Text;
-      return typeof text === 'string' ? text : '';
+      const { Text: words, Start: startTicks } = asRecord(line) ?? {};
+      const text = typeof words === 'string' ? words : '';
+      return typeof startTicks === 'number'
+        ? formatLrcLine(startTicks / TICKS_PER_MILLISECOND, text)
+        : text;
     }),
   );
 }
@@ -152,13 +157,13 @@ function isMatchingLrclibRecord(record: Record<string, unknown>, track: Track): 
   );
 }
 
-function lrclibLyrics(record: Record<string, unknown>): string | null {
-  const plainLyrics = nonEmptyText(record.plainLyrics);
-  if (plainLyrics !== null) return plainLyrics;
-
-  const syncedLyrics = nonEmptyText(record.syncedLyrics);
-  if (syncedLyrics === null) return null;
-  return joinLines(syncedLyrics.split('\n').map((line) => line.replace(LRC_TIMESTAMPS, '')));
+/** Lyrics that can follow the song, from any match, before the first plain ones. */
+function lrclibLyrics(records: readonly Record<string, unknown>[]): string | null {
+  const texts = [
+    ...records.map((record) => nonEmptyText(record.syncedLyrics)),
+    ...records.map((record) => nonEmptyText(record.plainLyrics)),
+  ];
+  return texts.find((text) => text !== null) ?? null;
 }
 
 async function fetchLrclibLyrics(track: Track, signal: AbortSignal): Promise<string | null> {
@@ -170,10 +175,12 @@ async function fetchLrclibLyrics(track: Track, signal: AbortSignal): Promise<str
   });
   if (!Array.isArray(payload)) return null;
 
-  const match = payload
-    .map(asRecord)
-    .find((record) => record !== null && isMatchingLrclibRecord(record, track));
-  return match ? lrclibLyrics(match) : null;
+  return lrclibLyrics(
+    payload
+      .map(asRecord)
+      .filter((record) => record !== null)
+      .filter((record) => isMatchingLrclibRecord(record, track)),
+  );
 }
 
 async function loadLyricsForTrack(track: Track, signal: AbortSignal): Promise<string | null> {
