@@ -5,6 +5,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CacheSetting } from '@/features/settings/components/CacheSetting';
 import { LocalMusicSourceSetting } from '@/features/settings/components/LocalMusicSourceSetting';
 import { NormalizationSetting } from '@/features/settings/components/NormalizationSetting';
+import { OnlineLyricsSetting } from '@/features/settings/components/OnlineLyricsSetting';
 import { PrefetchSetting } from '@/features/settings/components/PrefetchSetting';
 import { RemoteSourceSettings } from '@/features/settings/components/RemoteSourceSettings';
 import { ThemeSetting } from '@/features/settings/components/ThemeSetting';
@@ -37,6 +38,7 @@ export default function SettingsScreen(): ReactElement {
           <CacheSetting />
           <PrefetchSetting />
           <NormalizationSetting />
+          <OnlineLyricsSetting />
           <RemoteSourceSettings isFocused={isFocused} selection={sourceSelection} />
           <UsageSharingSetting />
         </ScrollView>

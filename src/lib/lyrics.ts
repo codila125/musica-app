@@ -1,5 +1,6 @@
 import type { Track } from '@/shared/types/track';
 import { readCachedLyrics } from './lyrics-cache';
+import { loadOnlineLyricsEnabled } from './online-lyrics-preference';
 
 const LRCLIB_SEARCH_ENDPOINT = 'https://lrclib.net/api/search';
 const LRCLIB_CLIENT = 'Musica/1.0.0';
@@ -181,6 +182,7 @@ async function loadLyricsForTrack(track: Track, signal: AbortSignal): Promise<st
     if (serverLyrics !== null) return serverLyrics;
   }
   if (nonEmptyText(track.title) === null) return null;
+  if (!(await loadOnlineLyricsEnabled())) return null;
   return fetchLrclibLyrics(track, signal);
 }
 

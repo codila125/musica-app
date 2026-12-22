@@ -1,5 +1,11 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import type { Track } from '@/shared/types/track';
+import {
+  hasCredentials,
+  restoreCredentials,
+  saveCredentials,
+  withoutCredentials,
+} from './download-credentials';
 import { trackStorageKey } from './track-storage-key';
 
 const CACHE_DIRECTORY_NAME = 'tracks';
@@ -67,6 +73,15 @@ function isTrack(value: unknown): value is Track {
   );
 }
 
+/** Builds up to 1.1.0 saved logins in the manifest; a failed cleanup is retried on the next read. */
+function cleanDownloadedManifest(tracks: readonly Track[]): void {
+  try {
+    writeDownloadedManifest(tracks);
+  } catch (error) {
+    console.warn('Failed to clean the downloads file', error);
+  }
+}
+
 export function readDownloadedTracks(): readonly Track[] {
   const manifest = downloadManifest();
   if (!manifest.exists) return [];
@@ -74,15 +89,19 @@ export function readDownloadedTracks(): readonly Track[] {
   try {
     const parsed: unknown = JSON.parse(manifest.textSync());
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isTrack).filter((track) => downloadedFileFor(track).exists);
+    const tracks = parsed.filter(isTrack);
+    if (tracks.some(hasCredentials)) cleanDownloadedManifest(tracks);
+    return restoreCredentials(tracks.filter((track) => downloadedFileFor(track).exists));
   } catch (error) {
     console.warn('Failed to read offline downloads', error);
     return [];
   }
 }
 
+/** Saves `tracks` to a plain file, with their logins kept in secure storage instead. */
 export function writeDownloadedManifest(tracks: readonly Track[]): void {
+  saveCredentials(tracks);
   const manifest = downloadManifest();
   if (!manifest.exists) manifest.create({ intermediates: true });
-  manifest.write(JSON.stringify(tracks));
+  manifest.write(JSON.stringify(tracks.map(withoutCredentials)));
 }
