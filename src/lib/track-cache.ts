@@ -1,6 +1,7 @@
 import { File } from 'expo-file-system';
 import { AppState } from 'react-native';
 import type { Track } from '@/shared/types/track';
+import { getCacheLimitBytes, MAX_CACHE_LIMIT_BYTES } from './cache-limit-preference';
 import { fetchLyricsForTrack } from './lyrics';
 import {
   cacheDirectory,
@@ -16,7 +17,6 @@ import {
 import { trackStorageKey } from './track-storage-key';
 import { scheduleTrackTransfer } from './track-transfers';
 
-const MAX_CACHE_BYTES = 64 * 1024 * 1024;
 const cacheAccessTimes = new Map<string, number>();
 const inFlightCacheDownloads = new Map<string, Promise<string | null>>();
 const adoptedCacheDownloads = new Set<string>();
@@ -299,7 +299,7 @@ export function removeDownloadedTrack(track: Track): void {
   if (wasDownloaded || remaining.length !== tracks.length) notifyDownloadedTracksChanged();
 }
 
-/** Retains recent audio up to the byte budget, protecting active files and transfers. */
+/** Retains recent audio up to the chosen cache size, protecting active files and transfers. */
 export function pruneCache(keepTracks: readonly Track[]): void {
   const now = Date.now();
   for (const track of keepTracks) cacheAccessTimes.set(fileNameFor(track), now);
@@ -321,6 +321,7 @@ export function pruneCache(keepTracks: readonly Track[]): void {
       (cacheAccessTimes.get(left.name) ?? left.modificationTime ?? 0) -
       (cacheAccessTimes.get(right.name) ?? right.modificationTime ?? 0),
   );
+  const limitBytes = getCacheLimitBytes() ?? MAX_CACHE_LIMIT_BYTES;
   let didDelete = false;
   for (const file of files.filter((file) => file.name.endsWith('.part'))) {
     if (protectedNames.has(file.name)) continue;
@@ -328,7 +329,7 @@ export function pruneCache(keepTracks: readonly Track[]): void {
     didDelete = true;
   }
   for (const file of complete) {
-    if (totalBytes <= MAX_CACHE_BYTES) break;
+    if (totalBytes <= limitBytes) break;
     if (protectedNames.has(file.name)) continue;
     totalBytes -= file.size ?? 0;
     file.delete();

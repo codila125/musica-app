@@ -7,6 +7,12 @@ import {
   subscribeToPrefetchPreference,
 } from '@/features/player/prefetch-preferences';
 import { EMPTY_TRACKS } from '@/features/player/queue.service';
+import {
+  DEFAULT_CACHE_LIMIT_BYTES,
+  getCacheLimitBytes,
+  loadCacheLimit,
+  subscribeToCacheLimit,
+} from '@/lib/cache-limit-preference';
 import { createTrackPrefetcher } from '@/lib/track-prefetch';
 import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
@@ -32,11 +38,19 @@ export function usePlayerPrefetch({
     getPrefetchEnabled,
     getPrefetchEnabled,
   );
+  const cacheLimitBytes = useSyncExternalStore(
+    subscribeToCacheLimit,
+    getCacheLimitBytes,
+    getCacheLimitBytes,
+  );
   const prefetcher = useMemo(() => createTrackPrefetcher(), []);
 
   useEffect(() => {
     void loadPrefetchEnabled().catch((error: unknown) =>
       console.warn('Failed to load prefetch preference', error),
+    );
+    void loadCacheLimit().catch((error: unknown) =>
+      console.warn('Failed to load cache size', error),
     );
   }, []);
 
@@ -46,10 +60,20 @@ export function usePlayerPrefetch({
           count: PREFETCH_COUNT,
           playbackMode,
           isAllowed: isPrefetchEnabled && isPrefetchNetwork,
+          cacheLimitBytes: cacheLimitBytes ?? DEFAULT_CACHE_LIMIT_BYTES,
         })
       : EMPTY_TRACKS;
+    // Also trims the cache, so a smaller size takes effect as soon as it is chosen.
     prefetcher.update(currentTrack, ahead);
-  }, [currentTrack, isPrefetchEnabled, isPrefetchNetwork, playbackMode, prefetcher, queue]);
+  }, [
+    cacheLimitBytes,
+    currentTrack,
+    isPrefetchEnabled,
+    isPrefetchNetwork,
+    playbackMode,
+    prefetcher,
+    queue,
+  ]);
 
   useEffect(() => () => prefetcher.stop(), [prefetcher]);
 }
