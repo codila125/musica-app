@@ -1,156 +1,107 @@
 import { memo, type NamedExoticComponent, type ReactElement, useCallback } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
-import {
-  TrackActionMenu,
-  type TrackMenuAction,
-} from '@/features/offline/components/TrackActionMenu';
-import type { TrackDownloadActions } from '@/features/offline/offline.types';
-import { ListSeparator } from '@/shared/components/ListSeparator';
-import { ThemedText } from '@/shared/components/ThemedText';
-import { TrackArtwork } from '@/shared/components/TrackArtwork';
-import { Spacing } from '@/shared/theme';
+import { type TrackRowHandlers, useTrackRows } from '@/features/home/hooks/use-track-rows';
+import { ListMessage } from '@/shared/components/ListMessage';
+import { Spinner } from '@/shared/components/Spinner';
+import { useDock } from '@/shared/layout/dock';
+import { ROWS_PER_BATCH } from '@/shared/layout/list-batches';
+import { useWindowLayout } from '@/shared/layout/use-window-layout';
 import type { Track } from '@/shared/types/track';
-import { formatDuration } from '@/shared/utils/format-duration';
 
-type TrackListProps = {
+import { ArrivingRow } from './ArrivingRow';
+
+/** Enough to fill a tall phone at once. */
+const INITIAL_ROWS = 12;
+const LIST_END_GAP = 16;
+
+type TrackListProps = TrackRowHandlers & {
   readonly tracks: readonly Track[];
-  readonly currentTrackId: string | null;
   readonly isLoadingMore: boolean;
   readonly hasMore: boolean;
-  readonly contentPaddingTop: number;
   readonly onLoadMore?: () => void;
-  readonly onTrackPress: (track: Track) => void;
-  readonly onPlayNext?: (track: Track) => void;
-  readonly downloadActions?: TrackDownloadActions;
-  readonly getTrackActions?: (track: Track) => readonly TrackMenuAction[];
+  /** Numbers the songs of one album instead of showing covers, in one column at every size. */
+  readonly isNumbered?: boolean;
+  /** Keeps one column at every size, for songs whose order matters. */
+  readonly isOneColumn?: boolean;
+  /** Milliseconds since the first screenful began to arrive; without it the songs are simply there. */
+  readonly arrival?: SharedValue<number>;
+  /** Scrolls away with the songs, such as a title and its buttons. */
+  readonly ListHeaderComponent?: ReactElement;
+  /** Said when there are no songs. */
+  readonly ListEmptyComponent?: ReactElement;
 };
 
-/** What a track row needs to play, highlight and offer actions for its track. */
-export type TrackRowHandlers = Pick<
-  TrackListProps,
-  'currentTrackId' | 'onTrackPress' | 'onPlayNext' | 'downloadActions' | 'getTrackActions'
->;
-
-const TrackRow = memo(function TrackRow({
-  track,
-  isCurrent,
-  onTrackPress,
-  onPlayNext,
-  downloadActions,
-  additionalActions,
-}: {
-  readonly track: Track;
-  readonly isCurrent: boolean;
-  readonly onTrackPress: (track: Track) => void;
-  readonly onPlayNext?: (track: Track) => void;
-  readonly downloadActions?: TrackDownloadActions;
-  readonly additionalActions?: readonly TrackMenuAction[];
-}) {
-  return (
-    <View style={[styles.row, isCurrent && styles.rowCurrent]}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => onTrackPress(track)}
-        style={styles.rowContent}
-      >
-        <TrackArtwork track={track} />
-        <ThemedText type="smallBold" numberOfLines={1} style={styles.rowTitle}>
-          {track.title}
-        </ThemedText>
-        {track.format ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {track.format}
-          </ThemedText>
-        ) : null}
-        <ThemedText type="small" themeColor="textSecondary">
-          {formatDuration(track.durationMs)}
-        </ThemedText>
-      </Pressable>
-      {downloadActions || onPlayNext || (additionalActions?.length ?? 0) > 0 ? (
-        <TrackActionMenu
-          track={track}
-          downloadActions={downloadActions}
-          onPlayNext={onPlayNext}
-          additionalActions={additionalActions}
-        />
-      ) : null}
-    </View>
-  );
-});
-
-/** A track row that highlights the playing track and offers "Play next" for the others. */
-export function TrackListRow({
-  track,
-  currentTrackId,
-  onTrackPress,
-  onPlayNext,
-  downloadActions,
-  getTrackActions,
-}: TrackRowHandlers & { readonly track: Track }): ReactElement {
-  const isCurrent = track.id === currentTrackId;
-  const canPlayNext = currentTrackId !== null && !isCurrent;
-  return (
-    <TrackRow
-      track={track}
-      isCurrent={isCurrent}
-      onTrackPress={onTrackPress}
-      onPlayNext={canPlayNext ? onPlayNext : undefined}
-      downloadActions={downloadActions}
-      additionalActions={getTrackActions?.(track)}
-    />
-  );
-}
-
+/** Songs in one column, or two on a large screen, with one menu for all of them. */
 export const TrackList: NamedExoticComponent<TrackListProps> = memo(function TrackList({
   tracks,
-  currentTrackId,
   isLoadingMore,
   hasMore,
-  contentPaddingTop,
   onLoadMore,
-  onTrackPress,
-  onPlayNext,
-  downloadActions,
-  getTrackActions,
+  isNumbered = false,
+  isOneColumn = isNumbered,
+  arrival,
+  ListHeaderComponent,
+  ListEmptyComponent = (
+    <ListMessage title="No songs here" message="Songs will show up here when there are some." />
+  ),
+  ...handlers
 }: TrackListProps) {
+  const dock = useDock();
+  const windowLayout = useWindowLayout();
+  const trackColumns = isOneColumn ? 1 : windowLayout.trackColumns;
+  const { renderTrackRow, menu } = useTrackRows(handlers);
   const renderItem = useCallback(
-    ({ item }: { readonly item: Track }) => (
-      <TrackListRow
-        track={item}
-        currentTrackId={currentTrackId}
-        onTrackPress={onTrackPress}
-        onPlayNext={onPlayNext}
-        downloadActions={downloadActions}
-        getTrackActions={getTrackActions}
-      />
-    ),
-    [currentTrackId, downloadActions, getTrackActions, onPlayNext, onTrackPress],
+    ({ item, index }: { readonly item: Track; readonly index: number }) => {
+      const songRow = renderTrackRow(item, isNumbered ? index + 1 : undefined);
+      const row =
+        arrival && index < INITIAL_ROWS ? (
+          <ArrivingRow index={index} arrival={arrival}>
+            {songRow}
+          </ArrivingRow>
+        ) : (
+          songRow
+        );
+      return trackColumns === 1 ? (
+        row
+      ) : (
+        <View style={{ width: `${100 / trackColumns}%` }}>{row}</View>
+      );
+    },
+    [arrival, isNumbered, renderTrackRow, trackColumns],
   );
 
   return (
-    <FlatList
-      style={styles.list}
-      contentContainerStyle={{
-        flexGrow: tracks.length === 0 ? 1 : 0,
-        paddingTop: contentPaddingTop,
-        paddingHorizontal: Spacing.three,
-      }}
-      data={tracks}
-      keyExtractor={(track) => track.playlistEntryId ?? track.id}
-      renderItem={renderItem}
-      initialNumToRender={8}
-      windowSize={11}
-      ItemSeparatorComponent={ListSeparator}
-      onEndReached={hasMore && onLoadMore ? onLoadMore : undefined}
-      onEndReachedThreshold={0.5}
-      ListEmptyComponent={
-        <View testID="empty-track-list" style={styles.emptyState}>
-          <ThemedText type="small">No tracks found</ThemedText>
-        </View>
-      }
-      ListFooterComponent={isLoadingMore ? <ActivityIndicator style={styles.footer} /> : undefined}
-    />
+    <>
+      <FlatList
+        // A list can't change its number of columns once it is on screen.
+        key={`columns-${trackColumns}`}
+        numColumns={trackColumns}
+        style={styles.list}
+        contentContainerStyle={{ paddingBottom: dock.nav + dock.player + LIST_END_GAP }}
+        data={tracks}
+        keyExtractor={(track) => track.playlistEntryId ?? track.id}
+        renderItem={renderItem}
+        initialNumToRender={INITIAL_ROWS}
+        maxToRenderPerBatch={ROWS_PER_BATCH}
+        windowSize={5}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        onEndReached={hasMore && onLoadMore ? onLoadMore : undefined}
+        onEndReachedThreshold={0.5}
+        ListHeaderComponent={ListHeaderComponent}
+        ListEmptyComponent={ListEmptyComponent}
+        ListFooterComponent={
+          isLoadingMore ? (
+            <View style={styles.footer}>
+              <Spinner size={34} />
+            </View>
+          ) : undefined
+        }
+      />
+      {menu}
+    </>
   );
 });
 
@@ -158,31 +109,8 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: Spacing.three,
-  },
-  rowContent: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-  },
-  rowCurrent: {
-    opacity: 0.6,
-  },
-  rowTitle: {
-    flex: 1,
-  },
   footer: {
-    paddingVertical: Spacing.three,
+    alignItems: 'center',
+    padding: 16,
   },
 });

@@ -79,6 +79,22 @@ describe('parseLyricsResponse', () => {
     expect(lyrics).toBe('Verse one\n\nVerse two');
   });
 
+  it('keeps the timings of synced Jellyfin lyrics', () => {
+    // Given Jellyfin lyrics whose lines carry start times in 100-nanosecond ticks
+    const payload = {
+      Lyrics: [
+        { Text: 'First line', Start: 15_000_000 },
+        { Text: 'Second line', Start: 620_000_000 },
+      ],
+    };
+
+    // When the lyrics response is parsed
+    const lyrics = parseLyricsResponse(payload);
+
+    // Then each line keeps the moment it is sung
+    expect(lyrics).toBe('[00:01.500] First line\n[01:02.000] Second line');
+  });
+
   it('reads the plain value from a Subsonic lyrics response', () => {
     // Given a Subsonic lyrics response
     const payload = {
@@ -296,25 +312,21 @@ describe('fetchLyricsForTrack', () => {
     expect(lyrics).toBeNull();
   });
 
-  it('strips timestamps from LRCLIB lyrics that are only synced', async () => {
-    // Given an LRCLIB match with synced lyrics and no plain lyrics
+  it('prefers LRCLIB lyrics that carry timings', async () => {
+    // Given two LRCLIB matches where only the second is synced
+    const match = { trackName: 'Track One', artistName: 'Artist One', duration: 181 };
     stubFetch([
       jsonResponse([
-        {
-          trackName: 'Track One',
-          artistName: 'Artist One',
-          duration: 181,
-          plainLyrics: null,
-          syncedLyrics: '[00:01.00] First line\n[00:02.50]\n[00:03.10][00:09.00] Chorus',
-        },
+        { ...match, plainLyrics: 'First line', syncedLyrics: null },
+        { ...match, plainLyrics: 'First line', syncedLyrics: '[00:01.00] First line' },
       ]),
     ]);
 
     // When lyrics are fetched for the track
     const lyrics = await fetchLyricsForTrack(makeTrack());
 
-    // Then the player gets readable text without timing tags
-    expect(lyrics).toBe('First line\n\nChorus');
+    // Then the timings are kept for the player to follow
+    expect(lyrics).toBe('[00:01.00] First line');
   });
 
   it('uses LRCLIB title search without artist metadata', async () => {

@@ -1,6 +1,7 @@
-import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
+import { dockPlayer } from '@/features/player/player-dock.store';
 import { PlayerProvider } from '@/features/player/player-provider';
 import {
   type AudioPlaylistStatus,
@@ -10,6 +11,7 @@ import {
 import * as trackArtwork from '@/shared/components/TrackArtwork';
 import type { Track } from '@/shared/types/track';
 import { PlayerBarController } from './PlayerBarController';
+import { PlayerDock } from './PlayerDock';
 
 const TRACK: Track = {
   id: 'track-1',
@@ -36,19 +38,20 @@ beforeEach(() => {
   artworkSpy.mockClear();
 });
 
+afterEach(() => act(() => dockPlayer(null)));
+
 afterAll(() => {
   audioSpies.restore();
   artworkSpy.mockRestore();
 });
 
-describe('PlayerBarController', () => {
-  it('reads playback progress from the player provider', () => {
-    // Given a player provider and a current track
-
-    // When the connected player bar renders
+/** A screen that plays something, beside the player it hands its controls to. */
+async function renderScreen(overrides: Partial<ComponentProps<typeof PlayerBarController>> = {}) {
+  await act(async () => {
     render(
       <PlayerProvider>
         <PlayerBarController
+          isFocused
           track={TRACK}
           isPlaying={false}
           hasNext={false}
@@ -57,39 +60,51 @@ describe('PlayerBarController', () => {
           onPressPlayPause={() => {}}
           onPressNext={() => {}}
           onPressPrevious={() => {}}
+          {...overrides}
         />
+        <PlayerDock />
       </PlayerProvider>,
     );
+  });
+}
 
-    // Then it displays the provider's current progress and duration
+describe('PlayerBarController', () => {
+  it('leaves the player alone while its screen is not in view', async () => {
+    // Given a screen behind another one
+
+    // When it renders
+    await renderScreen({ isFocused: false });
+
+    // Then no player is shown for it
+    expect(screen.queryByText('Track One')).toBeNull();
+  });
+
+  it('reads playback progress from the player provider', async () => {
+    // Given a screen whose song is playing
+    await renderScreen();
+
+    // When the player opens
+    fireEvent.click(screen.getByLabelText('Open player'));
+
+    // Then it shows the provider's current progress and duration
     expect(screen.getByText('0:12')).toBeTruthy();
     expect(screen.getByText('1:05')).toBeTruthy();
   });
 
-  it('keeps the open queue from rerendering on progress updates', () => {
-    // Given a player with its Up Next panel open
+  it('keeps the open queue from rerendering on progress updates', async () => {
+    // Given the full player with its queue open
     let publishStatus: (status: AudioPlaylistStatus) => void = () => {};
     useAudioPlaylistStatusSpy.mockImplementation(() => {
       const [status, setStatus] = useState(STATUS);
       publishStatus = setStatus;
       return status;
     });
-    render(
-      <PlayerProvider>
-        <PlayerBarController
-          track={TRACK}
-          isPlaying={false}
-          hasNext
-          hasPrevious={false}
-          queueTracks={[TRACK, NEXT_TRACK]}
-          onSeek={() => {}}
-          onPressPlayPause={() => {}}
-          onPressNext={() => {}}
-          onPressPrevious={() => {}}
-          onSelectQueueTrack={() => {}}
-        />
-      </PlayerProvider>,
-    );
+    await renderScreen({
+      hasNext: true,
+      queueTracks: [TRACK, NEXT_TRACK],
+      onSelectQueueTrack: () => {},
+    });
+    fireEvent.click(screen.getByLabelText('Open player'));
     fireEvent.click(screen.getByLabelText('Open Up Next'));
     const initialArtworkRenderCount = artworkSpy.mock.calls.length;
 

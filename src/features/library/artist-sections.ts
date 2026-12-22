@@ -1,14 +1,15 @@
-import type { ArtistDetail } from '@/shared/types/library-browse';
+import type { AlbumSummary, ArtistDetail } from '@/shared/types/library-browse';
 import type { Track } from '@/shared/types/track';
 
 import { type BrowseRow, toAlbumRow } from './browse-rows';
 
-/** How many albums and tracks an artist page shows before "Show all". */
+/** How many items of a section an artist page shows before "Show all". */
 export const ARTIST_PREVIEW_SIZE = 5;
 
 export const ArtistSection = {
+  Songs: 'songs',
   Albums: 'albums',
-  Tracks: 'tracks',
+  AppearsOn: 'appears-on',
 } as const;
 
 export type ArtistSection = (typeof ArtistSection)[keyof typeof ArtistSection];
@@ -25,36 +26,41 @@ export type ArtistSectionData = {
   readonly hiddenCount: number;
 };
 
-type SectionSource = {
-  readonly key: ArtistSection;
-  readonly title: string;
-  readonly items: readonly ArtistListItem[];
-  readonly isExpanded: boolean;
+type ArtistSectionsOptions = {
+  readonly artistName: string;
+  readonly expanded: ReadonlySet<ArtistSection>;
 };
 
-function buildSection({ key, title, items, isExpanded }: SectionSource): ArtistSectionData {
-  const data = isExpanded ? items : items.slice(0, ARTIST_PREVIEW_SIZE);
-  return { key, title, data, hiddenCount: items.length - data.length };
+function toAlbumItem(album: AlbumSummary): ArtistListItem {
+  return { kind: 'album', row: toAlbumRow(album) };
 }
 
-/** The albums and tracks sections of an artist page, each previewed until expanded. */
+function toTrackItem(track: Track): ArtistListItem {
+  return { kind: 'track', track };
+}
+
+/** Whether the server credits the album to someone else than the artist. */
+function isByAnother(album: AlbumSummary, artistName: string): boolean {
+  if (album.artist === undefined || artistName === '') return false;
+  return album.artist.toLowerCase() !== artistName.toLowerCase();
+}
+
+/** An artist's songs, their albums and the others they appear on, each previewed until expanded. */
 export function buildArtistSections(
-  detail: ArtistDetail,
-  expanded: ReadonlySet<ArtistSection>,
+  { albums, tracks }: ArtistDetail,
+  { artistName, expanded }: ArtistSectionsOptions,
 ): readonly ArtistSectionData[] {
+  const ownAlbums = albums.filter((album) => !isByAnother(album, artistName));
+  const otherAlbums = albums.filter((album) => isByAnother(album, artistName));
   const sections = [
-    buildSection({
-      key: ArtistSection.Albums,
-      title: 'Albums',
-      items: detail.albums.map((album) => ({ kind: 'album', row: toAlbumRow(album) })),
-      isExpanded: expanded.has(ArtistSection.Albums),
-    }),
-    buildSection({
-      key: ArtistSection.Tracks,
-      title: 'Tracks',
-      items: detail.tracks.map((track) => ({ kind: 'track', track })),
-      isExpanded: expanded.has(ArtistSection.Tracks),
-    }),
+    { key: ArtistSection.Songs, title: 'Songs', items: tracks.map(toTrackItem) },
+    { key: ArtistSection.Albums, title: 'Albums', items: ownAlbums.map(toAlbumItem) },
+    { key: ArtistSection.AppearsOn, title: 'Appears on', items: otherAlbums.map(toAlbumItem) },
   ];
-  return sections.filter((section) => section.data.length > 0);
+  return sections
+    .filter(({ items }) => items.length > 0)
+    .map(({ key, title, items }) => {
+      const data = expanded.has(key) ? items : items.slice(0, ARTIST_PREVIEW_SIZE);
+      return { key, title, data, hiddenCount: items.length - data.length };
+    });
 }

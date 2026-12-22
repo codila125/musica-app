@@ -15,7 +15,7 @@ import * as shuffleModule from '@/shared/utils/shuffle';
 import { usePlayer } from './use-player';
 
 export type PlayerWindowHarness = {
-  /** The fake native playlist of the current test. */
+  /** The live fake native playlist; a new one replaces it after a playback error. */
   readonly fake: FakeAudioPlaylist;
   /** Publishes a native status reporting that the current item finished. */
   readonly finishTrack: () => void;
@@ -32,7 +32,15 @@ export function setupPlayerWindowHarness(): PlayerWindowHarness {
 
   beforeEach(() => {
     fake = makeFakeAudioPlaylist();
-    spies.useAudioPlaylist.mockImplementation(() => fake.playlist);
+    let updateInterval: number | undefined;
+    spies.useAudioPlaylist.mockImplementation((options) => {
+      // expo-audio builds a new native player whenever its creation options change.
+      if (updateInterval !== undefined && options?.updateInterval !== updateInterval) {
+        fake = makeFakeAudioPlaylist();
+      }
+      updateInterval = options?.updateInterval;
+      return fake.playlist;
+    });
     spies.useAudioPlaylistStatus.mockImplementation((): AudioPlaylistStatus => {
       const [status, setStatus] = useState(makeAudioPlaylistStatus);
       publishStatus = setStatus;
@@ -87,6 +95,23 @@ export function pinShuffleOrder(): ReturnType<typeof spyOn<typeof shuffleModule,
     shuffleSpy.mockRestore();
   });
   return shuffleSpy;
+}
+
+/** Moves the native playlist forward `count` times from its live index, as remote Next or auto-advance does. */
+export function moveNativeForward(harness: PlayerWindowHarness, count: number): void {
+  for (let move = 0; move < count; move += 1) {
+    act(() => harness.fake.moveNatively(harness.fake.playlist.currentIndex + 1));
+  }
+}
+
+/** Moves native forward one index per tick, starting after the current one. */
+export function advanceNatively(harness: PlayerWindowHarness, times: number): void {
+  for (let move = 1; move <= times; move += 1) act(() => harness.fake.moveNatively(move));
+}
+
+/** Presses the in-app Next control `count` times. */
+export function pressPlayNext(player: Pick<RenderedPlayer, 'result'>, count: number): void {
+  for (let press = 0; press < count; press += 1) act(() => player.result.current.playNext());
 }
 
 export async function cycleModeTo(

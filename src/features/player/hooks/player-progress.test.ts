@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { useState } from 'react';
 import { PlayerProvider } from '@/features/player/player-provider';
 import * as queueService from '@/features/player/queue.service';
@@ -9,6 +9,7 @@ import {
   makeAudioPlaylistStatus,
   spyOnAudioPlaylist,
 } from '@/lib/audio-playlist.test-support';
+import { renderHookAct } from '@/lib/react.test-support';
 import type { Track } from '@/shared/types/track';
 import { usePlayer } from './use-player';
 
@@ -21,7 +22,7 @@ afterEach(() => {
 });
 
 describe('player progress updates', () => {
-  it('does not rescan the queue when only the playback position changes', () => {
+  it('does not rescan the queue when only the playback position changes', async () => {
     // Given a playing track and a status source that publishes progress
     let publishStatus: (status: AudioPlaylistStatus) => void = () => {};
     const initialStatus = makeAudioPlaylistStatus({ playing: true });
@@ -33,7 +34,9 @@ describe('player progress updates', () => {
       },
     );
     const tracks = makeQueue(['current', 'next', 'last'], 'file:///');
-    const { result } = renderHook(() => usePlayer(tracks, 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer(tracks, 'local'), {
+      wrapper: PlayerProvider,
+    });
     act(() => result.current.toggleTrack(tracks[0] as Track));
     const scansBeforeProgress = stepQueueSpy.mock.calls.length;
 

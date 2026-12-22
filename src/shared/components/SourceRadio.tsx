@@ -1,67 +1,64 @@
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { useTheme } from '@/shared/hooks/use-theme';
-import { Spacing } from '@/shared/theme';
+import { PressScale } from '@/shared/motion/PressScale';
+
+import { Glyph } from './Glyph';
+import { TAP_SIZE } from './IconButton';
+import { Surface } from './Surface';
 import { ThemedText } from './ThemedText';
 
-export type SourceRadioProps = {
-  readonly label: string;
+export type SourceRadioSelection = {
   readonly selected: boolean;
   readonly disabled: boolean;
   readonly onPress: () => void;
 };
 
-export type SourceRadioSelection = Pick<SourceRadioProps, 'selected' | 'disabled' | 'onPress'>;
+type SourceRadioProps = SourceRadioSelection & {
+  /** The source, for screen readers; the row beside it shows the same name. */
+  readonly label: string;
+};
 
+/** The end of a music source's row: a check mark on the one in use, a way to switch on the others. */
 export function SourceRadio({
   label,
   selected,
   disabled,
   onPress,
 }: SourceRadioProps): ReactElement {
-  const theme = useTheme();
-  const color = disabled ? theme.textSecondary : theme.text;
-
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="radio"
       accessibilityLabel={label}
-      accessibilityState={{ checked: selected, disabled }}
       aria-checked={selected}
       aria-disabled={disabled}
       disabled={disabled}
       onPress={onPress}
-      style={styles.row}
     >
-      <View style={[styles.circle, { borderColor: color }]}>
-        {selected ? <View style={[styles.dot, { backgroundColor: color }]} /> : null}
+      <View style={styles.tapArea}>
+        {selected ? (
+          <Glyph name="check" color="selected" />
+        ) : (
+          <Surface material="raised" style={styles.pill}>
+            <ThemedText type="smallBold">Use</ThemedText>
+          </Surface>
+        )}
       </View>
-      <ThemedText type="smallBold" themeColor={disabled ? 'textSecondary' : undefined}>
-        {label}
-      </ThemedText>
-    </Pressable>
+    </PressScale>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  circle: {
-    width: 20,
-    height: 20,
-    borderWidth: 2,
-    borderRadius: 10,
-    alignItems: 'center',
+  tapArea: {
+    minWidth: TAP_SIZE,
+    height: TAP_SIZE,
+    alignItems: 'flex-end',
     justifyContent: 'center',
   },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  pill: {
+    height: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 18,
   },
 });

@@ -1,14 +1,11 @@
 import {
-  createContext,
   type PropsWithChildren,
   type ReactElement,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 
 import { usePlayReporting } from '@/features/play-reporting/hooks/use-play-reporting';
@@ -16,23 +13,22 @@ import { reportPlay } from '@/features/play-reporting/play-report.service';
 import { useSleepTimerEnforcement } from '@/features/sleep-timer/hooks/use-sleep-timer-enforcement';
 import { useAudioPlaylistController } from '@/lib/audio-playlist';
 import { cachedUri, markCachedTrackActive } from '@/lib/track-cache';
-import { createTrackPrefetcher } from '@/lib/track-prefetch';
-import { usePrefetchNetwork } from '@/lib/use-prefetch-network';
 import type { Track } from '@/shared/types/track';
 import { useLockScreenResync } from './hooks/use-lock-screen-resync';
 import { usePlaybackSession } from './hooks/use-playback-session';
 import { usePlaybackVolume } from './hooks/use-playback-volume';
+import { usePlayerPrefetch } from './hooks/use-player-prefetch';
 import { usePlaylistWindow } from './hooks/use-playlist-window';
 import { useQueueContinuation } from './hooks/use-queue-continuation';
 import { type PlayerSourceKey, useQueueRegistry } from './hooks/use-queue-registry';
-import { advanceFinishedTrack, nextPlaybackAction, type PlaybackMode } from './player.service';
-import { MAX_WINDOW_SIZE, type TrackNeighbours } from './playlist-window.service';
-import { tracksToPrefetch } from './prefetch.service';
+import { advanceFinishedTrack, nextPlaybackAction } from './player.service';
 import {
-  getPrefetchEnabled,
-  loadPrefetchEnabled,
-  subscribeToPrefetchPreference,
-} from './prefetch-preferences';
+  PlayerContext,
+  type PlayerControls,
+  type PlayerProgress,
+  PlayerProgressContext,
+} from './player-context';
+import { MAX_WINDOW_SIZE, type TrackNeighbours } from './playlist-window.service';
 import {
   EMPTY_TRACKS,
   hasNextTrack,
@@ -43,61 +39,11 @@ import {
   stepQueue,
 } from './queue.service';
 
-/** How many tracks ahead of the current one are downloaded in the background. */
-const PREFETCH_COUNT = 1;
-
+export { useSharedPlayerControls, useSharedPlayerProgress } from './player-context';
 export type { PlayerSourceKey };
 
-type SharedPlayer = {
-  readonly currentTrack: Track | null;
-  readonly isPlaying: boolean;
-  readonly currentTime: number;
-  readonly duration: number;
-  readonly queueTracks: readonly Track[];
-  readonly hasNext: boolean;
-  readonly hasPrevious: boolean;
-  readonly registerQueue: (
-    sourceKey: PlayerSourceKey,
-    tracks: readonly Track[],
-    playbackMode: PlaybackMode,
-  ) => void;
-  readonly releaseQueue: (sourceKey: PlayerSourceKey) => void;
-  readonly activateQueue: (sourceKey: PlayerSourceKey) => void;
-  readonly changeSource: (sourceKey: PlayerSourceKey) => void;
-  readonly seekTo: (seconds: number) => void;
-  readonly toggleCurrentTrack: () => void;
-  readonly toggleTrack: (track: Track, sourceKey: PlayerSourceKey) => void;
-  readonly playTrackNext: (track: Track, sourceKey: PlayerSourceKey) => void;
-  readonly removeQueueTrack: (track: Track, sourceKey: PlayerSourceKey) => void;
-  readonly reorderQueueTrack: (
-    track: Track,
-    targetIndex: number,
-    sourceKey: PlayerSourceKey,
-  ) => void;
-  readonly playNext: (sourceKey: PlayerSourceKey) => void;
-  readonly playPrevious: (sourceKey: PlayerSourceKey) => void;
-};
-
-type PlayerControls = Omit<SharedPlayer, 'currentTime' | 'duration'>;
-type PlayerProgress = Pick<SharedPlayer, 'currentTime' | 'duration'>;
-
-const PlayerContext = createContext<PlayerControls | null>(null);
-const PlayerProgressContext = createContext<PlayerProgress | null>(null);
-
 export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
-  const isPrefetchNetwork = usePrefetchNetwork();
-  const isPrefetchEnabled = useSyncExternalStore(
-    subscribeToPrefetchPreference,
-    getPrefetchEnabled,
-    getPrefetchEnabled,
-  );
-  useEffect(() => {
-    void loadPrefetchEnabled().catch((error: unknown) =>
-      console.warn('Failed to load prefetch preference', error),
-    );
-  }, []);
   const { playlist, status } = useAudioPlaylistController();
-  const prefetcher = useMemo(() => createTrackPrefetcher(), []);
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const currentTrackRef = useRef<Track | null>(null);
   const currentSourceKeyRef = useRef<PlayerSourceKey>(null);
@@ -259,9 +205,18 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [loadTrack, seekTo, setPlayingTrack],
   );
 
+  // Null unless playback failed, so normal progress never rebuilds the controls.
+  const failedAtSeconds = status.failure === null ? null : status.currentTime;
   const toggleCurrentTrack = useCallback((): void => {
     const currentTrack = currentTrackRef.current;
     if (currentTrack === null) return;
+
+    if (failedAtSeconds !== null) {
+      advancedFromRef.current = null;
+      restoreTrack(currentTrack, currentSourceKeyRef.current, failedAtSeconds);
+      playlist.play();
+      return;
+    }
 
     const action = nextPlaybackAction(
       { currentTrackId: currentTrack.id, isPlaying: status.isPlaying },
@@ -275,7 +230,7 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     markCachedTrackActive(cachedUri(currentTrack) ? currentTrack : null);
     advancedFromRef.current = null;
     playlist.play();
-  }, [playlist, status.isPlaying]);
+  }, [failedAtSeconds, playlist, restoreTrack, status.isPlaying]);
 
   const toggleTrack = useCallback(
     (track: Track, sourceKey: PlayerSourceKey): void => {
@@ -349,30 +304,14 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     status.didJustFinish,
   ]);
 
-  useEffect(() => {
-    const ahead = currentTrack
-      ? tracksToPrefetch(activeQueue, currentTrack.id, {
-          count: PREFETCH_COUNT,
-          playbackMode: activePlaybackMode,
-          isAllowed: isPrefetchEnabled && isPrefetchNetwork,
-        })
-      : EMPTY_TRACKS;
-    prefetcher.update(currentTrack, ahead);
-  }, [
-    activePlaybackMode,
-    activeQueue,
-    currentTrack,
-    isPrefetchEnabled,
-    isPrefetchNetwork,
-    prefetcher,
-  ]);
-
-  useEffect(() => () => prefetcher.stop(), [prefetcher]);
+  usePlayerPrefetch({ queue: activeQueue, currentTrack, playbackMode: activePlaybackMode });
 
   const controls = useMemo<PlayerControls>(
     () => ({
       currentTrack,
       isPlaying: status.isPlaying,
+      isBuffering: status.isBuffering,
+      playbackFailure: status.failure,
       queueTracks: activeQueue,
       hasNext,
       hasPrevious: stepQueue(activeQueue, currentTrack?.id ?? null, -1) !== null,
@@ -392,6 +331,8 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [
       currentTrack,
       status.isPlaying,
+      status.isBuffering,
+      status.failure,
       activeQueue,
       hasNext,
       registerQueue,
@@ -434,20 +375,4 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       <PlayerProgressContext.Provider value={progress}>{children}</PlayerProgressContext.Provider>
     </PlayerContext.Provider>
   );
-}
-
-export function useSharedPlayerControls(): PlayerControls {
-  const context = useContext(PlayerContext);
-  if (context === null) {
-    throw new Error('usePlayer must be used inside PlayerProvider');
-  }
-  return context;
-}
-
-export function useSharedPlayerProgress(): PlayerProgress {
-  const context = useContext(PlayerProgressContext);
-  if (context === null) {
-    throw new Error('usePlayerProgress must be used inside PlayerProvider');
-  }
-  return context;
 }

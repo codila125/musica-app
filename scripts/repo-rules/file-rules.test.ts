@@ -179,6 +179,20 @@ describe('findFileViolations', () => {
     ]);
   });
 
+  it('reports Given-When-Then comments that are out of order', () => {
+    // Given a test whose When comment comes before its Given comment
+    const body = '    // When it runs\n\n    // Given a thing\n\n    // Then it works';
+    const files = [makeFile('src/a.test.ts', makeTestBlock(body))];
+
+    // When the files are checked
+    const violations = findFileViolations(files);
+
+    // Then the out-of-order phases are reported
+    expect(violations).toEqual([
+      { path: 'src/a.test.ts:2', message: 'test comments must be ordered Given, When, Then' },
+    ]);
+  });
+
   it('checks the Given-When-Then comments of every test in a file', () => {
     // Given a file whose second test lacks a Then comment
     const content = [

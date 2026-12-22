@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { PlayerProvider } from '@/features/player/player-provider';
 import { makeQueue } from '@/features/player/test-helpers';
 import {
@@ -8,6 +8,7 @@ import {
   makeFakeAudioPlaylist,
   spyOnAudioPlaylist,
 } from '@/lib/audio-playlist.test-support';
+import { renderHookAct } from '@/lib/react.test-support';
 import type { Track } from '@/shared/types/track';
 import { usePlayer } from './use-player';
 
@@ -36,10 +37,12 @@ function lockScreenCalls(): readonly (readonly unknown[])[] {
 }
 
 describe('player lock screen', () => {
-  it('activates the lock screen with next/prev and no seek options', () => {
+  it('activates the lock screen with next/prev and no seek options', async () => {
     // Given a queue of tracks
     const tracks = makeQueue(['first', 'second']);
-    const { result } = renderHook(() => usePlayer(tracks, 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer(tracks, 'local'), {
+      wrapper: PlayerProvider,
+    });
 
     // When the first track starts playing
     act(() => result.current.toggleTrack(tracks[0] as Track));
@@ -50,10 +53,12 @@ describe('player lock screen', () => {
     ]);
   });
 
-  it('does not re-activate when an in-app skip fits the cached timeline', () => {
+  it('does not re-activate when an in-app skip fits the cached timeline', async () => {
     // Given the second of four tracks playing, so the window already holds the whole queue
     const tracks = makeQueue(['first', 'second', 'third', 'fourth']);
-    const { result } = renderHook(() => usePlayer(tracks, 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer(tracks, 'local'), {
+      wrapper: PlayerProvider,
+    });
     act(() => result.current.toggleTrack(tracks[1] as Track));
 
     // When the in-app Next button is pressed
@@ -66,10 +71,10 @@ describe('player lock screen', () => {
     ]);
   });
 
-  it('re-activates when tracks join a single-track source after its first play', () => {
+  it('re-activates when tracks join a single-track source after its first play', async () => {
     // Given the only track of a source playing, so the first session cached a one-item timeline
     const solo = makeTrack('solo');
-    const { result, rerender } = renderHook(({ tracks }) => usePlayer(tracks, 'local'), {
+    const { result, rerender } = await renderHookAct(({ tracks }) => usePlayer(tracks, 'local'), {
       wrapper: PlayerProvider,
       initialProps: { tracks: [solo] },
     });
@@ -87,13 +92,15 @@ describe('player lock screen', () => {
     expect(fake.lockScreenSession()?.timelineCount).toBe(fake.sources.length);
   });
 
-  it('refreshes the session position without a rebuild when native advances during playback', () => {
+  it('refreshes the session position without a rebuild when native advances during playback', async () => {
     // Given the first of three tracks playing
     spies.useAudioPlaylistStatus.mockImplementation(() =>
       makeAudioPlaylistStatus({ playing: true }),
     );
     const tracks = makeQueue(['first', 'second', 'third']);
-    const { result } = renderHook(() => usePlayer(tracks, 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer(tracks, 'local'), {
+      wrapper: PlayerProvider,
+    });
     act(() => result.current.toggleTrack(tracks[0] as Track));
     fake.calls.length = 0;
 
@@ -109,10 +116,12 @@ describe('player lock screen', () => {
     expect(fake.sessionBuildCount()).toBe(1);
   });
 
-  it('sends the artist for a track that has one', () => {
+  it('sends the artist for a track that has one', async () => {
     // Given a track with an artist
     const track: Track = { ...makeTrack('song'), artist: 'Band' };
-    const { result } = renderHook(() => usePlayer([track], 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer([track], 'local'), {
+      wrapper: PlayerProvider,
+    });
 
     // When it starts playing
     act(() => result.current.toggleTrack(track));
@@ -121,10 +130,12 @@ describe('player lock screen', () => {
     expect(lockScreenCalls()[0]?.[1]).toEqual({ title: 'song', artist: 'Band' });
   });
 
-  it('omits the artist for a track without one', () => {
+  it('omits the artist for a track without one', async () => {
     // Given a track without an artist
     const track = makeTrack('song');
-    const { result } = renderHook(() => usePlayer([track], 'local'), { wrapper: PlayerProvider });
+    const { result } = await renderHookAct(() => usePlayer([track], 'local'), {
+      wrapper: PlayerProvider,
+    });
 
     // When it starts playing
     act(() => result.current.toggleTrack(track));
@@ -133,11 +144,11 @@ describe('player lock screen', () => {
     expect(lockScreenCalls()[0]?.[1]).toEqual({ title: 'song' });
   });
 
-  it('updates the queue tracks when a source re-registers with a changed artist', () => {
+  it('updates the queue tracks when a source re-registers with a changed artist', async () => {
     // Given a source registered with a track whose artist later changes
     const track: Track = { ...makeTrack('song'), artist: 'Old Band' };
     const renamed: Track = { ...track, artist: 'New Band' };
-    const { result, rerender } = renderHook(({ tracks }) => usePlayer(tracks, 'local'), {
+    const { result, rerender } = await renderHookAct(({ tracks }) => usePlayer(tracks, 'local'), {
       wrapper: PlayerProvider,
       initialProps: { tracks: [track] },
     });
@@ -150,10 +161,10 @@ describe('player lock screen', () => {
     expect(result.current.queueTracks[0]?.artist).toBe('New Band');
   });
 
-  it('unloads and deactivates on a source change, and re-activates on the next play', () => {
+  it('unloads and deactivates on a source change, and re-activates on the next play', async () => {
     // Given a track playing from the local source
     const track = makeTrack('song');
-    const { result, rerender } = renderHook(
+    const { result, rerender } = await renderHookAct(
       ({ source }: { source: string }) => usePlayer([track], source),
       { initialProps: { source: 'local' }, wrapper: PlayerProvider },
     );

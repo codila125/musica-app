@@ -1,57 +1,43 @@
 import type { ReactElement, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 
-import { ThemedText } from '@/shared/components/ThemedText';
-import { ThemedView } from '@/shared/components/ThemedView';
-import { useTheme } from '@/shared/hooks/use-theme';
-import { Spacing } from '@/shared/theme';
+import { LoadingRows } from '@/shared/components/LoadingRows';
+import { MessagePage } from '@/shared/components/MessagePage';
 
 type ListLoadStateProps = {
   readonly isLoading: boolean;
   readonly error: string | null;
-  readonly contentPaddingTop: number;
   readonly onRetry: () => void;
   readonly children: ReactNode;
+  /** What failed, when it is not the whole library. */
+  readonly errorTitle?: string;
+  readonly errorMessage?: string;
+  /** Sits over the failure page, such as a back arrow. */
+  readonly errorHeader?: ReactNode;
 };
 
-/** A spinner while loading, the error with a retry button on failure, the list otherwise. */
+/**
+ * The shape of a list while it loads, a full page with a way to retry when it
+ * fails, the list otherwise. The failure fills the page, so leave out the
+ * page's own header while there is an error.
+ */
 export function ListLoadState({
   isLoading,
   error,
-  contentPaddingTop,
   onRetry,
   children,
+  errorTitle = 'Can’t load your library',
+  errorMessage = 'Check that your server is on and this phone is connected.',
+  errorHeader,
 }: ListLoadStateProps): ReactElement {
-  const theme = useTheme();
-  if (isLoading) return <ActivityIndicator style={{ marginTop: contentPaddingTop }} />;
+  if (isLoading) return <LoadingRows />;
   if (error === null) return <>{children}</>;
   return (
-    <ThemedView style={[styles.errorState, { paddingTop: contentPaddingTop }]}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {error}
-      </ThemedText>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onRetry}
-        style={[styles.retryButton, { backgroundColor: theme.backgroundSelected }]}
-      >
-        <ThemedText type="smallBold">Try again</ThemedText>
-      </Pressable>
-    </ThemedView>
+    <MessagePage
+      mood="failure"
+      title={errorTitle}
+      message={errorMessage}
+      action={{ label: 'Try again', onPress: onRetry }}
+      header={errorHeader}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  errorState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
-  },
-  retryButton: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.three,
-  },
-});

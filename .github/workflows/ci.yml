@@ -1,6 +1,7 @@
 name: ci
 
-# Pushes to main and preview run these checks through the deploy workflows.
+# Pushes to main and preview run these checks through deploy-production and
+# release-please; a manual deploy-preview runs them again before shipping.
 on:
   pull_request:
     branches: [main, preview]
@@ -95,7 +96,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          # A new branch or tag pushes with an all-zero "before"; check only the head commit then.
+          # A new branch or tag has an all-zero "before" and a manual run has none; check only the head commit then.
           if [ -z "${BASE//0/}" ]; then BASE="$HEAD~1"; fi
           bun run check:commits "$BASE..$HEAD"
 

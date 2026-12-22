@@ -1,6 +1,7 @@
 import { type Mock, spyOn } from 'bun:test';
 import type {
   AudioPlaylist,
+  AudioPlaylistEvents,
   AudioPlaylistLoopMode,
   AudioPlaylistStatus,
   AudioSource,
@@ -27,12 +28,15 @@ export type FakeAudioPlaylist = {
   readonly sources: string[];
   /** Simulates a native index change (remote control or auto-advance) and fires `trackChanged`. */
   readonly moveNatively: (index: number) => void;
+  /** Reports a playback error the way Android does; the native player then stays stopped for good. */
+  readonly failNatively: (code: number, status?: Partial<AudioPlaylistStatus>) => void;
   /** The controller's frozen view of the session, or null while the lock screen is inactive. */
   readonly lockScreenSession: () => FakeLockScreenSession | null;
   /** How many media sessions were built. Each rebuild drops the shade/lock-screen card. */
   readonly sessionBuildCount: () => number;
 };
 
+type StatusListener = (status: AudioPlaylistStatus) => void;
 type TrackChangedListener = (data: { previousIndex: number; currentIndex: number }) => void;
 
 function sourceUri(source: AudioSource): string {
@@ -46,6 +50,7 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
   const calls: FakeAudioPlaylistCall[] = [];
   const sources: string[] = [];
   const listeners = new Set<TrackChangedListener>();
+  const statusListeners = new Set<StatusListener>();
   let currentIndex = 0;
   let lockScreenSession: FakeLockScreenSession | null = null;
   let sessionBuildCount = 0;
@@ -115,11 +120,20 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
       record('updateLockScreenMetadata', metadata);
       if (lockScreenSession) lockScreenSession = { ...lockScreenSession, metadata, currentIndex };
     },
-    addListener: (eventName: string, listener: TrackChangedListener) => {
-      if (eventName === 'trackChanged') listeners.add(listener);
-      return { remove: () => listeners.delete(listener) };
+    addListener: <EventName extends keyof AudioPlaylistEvents>(
+      eventName: EventName,
+      listener: AudioPlaylistEvents[EventName],
+    ): { remove: () => boolean } => {
+      if (eventName === 'playlistStatusUpdate') {
+        const statusListener = listener as StatusListener;
+        statusListeners.add(statusListener);
+        return { remove: () => statusListeners.delete(statusListener) };
+      }
+      const trackListener = listener as TrackChangedListener;
+      if (eventName === 'trackChanged') listeners.add(trackListener);
+      return { remove: () => listeners.delete(trackListener) };
     },
-  };
+  } satisfies Partial<AudioPlaylist>;
 
   const moveNatively = (index: number): void => {
     // MediaControllerImplBase.mergePlayerInfo rejects an index-only update that lands outside
@@ -141,12 +155,22 @@ export function makeFakeAudioPlaylist(): FakeAudioPlaylist {
     for (const listener of listeners) listener({ previousIndex, currentIndex: index });
   };
 
+  const failNatively = (code: number, status: Partial<AudioPlaylistStatus> = {}): void => {
+    // expo-audio 58.0.12 sends `error` on Android but leaves it out of AudioPlaylistStatus.
+    const failed = {
+      ...makeAudioPlaylistStatus({ isLoaded: false, ...status }),
+      error: { message: 'Source error', code },
+    };
+    for (const listener of [...statusListeners]) listener(failed);
+  };
+
   // The fake implements only the surface the wrapper uses; the native class has many more members.
   return {
     playlist: fake as unknown as AudioPlaylist,
     calls,
     sources,
     moveNatively,
+    failNatively,
     lockScreenSession: () => lockScreenSession,
     sessionBuildCount: () => sessionBuildCount,
   };

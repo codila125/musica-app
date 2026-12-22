@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { silenceExpectedWarnings } from '@/lib/console.test-support';
 
 import { type PageLoader, usePagedList } from './use-paged-list';
+
+silenceExpectedWarnings();
 
 const PAGE_SIZE = 2;
 const LOAD_ERROR = 'Could not load.';
@@ -15,6 +18,16 @@ function renderList(loader: PageLoader<string> | null) {
     ({ load }: { load: PageLoader<string> | null }) =>
       usePagedList(load, { pageSize: PAGE_SIZE, errorMessage: LOAD_ERROR }),
     { initialProps: { load: loader } },
+  );
+}
+
+type KeyedList = { readonly load: PageLoader<string>; readonly listKey: string };
+
+function renderKeyedList(initialProps: KeyedList) {
+  return renderHook(
+    ({ load, listKey }: KeyedList) =>
+      usePagedList(load, { pageSize: PAGE_SIZE, errorMessage: LOAD_ERROR, listKey }),
+    { initialProps },
   );
 }
 
@@ -92,6 +105,46 @@ describe('usePagedList', () => {
     // Then the first request was aborted and its page is ignored
     expect(firstSignal?.aborted).toBe(true);
     await waitFor(() => expect(result.current.items).toEqual(['new']));
+  });
+
+  it('keeps showing a list while the same list is searched again', async () => {
+    // Given the results of a search
+    const { result, rerender } = renderKeyedList({ load: makeLoader(['a']), listKey: 'songs' });
+    await waitFor(() => expect(result.current.items).toEqual(['a']));
+
+    // When its search changes
+    rerender({ load: makeLoader(['b']), listKey: 'songs' });
+    const itemsWhileLoading = result.current.items;
+
+    // Then the old results give way to the new ones without a gap
+    expect(itemsWhileLoading).toEqual(['a']);
+    await waitFor(() => expect(result.current.items).toEqual(['b']));
+  });
+
+  it('clears the list at once when another list takes its place', async () => {
+    // Given one list
+    const { result, rerender } = renderKeyedList({ load: makeLoader(['a']), listKey: 'songs' });
+    await waitFor(() => expect(result.current.items).toEqual(['a']));
+
+    // When another is opened
+    rerender({ load: makeLoader(['b']), listKey: 'other' });
+
+    // Then nothing of the first stays behind
+    expect(result.current.items).toEqual([]);
+    await waitFor(() => expect(result.current.items).toEqual(['b']));
+  });
+
+  it('shows a failed search instead of the results before it', async () => {
+    // Given the results of a search
+    const { result, rerender } = renderKeyedList({ load: makeLoader(['a']), listKey: 'songs' });
+    await waitFor(() => expect(result.current.items).toEqual(['a']));
+
+    // When the next search fails
+    rerender({ load: () => Promise.reject(new Error('offline')), listKey: 'songs' });
+
+    // Then the message is not hidden behind old results
+    await waitFor(() => expect(result.current.error).toBe(LOAD_ERROR));
+    expect(result.current.items).toEqual([]);
   });
 
   it('describes a failure with a message derived from the error', async () => {

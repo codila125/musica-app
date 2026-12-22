@@ -1,15 +1,22 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import { AppState } from 'react-native';
 import type { Track } from '@/shared/types/track';
+import { getCacheLimitBytes, MAX_CACHE_LIMIT_BYTES } from './cache-limit-preference';
 import { fetchLyricsForTrack } from './lyrics';
+import {
+  cacheDirectory,
+  cacheFileFor,
+  cachePartialFileFor,
+  downloadDirectory,
+  downloadedFileFor,
+  downloadedPartialFileFor,
+  fileNameFor,
+  readDownloadedTracks,
+  writeDownloadedManifest,
+} from './track-cache-files';
 import { trackStorageKey } from './track-storage-key';
 import { scheduleTrackTransfer } from './track-transfers';
 
-const CACHE_DIRECTORY_NAME = 'tracks';
-const DOWNLOAD_DIRECTORY_NAME = 'downloads';
-const DOWNLOAD_MANIFEST_NAME = 'downloads.json';
-const FALLBACK_EXTENSION = 'mp3';
-const MAX_CACHE_BYTES = 64 * 1024 * 1024;
 const cacheAccessTimes = new Map<string, number>();
 const inFlightCacheDownloads = new Map<string, Promise<string | null>>();
 const adoptedCacheDownloads = new Set<string>();
@@ -25,84 +32,8 @@ export type TrackCacheStats = {
   readonly sizeBytes: number;
 };
 
-function cacheDirectory(): Directory {
-  const directory = new Directory(Paths.cache, CACHE_DIRECTORY_NAME);
-  if (!directory.exists) directory.create();
-  return directory;
-}
-
-// Keep explicit downloads in app-private storage. They are never registered
-// with expo-media-library, so other media apps cannot discover them.
-function downloadDirectory(): Directory {
-  const directory = new Directory(Paths.document, DOWNLOAD_DIRECTORY_NAME);
-  if (!directory.exists) directory.create();
-  return directory;
-}
-
-function downloadManifest(): File {
-  return new File(Paths.document, DOWNLOAD_MANIFEST_NAME);
-}
-
-/**
- * The extension matters: players resolve a local file's format from it, so a
- * cached track must keep the source's real extension to be playable.
- */
-function fileNameFor(track: Track): string {
-  const extension = track.format?.toLowerCase().replace(/[^a-z0-9]/g, '') || FALLBACK_EXTENSION;
-  return `${trackStorageKey(track)}.${extension}`;
-}
-
-function cacheFileFor(track: Track): File {
-  return new File(cacheDirectory(), fileNameFor(track));
-}
-
-function cachePartialFileFor(track: Track): File {
-  return new File(cacheDirectory(), `${fileNameFor(track)}.part`);
-}
-
-function downloadedFileFor(track: Track): File {
-  return new File(downloadDirectory(), fileNameFor(track));
-}
-
-function downloadedPartialFileFor(track: Track): File {
-  return new File(downloadDirectory(), `${fileNameFor(track)}.part`);
-}
-
-function isTrack(value: unknown): value is Track {
-  if (typeof value !== 'object' || value === null) return false;
-  const record = value as Record<string, unknown>;
-  return (
-    typeof record.id === 'string' &&
-    typeof record.uri === 'string' &&
-    typeof record.title === 'string' &&
-    typeof record.durationMs === 'number' &&
-    (record.artworkUrl === undefined || typeof record.artworkUrl === 'string') &&
-    (record.lyrics === undefined || typeof record.lyrics === 'string') &&
-    (record.lyricsUri === undefined || typeof record.lyricsUri === 'string') &&
-    (record.format === undefined || typeof record.format === 'string') &&
-    (record.downloadedAt === undefined || typeof record.downloadedAt === 'number') &&
-    (record.gainDb === undefined || typeof record.gainDb === 'number')
-  );
-}
-
-function readDownloadedTracks(): readonly Track[] {
-  const manifest = downloadManifest();
-  if (!manifest.exists) return [];
-
-  try {
-    const parsed: unknown = JSON.parse(manifest.textSync());
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isTrack).filter((track) => downloadedFileFor(track).exists);
-  } catch (error) {
-    console.warn('Failed to read offline downloads', error);
-    return [];
-  }
-}
-
 function writeDownloadedTracks(tracks: readonly Track[]): void {
-  const manifest = downloadManifest();
-  if (!manifest.exists) manifest.create({ intermediates: true });
-  manifest.write(JSON.stringify(tracks));
+  writeDownloadedManifest(tracks);
   downloadedTracksSnapshot = tracks;
 }
 
@@ -368,7 +299,7 @@ export function removeDownloadedTrack(track: Track): void {
   if (wasDownloaded || remaining.length !== tracks.length) notifyDownloadedTracksChanged();
 }
 
-/** Retains recent audio up to the byte budget, protecting active files and transfers. */
+/** Retains recent audio up to the chosen cache size, protecting active files and transfers. */
 export function pruneCache(keepTracks: readonly Track[]): void {
   const now = Date.now();
   for (const track of keepTracks) cacheAccessTimes.set(fileNameFor(track), now);
@@ -390,6 +321,7 @@ export function pruneCache(keepTracks: readonly Track[]): void {
       (cacheAccessTimes.get(left.name) ?? left.modificationTime ?? 0) -
       (cacheAccessTimes.get(right.name) ?? right.modificationTime ?? 0),
   );
+  const limitBytes = getCacheLimitBytes() ?? MAX_CACHE_LIMIT_BYTES;
   let didDelete = false;
   for (const file of files.filter((file) => file.name.endsWith('.part'))) {
     if (protectedNames.has(file.name)) continue;
@@ -397,7 +329,7 @@ export function pruneCache(keepTracks: readonly Track[]): void {
     didDelete = true;
   }
   for (const file of complete) {
-    if (totalBytes <= MAX_CACHE_BYTES) break;
+    if (totalBytes <= limitBytes) break;
     if (protectedNames.has(file.name)) continue;
     totalBytes -= file.size ?? 0;
     file.delete();

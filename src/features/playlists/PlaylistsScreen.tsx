@@ -1,401 +1,171 @@
-import { Button } from '@expo/ui';
-import { MenuView } from '@expo/ui/community/menu';
-import { type ReactElement, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
+import { type ReactElement, useCallback, useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useActiveMusicSource } from '@/features/library/hooks/use-active-music-source';
-import { ThemedHost } from '@/shared/components/ThemedHost';
+import { Button } from '@/shared/components/Button';
+import { LoadingRows } from '@/shared/components/LoadingRows';
+import { MessagePage } from '@/shared/components/MessagePage';
+import { Page } from '@/shared/components/Page';
+import { TitleHeader } from '@/shared/components/PageHeader';
 import { ThemedText } from '@/shared/components/ThemedText';
-import { ThemedTextInput } from '@/shared/components/ThemedTextInput';
-import { ThemedView } from '@/shared/components/ThemedView';
-import { useTheme } from '@/shared/hooks/use-theme';
-import { SETTINGS_STYLES } from '@/shared/settings-styles';
-import { MaxContentWidth, Spacing, TabBarHeight } from '@/shared/theme';
+import { useDock } from '@/shared/layout/dock';
+import { ROWS_PER_BATCH } from '@/shared/layout/list-batches';
+import type { SheetAnchor } from '@/shared/overlays/sheet-position';
+import { PAGE_MARGIN } from '@/shared/theme';
 import type { PlaylistSummary } from '@/shared/types/playlist';
+
+import { FavoritesCard } from './components/FavoritesCard';
+import { FirstPlaylistRow } from './components/FirstPlaylistRow';
+import { PlaylistRow } from './components/PlaylistRow';
+import { PlaylistSheet, type PlaylistSheetContent } from './components/PlaylistSheet';
 import { usePlaylistCollections } from './hooks/use-playlist-collections';
 import type { PlaylistCollectionRoute } from './playlist.types';
+
+const LIST_END_GAP = 16;
 
 type PlaylistsScreenProps = {
   readonly isFocused?: boolean;
   readonly onOpenCollection: (collection: PlaylistCollectionRoute) => void;
 };
 
-function songCount(count: number): string {
-  return `${count} ${count === 1 ? 'song' : 'songs'}`;
-}
-
-type CollectionRowOptions = {
-  readonly id: string;
-  readonly title: string;
-  readonly subtitle: string;
-  readonly onPress: () => void;
-  readonly disabled?: boolean;
-  readonly onDelete?: () => void;
-};
-
+/** Favorites first, then the server's playlists. */
 export function PlaylistsScreen({
   isFocused = true,
   onOpenCollection,
 }: PlaylistsScreenProps): ReactElement {
-  const theme = useTheme();
+  const dock = useDock();
   const { activeSource } = useActiveMusicSource(isFocused);
   const collections = usePlaylistCollections(activeSource, isFocused);
-  const [isCreateVisible, setIsCreateVisible] = useState(false);
-  const [playlistName, setPlaylistName] = useState('');
-  const [playlistToDelete, setPlaylistToDelete] = useState<PlaylistSummary | null>(null);
-  const [isDeletingPlaylist, setIsDeletingPlaylist] = useState(false);
-  const isRemoteSource = activeSource === 'jellyfin' || activeSource === 'subsonic';
+  const { isLoading } = collections;
+  const [sheetContent, setSheetContent] = useState<PlaylistSheetContent>({ kind: 'create' });
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  // A change that failed is explained in its sheet; only a failed load takes over the page.
+  const [hasChangeFailed, setHasChangeFailed] = useState(false);
+  const playlistSource =
+    activeSource === 'jellyfin' || activeSource === 'subsonic' ? activeSource : null;
 
-  async function handleCreatePlaylist(): Promise<void> {
-    if (await collections.create(playlistName)) {
-      setPlaylistName('');
-      setIsCreateVisible(false);
-    }
-  }
+  if (isLoading && hasChangeFailed) setHasChangeFailed(false);
 
-  async function handleDeletePlaylist(): Promise<void> {
-    if (playlistToDelete === null) return;
-    setIsDeletingPlaylist(true);
-    await collections.deletePlaylist(playlistToDelete.id);
-    setIsDeletingPlaylist(false);
-    setPlaylistToDelete(null);
-  }
+  const openSheet = useCallback((content: PlaylistSheetContent): void => {
+    setSheetContent(content);
+    setIsSheetOpen(true);
+  }, []);
+  const handleOpenPlaylist = useCallback(
+    ({ id, name }: PlaylistSummary): void => {
+      if (playlistSource === null) return;
+      onOpenCollection({
+        kind: 'playlist',
+        source: playlistSource,
+        playlistId: id,
+        playlistName: name,
+      });
+    },
+    [onOpenCollection, playlistSource],
+  );
+  const handleOpenMenu = useCallback(
+    (playlist: PlaylistSummary, anchor: SheetAnchor): void =>
+      openSheet({ kind: 'menu', playlist, anchor }),
+    [openSheet],
+  );
+  const renderPlaylist = useCallback(
+    ({ item }: { readonly item: PlaylistSummary }) => (
+      <PlaylistRow playlist={item} onPress={handleOpenPlaylist} onOpenMenu={handleOpenMenu} />
+    ),
+    [handleOpenMenu, handleOpenPlaylist],
+  );
 
-  function renderCollectionRow({
-    id,
-    title,
-    subtitle,
-    onPress,
-    disabled = false,
-    onDelete,
-  }: CollectionRowOptions) {
+  const noteOutcome = async (change: Promise<boolean>): Promise<boolean> => {
+    const isSaved = await change;
+    setHasChangeFailed(!isSaved);
+    return isSaved;
+  };
+
+  if (collections.error !== null && !hasChangeFailed && !isSheetOpen) {
     return (
-      <View
-        style={[
-          SETTINGS_STYLES.card,
-          styles.collectionRow,
-          { backgroundColor: theme.backgroundElement },
-        ]}
-      >
-        {onDelete ? (
-          <MenuView
-            actions={[
-              { id: 'delete-playlist', title: 'Delete', attributes: { destructive: true } },
-            ]}
-            onPressAction={(event) => {
-              if (event.nativeEvent.event === 'delete-playlist') onDelete();
-            }}
-            style={styles.menuTrigger}
-            testID={`playlist-actions-${id}`}
-          >
-            <View
-              accessibilityLabel={`Actions for playlist ${title}`}
-              accessibilityRole="button"
-              style={styles.menuTriggerContent}
-            >
-              <ThemedText type="subtitle" themeColor="textSecondary" style={styles.menuDots}>
-                ⋮
-              </ThemedText>
-            </View>
-          </MenuView>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled }}
-          disabled={disabled}
-          onPress={onPress}
-          style={({ pressed }) => [
-            styles.collectionMain,
-            pressed && styles.pressed,
-            disabled && styles.disabled,
-          ]}
-          testID={`playlist-collection-${id}`}
-        >
-          <View style={styles.collectionCopy}>
-            <ThemedText type="default" numberOfLines={1} style={styles.collectionTitle}>
-              {title}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {subtitle}
-            </ThemedText>
-          </View>
-          <ThemedText type="subtitle" themeColor="textSecondary" style={styles.chevron}>
-            ›
-          </ThemedText>
-        </Pressable>
-      </View>
+      <MessagePage
+        mood="failure"
+        title="Can’t load your playlists"
+        message="Check that your server is on and this phone is connected."
+        action={{ label: 'Try again', onPress: () => collections.refresh() }}
+      />
     );
   }
 
-  function renderPlaylist(playlist: PlaylistSummary) {
-    return renderCollectionRow({
-      id: playlist.id,
-      title: playlist.name,
-      subtitle: songCount(playlist.trackCount),
-      onPress: () => {
-        if (activeSource === 'jellyfin' || activeSource === 'subsonic') {
-          onOpenCollection({
-            kind: 'playlist',
-            source: activeSource,
-            playlistId: playlist.id,
-            playlistName: playlist.name,
-          });
-        }
-      },
-      onDelete: isRemoteSource ? () => setPlaylistToDelete(playlist) : undefined,
-    });
-  }
-
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <FlatList
-          data={collections.playlists}
-          keyExtractor={(playlist) => playlist.id}
-          renderItem={({ item }) => renderPlaylist(item)}
-          initialNumToRender={8}
-          windowSize={11}
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          ListHeaderComponent={
-            <View style={styles.listHeader}>
-              <ThemedText type="title">Playlists</ThemedText>
-              {renderCollectionRow({
-                id: 'favorites',
-                title: 'Favorites',
-                subtitle: songCount(collections.favoriteIds.length),
-                onPress: () => {
-                  if (activeSource !== null) {
-                    onOpenCollection({ kind: 'favorites', source: activeSource });
-                  }
-                },
-                disabled: activeSource === null,
-              })}
-
-              <View style={styles.sectionHeader}>
-                <ThemedText type="default" style={styles.sectionTitle}>
-                  Your playlists
-                </ThemedText>
-                {isRemoteSource ? (
-                  <ThemedHost matchContents>
-                    <Button
-                      label="New playlist"
-                      onPress={() => setIsCreateVisible(true)}
-                      style={{ paddingHorizontal: Spacing.three, paddingVertical: Spacing.two }}
-                      testID="create-playlist-button"
-                      variant="filled"
-                    />
-                  </ThemedHost>
-                ) : null}
-              </View>
-              {collections.isLoading ? <ActivityIndicator color={theme.text} /> : null}
-              {collections.error ? (
-                <View style={styles.errorRow}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {collections.error}
-                  </ThemedText>
-                  <Pressable accessibilityRole="button" onPress={collections.refresh}>
-                    <ThemedText type="smallBold">Try again</ThemedText>
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
-          }
-          ListEmptyComponent={
-            !collections.isLoading && collections.playlists.length === 0 ? (
-              <ThemedText type="small" themeColor="textSecondary" style={styles.emptyMessage}>
-                {isRemoteSource
-                  ? 'No playlists yet.'
-                  : 'Choose Jellyfin or Subsonic to see server playlists.'}
-              </ThemedText>
-            ) : undefined
-          }
-        />
-      </SafeAreaView>
-
-      {isCreateVisible ? (
-        <Modal
-          animationType="fade"
-          transparent
-          visible
-          onRequestClose={() => setIsCreateVisible(false)}
-        >
-          <ThemedView type="backdrop" style={styles.modalBackdrop}>
-            <ThemedView type="backgroundElement" style={styles.modalCard}>
-              <ThemedText type="smallBold">New playlist</ThemedText>
-              <ThemedTextInput
-                autoFocus
-                onChangeText={setPlaylistName}
-                onSubmitEditing={() => void handleCreatePlaylist()}
-                placeholder="Playlist name"
-                returnKeyType="done"
-                style={[styles.input, { borderColor: theme.textSecondary }]}
-                value={playlistName}
-              />
-              <View style={styles.modalActions}>
-                <Pressable accessibilityRole="button" onPress={() => setIsCreateVisible(false)}>
-                  <ThemedText type="small">Cancel</ThemedText>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={playlistName.trim().length === 0}
-                  onPress={() => void handleCreatePlaylist()}
-                >
-                  <ThemedText
-                    type="smallBold"
-                    themeColor={playlistName.trim().length === 0 ? 'textSecondary' : 'text'}
-                  >
-                    Create
-                  </ThemedText>
-                </Pressable>
-              </View>
-            </ThemedView>
-          </ThemedView>
-        </Modal>
-      ) : null}
-
-      {playlistToDelete ? (
-        <Modal
-          animationType="fade"
-          transparent
-          visible
-          onRequestClose={() => setPlaylistToDelete(null)}
-        >
-          <ThemedView type="backdrop" style={styles.modalBackdrop}>
-            <ThemedView type="backgroundElement" style={styles.modalCard}>
-              <ThemedText type="smallBold">Delete “{playlistToDelete.name}”?</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                This removes the playlist from your server.
-              </ThemedText>
-              <View style={styles.modalActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isDeletingPlaylist}
-                  onPress={() => setPlaylistToDelete(null)}
-                >
-                  <ThemedText type="small">Cancel</ThemedText>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isDeletingPlaylist}
-                  onPress={() => void handleDeletePlaylist()}
-                  testID="confirm-delete-playlist-button"
-                >
-                  <ThemedText type="smallBold" themeColor="danger">
-                    {isDeletingPlaylist ? 'Deleting…' : 'Delete'}
-                  </ThemedText>
-                </Pressable>
-              </View>
-            </ThemedView>
-          </ThemedView>
-        </Modal>
-      ) : null}
-    </ThemedView>
+    <Page>
+      <TitleHeader title="Playlists">
+        {playlistSource === null ? null : (
+          <Button
+            testID="create-playlist-button"
+            accessibilityLabel="New playlist"
+            label="New"
+            glyph="add"
+            variant="primary"
+            size="medium"
+            onPress={() => openSheet({ kind: 'create' })}
+          />
+        )}
+      </TitleHeader>
+      <FlatList
+        data={collections.playlists}
+        keyExtractor={(playlist) => playlist.id}
+        renderItem={renderPlaylist}
+        initialNumToRender={8}
+        maxToRenderPerBatch={ROWS_PER_BATCH}
+        windowSize={7}
+        style={styles.list}
+        contentContainerStyle={{ paddingBottom: dock.nav + dock.player + LIST_END_GAP }}
+        ListHeaderComponent={
+          <View>
+            <FavoritesCard
+              songCount={
+                isLoading || activeSource === null ? undefined : collections.favoriteIds.length
+              }
+              isDisabled={activeSource === null}
+              onPress={() => {
+                if (activeSource !== null) {
+                  onOpenCollection({ kind: 'favorites', source: activeSource });
+                }
+              }}
+            />
+            <ThemedText type="section" accessibilityRole="header" style={styles.section}>
+              Your playlists
+            </ThemedText>
+          </View>
+        }
+        ListEmptyComponent={
+          isLoading ? (
+            <LoadingRows />
+          ) : playlistSource === null ? (
+            <ThemedText themeColor="textSecondary" style={styles.noServer}>
+              Playlists live on your server. Choose Jellyfin or Subsonic in Settings to see them.
+            </ThemedText>
+          ) : (
+            <FirstPlaylistRow onPress={() => openSheet({ kind: 'create' })} />
+          )
+        }
+      />
+      <PlaylistSheet
+        isOpen={isSheetOpen}
+        content={sheetContent}
+        onChangeContent={setSheetContent}
+        onClose={() => setIsSheetOpen(false)}
+        onCreate={(name) => noteOutcome(collections.create(name))}
+        onDelete={(playlistId) => noteOutcome(collections.deletePlaylist(playlistId))}
+      />
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
-  safeArea: {
-    flex: 1,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.four,
-    gap: Spacing.four,
-    paddingBottom: TabBarHeight + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  scroll: {
+  list: {
     flex: 1,
   },
-  content: {
-    gap: Spacing.four,
+  section: {
+    marginTop: 28,
+    marginBottom: 12,
+    marginHorizontal: PAGE_MARGIN,
   },
-  listHeader: {
-    gap: Spacing.four,
-  },
-  collectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  collectionMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  menuTrigger: {
-    marginRight: Spacing.two,
-  },
-  menuTriggerContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    minWidth: 44,
-  },
-  menuDots: {
-    fontSize: 24,
-    lineHeight: 24,
-  },
-  collectionCopy: {
-    flex: 1,
-    gap: Spacing.two,
-  },
-  collectionTitle: {
-    fontWeight: '700',
-  },
-  chevron: {
-    marginLeft: Spacing.two,
-  },
-  pressed: {
-    opacity: 0.65,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sectionTitle: {
-    fontWeight: '700',
-  },
-  errorRow: {
-    gap: Spacing.two,
-  },
-  emptyMessage: {
-    paddingHorizontal: Spacing.one,
-  },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: Spacing.four,
-  },
-  modalCard: {
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 420,
-    padding: Spacing.four,
-    borderRadius: Spacing.three,
-    gap: Spacing.three,
-  },
-  input: {
-    minHeight: 48,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    fontSize: 16,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: Spacing.four,
+  noServer: {
+    marginHorizontal: PAGE_MARGIN,
   },
 });

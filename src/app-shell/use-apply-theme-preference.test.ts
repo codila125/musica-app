@@ -12,6 +12,19 @@ await mockModuleForFile('@/lib/appearance', () => ({
 const { useApplyThemePreference } = await import('./use-apply-theme-preference');
 
 describe('useApplyThemePreference', () => {
+  it('says when the saved palette is known, so nothing is drawn in another one first', async () => {
+    // Given the app has just started
+    const { result } = renderHook(() => useApplyThemePreference());
+    const isReadyAtOnce = result.current;
+
+    // When the saved palette has been read
+    await act(async () => {});
+
+    // Then it is ready
+    expect(isReadyAtOnce).toBe(false);
+    expect(result.current).toBe(true);
+  });
+
   it('lets the system decide while following the system appearance', async () => {
     // Given the app follows the system appearance
     await saveThemePreference('system');

@@ -52,7 +52,7 @@ and tests together.
 
 Rules:
 
-- Routes in `app/` are thin. They wire features together, hold no business logic.
+- Routes in `src/app/` are thin. They wire features together, hold no business logic.
 - `shared/` is for code used by 2+ features. One feature using it → it lives in
   that feature.
 - `lib/` isolates external dependencies so the rest of the code depends on our
@@ -97,7 +97,7 @@ Rules:
 - **Explicit return types on exported functions.** Inference is fine for locals.
 - **Null-handling explicit.** No non-null `!` assertions except where the type
   system genuinely can't see it, with a comment.
-- **No default exports** except where a framework requires it (e.g. `app/`
+- **No default exports** except where a framework requires it (e.g. `src/app/`
   route files). Named exports everywhere else — they refactor and grep cleanly.
 - Path alias `@/` maps to `src/`. No `../../../` imports.
 

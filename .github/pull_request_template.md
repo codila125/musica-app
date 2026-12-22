@@ -1,4 +1,4 @@
-<!-- CI checks this description: fill in every section. Keep prose brief. -->
+<!-- CI points out missing sections, but the template is advisory. Keep prose brief. -->
 
 ## Summary
 

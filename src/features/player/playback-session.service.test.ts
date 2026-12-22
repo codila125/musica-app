@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 
 import {
   findSessionTrack,
@@ -48,12 +48,18 @@ describe('parsePlaybackSession', () => {
   it('returns null for malformed JSON', () => {
     // Given a corrupted stored value
     const raw = '{not json';
+    const warning = spyOn(console, 'warn').mockImplementation(() => {});
 
     // When it is parsed
     const session = parsePlaybackSession(raw);
 
-    // Then there is nothing to restore
+    // Then there is nothing to restore and the corruption is reported
     expect(session).toBeNull();
+    expect(warning).toHaveBeenCalledWith(
+      'Ignoring an unreadable playback session',
+      expect.any(SyntaxError),
+    );
+    warning.mockRestore();
   });
 
   it('returns null when a field has the wrong type', () => {

@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.2.0](https://github.com/codila125/musica-app/compare/v1.1.0...v1.2.0) (2026-12-22)
+
+
+### Features
+
+* keep download tokens in secure storage and make online lyrics optional ([#25](https://github.com/codila125/musica-app/issues/25)) ([46734a3](https://github.com/codila125/musica-app/commit/46734a3e29612f0099d461655f000678e221fcdf))
+* **player:** follow synced lyrics as the song plays ([#28](https://github.com/codila125/musica-app/issues/28)) ([32c91dd](https://github.com/codila125/musica-app/commit/32c91ddfd2b9632e878e1cae9671eb3552e95ef8))
+* **player:** let listeners choose the playback cache size ([#27](https://github.com/codila125/musica-app/issues/27)) ([8f15b54](https://github.com/codila125/musica-app/commit/8f15b54e3a5d75ac8ffb56851c5d09aac1e29f47))
+* **player:** show loading and recover from playback errors ([#26](https://github.com/codila125/musica-app/issues/26)) ([10ad7c0](https://github.com/codila125/musica-app/commit/10ad7c0fbfcb4c1a3c5781f1735d9b3595cdcd3c))
+* rebuild every screen with the Horizon design ([#30](https://github.com/codila125/musica-app/issues/30)) ([e4fcb1f](https://github.com/codila125/musica-app/commit/e4fcb1f48528556de624fd3cab2161f43dad5554))
+* **subsonic:** use timed lyrics from Navidrome and other OpenSubsonic servers ([#29](https://github.com/codila125/musica-app/issues/29)) ([ab7eceb](https://github.com/codila125/musica-app/commit/ab7ecebb7e447133e9edefac85fa7d04837c87c9))
+
+
+### Fixes
+
+* **deps:** patch the plist advisory and make preview deploys manual ([#23](https://github.com/codila125/musica-app/issues/23)) ([40d00ae](https://github.com/codila125/musica-app/commit/40d00ae3b67028f154df73408e458506eef41f40))
+
 ## [1.1.0](https://github.com/codila125/musica-app/compare/v1.0.0...v1.1.0) (2026-12-14)
 
 

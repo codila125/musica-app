@@ -10,7 +10,11 @@ import {
 
 import type { AudioAssetRecord } from '@/features/library/library.types';
 
+import { fetchAudioTags } from './audio-tags';
+
 const AUDIO: readonly ['audio'] = ['audio'];
+/** Shorter files are the sounds of other apps, such as notifications and ringtones, not music. */
+const SHORTEST_SONG_MS = 20_000;
 
 export type AudioAssetPage = {
   readonly offset?: number;
@@ -26,6 +30,22 @@ function toAudioAssetRecord(id: string, info: AssetInfo): AudioAssetRecord {
   };
 }
 
+function musicQuery({ offset, limit }: AudioAssetPage): Query {
+  const query = new Query()
+    .eq(AssetField.MEDIA_TYPE, MediaType.AUDIO)
+    .gte(AssetField.DURATION, SHORTEST_SONG_MS);
+  if (offset !== undefined) query.offset(offset);
+  if (limit !== undefined) query.limit(limit);
+  return query;
+}
+
+async function withTags<T extends { readonly id: string }>(
+  records: readonly T[],
+): Promise<readonly T[]> {
+  const tags = await fetchAudioTags(records.map((record) => record.id));
+  return records.map((record) => ({ ...record, ...tags[record.id] }));
+}
+
 export async function getAudioPermission(): Promise<boolean> {
   const response = await getPermissionsAsync(false, [...AUDIO]);
   return response.granted;
@@ -39,14 +59,11 @@ export async function requestAudioPermission(): Promise<boolean> {
 export async function fetchAudioAssets(
   page: AudioAssetPage = {},
 ): Promise<readonly AudioAssetRecord[]> {
-  const query = new Query().eq(AssetField.MEDIA_TYPE, MediaType.AUDIO);
-  if (page.offset !== undefined) query.offset(page.offset);
-  if (page.limit !== undefined) query.limit(page.limit);
-
-  const assets = await query.exe();
-
-  return Promise.all(
-    assets.map(async (asset) => toAudioAssetRecord(asset.id, await asset.getInfo())),
+  const assets = await musicQuery(page).exe();
+  return withTags(
+    await Promise.all(
+      assets.map(async (asset) => toAudioAssetRecord(asset.id, await asset.getInfo())),
+    ),
   );
 }
 
@@ -63,21 +80,22 @@ export async function fetchAudioAssetsByIds(
     if (result.status === 'rejected')
       console.warn('Could not resolve a saved audio asset', result.reason);
   }
-  return results.flatMap((result) =>
-    result.status === 'fulfilled' && result.value ? [result.value] : [],
+  return withTags(
+    results.flatMap((result) =>
+      result.status === 'fulfilled' && result.value ? [result.value] : [],
+    ),
   );
 }
 
 export async function fetchAudioAssetMetadata(
   page: AudioAssetPage = {},
 ): Promise<readonly Omit<AudioAssetRecord, 'uri'>[]> {
-  const query = new Query().eq(AssetField.MEDIA_TYPE, MediaType.AUDIO);
-  if (page.offset !== undefined) query.offset(page.offset);
-  if (page.limit !== undefined) query.limit(page.limit);
-  const metadata = await query.exeForMetadata();
-  return metadata.map((asset) => ({
-    id: asset.id,
-    filename: asset.filename ?? '',
-    durationMs: asset.duration ?? undefined,
-  }));
+  const metadata = await musicQuery(page).exeForMetadata();
+  return withTags(
+    metadata.map((asset) => ({
+      id: asset.id,
+      filename: asset.filename ?? '',
+      durationMs: asset.duration ?? undefined,
+    })),
+  );
 }

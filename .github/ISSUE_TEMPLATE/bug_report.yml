@@ -2,6 +2,9 @@ name: Bug report
 description: Something in Musica doesn't work as expected
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report this. The more detail you give, the faster it can be fixed.
   - type: textarea
     id: what-happened
     attributes:
@@ -23,7 +26,7 @@ body:
     id: app-version
     attributes:
       label: App version
-      description: Shown in the error report, or in Android Settings → Apps → musica
+      description: Shown in the error report, or under Android Settings → Apps → Musica
     validations:
       required: true
   - type: input
@@ -47,5 +50,5 @@ body:
     id: error-report
     attributes:
       label: Error report
-      description: If the error screen appeared, paste the shared report. Check it contains no server addresses or passwords.
+      description: If the error screen appeared, paste the report here. Please check it doesn't contain server addresses or passwords.
       render: text

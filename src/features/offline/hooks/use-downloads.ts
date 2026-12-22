@@ -7,6 +7,7 @@ import {
   subscribeToDownloadedTracks,
 } from '@/lib/track-cache';
 import { trackStorageKey } from '@/lib/track-storage-key';
+import { showNotice } from '@/shared/overlays/notice.store';
 import type { Track } from '@/shared/types/track';
 
 type UseDownloads = {
@@ -16,6 +17,14 @@ type UseDownloads = {
   readonly download: (track: Track) => void;
   readonly remove: (track: Track) => void;
 };
+
+function noticeDownloadFailure(track: Track, onRetry: () => void): void {
+  showNotice({
+    glyph: 'error',
+    title: `Couldn’t download “${track.title}”`,
+    action: { label: 'Try again', onPress: onRetry },
+  });
+}
 
 export function useDownloads(): UseDownloads {
   const downloadedTracks = useSyncExternalStore(
@@ -48,10 +57,12 @@ export function useDownloads(): UseDownloads {
       void downloadTrack(track)
         .catch((error: unknown) => {
           console.warn(`Failed to download track ${track.id}`, error);
+          return null;
         })
-        .finally(() => {
+        .then((uri) => {
           downloadingTrackIdsRef.current.delete(key);
           setDownloadingTrackIds((current) => current.filter((id) => id !== key));
+          if (uri === null) noticeDownloadFailure(track, () => download(track));
         });
     },
     [isDownloaded],

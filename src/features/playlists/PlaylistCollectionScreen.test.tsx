@@ -1,8 +1,11 @@
-import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterAll, afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as downloadsHook from '@/features/offline/hooks/use-downloads';
+import { PlayerDock } from '@/features/player/components/PlayerDock';
+import { dockPlayer, getDockedPlayer } from '@/features/player/player-dock.store';
 import { PlayerProvider } from '@/features/player/player-provider';
 import * as trackArtwork from '@/shared/components/TrackArtwork';
+import { dismissNotice, getNotice } from '@/shared/overlays/notice.store';
 import type { Track } from '@/shared/types/track';
 import * as playlistCollectionsHook from './hooks/use-playlist-collections';
 import type { PlaylistCollectionRoute } from './playlist.types';
@@ -20,6 +23,11 @@ const SECOND_TRACK: Track = {
   uri: 'https://example.com/track-2.mp3',
   title: 'Second Track',
   durationMs: 90_000,
+};
+const PLAYLIST: PlaylistCollectionRoute = {
+  kind: 'playlist',
+  source: 'jellyfin',
+  playlistId: 'playlist-1',
 };
 const DOWNLOADED_TRACKS: readonly Track[] = [FIRST_TRACK];
 
@@ -58,12 +66,23 @@ afterAll(() => {
   fetchFavoriteTracksPageSpy.mockRestore();
 });
 
-function renderCollection(collection: PlaylistCollectionRoute): void {
-  render(
-    <PlayerProvider>
-      <PlaylistCollectionScreen collection={collection} onBack={() => {}} />
-    </PlayerProvider>,
-  );
+afterEach(() => {
+  dockPlayer(null);
+  dismissNotice(getNotice()?.id ?? 0);
+});
+
+async function renderCollection(
+  collection: PlaylistCollectionRoute | null,
+  onBack: () => void = () => {},
+): Promise<void> {
+  await act(async () => {
+    render(
+      <PlayerProvider>
+        <PlaylistCollectionScreen collection={collection} onBack={onBack} />
+        <PlayerDock />
+      </PlayerProvider>,
+    );
+  });
 }
 
 function recordFavoriteChanges(): { readonly latest: () => boolean | undefined } {
@@ -85,10 +104,10 @@ describe('PlaylistCollectionScreen', () => {
     fetchFavoriteTracksPageSpy.mockResolvedValue([SECOND_TRACK, FIRST_TRACK]);
 
     // When the user opens Favorites and searches for the second track
-    renderCollection({ kind: 'favorites', source: 'jellyfin' });
+    await renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(fetchFavoriteTracksPageSpy).toHaveBeenCalled());
     fireEvent.click(screen.getByTestId('search-button'));
-    const searchInput = screen.getByPlaceholderText('Search tracks');
+    const searchInput = screen.getByPlaceholderText('Search songs');
     fireEvent.change(searchInput, { target: { value: 'second' } });
     fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 
@@ -106,48 +125,106 @@ describe('PlaylistCollectionScreen', () => {
     });
   });
 
-  it('hides the Favorites heading while keeping the back button', () => {
+  it('names Favorites and offers a way back', async () => {
     // Given the Favorites collection
+    const handleBack = mock();
+    await renderCollection({ kind: 'favorites', source: 'jellyfin' }, handleBack);
 
-    // When the collection opens
-    renderCollection({
-      kind: 'favorites',
-      source: 'jellyfin',
-    });
+    // When Back is pressed
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
-    // Then the title is removed and navigation remains available
-    expect(screen.queryByText('Favorites')).toBeNull();
-    expect(screen.getByLabelText('Back to Playlists')).toBeTruthy();
-    expect(screen.getByTestId('sort-button')).toBeTruthy();
+    // Then the page was titled and the way back is taken
+    expect(screen.getByRole('heading', { name: 'Favorites' })).toBeTruthy();
+    expect(handleBack).toHaveBeenCalledTimes(1);
   });
 
-  it('aligns the collection controls with the Home and Offline controls', () => {
-    // Given an open collection
-    renderCollection({ kind: 'favorites', source: 'jellyfin' });
+  it('names the playlist and says how to fill it when it is empty', async () => {
+    // Given a playlist without songs
 
-    // When the collection header is laid out
-    const header = screen.getByLabelText('Back to Playlists').parentElement;
+    // When it opens
+    await renderCollection({ ...PLAYLIST, playlistName: 'Evening mix' });
 
-    // Then it starts at the same safe-area offset as the Home and Offline controls
-    expect(header).toBeTruthy();
-    expect(getComputedStyle(header ?? document.body).top).toBe('8px');
+    // Then its name, the hint and idle play buttons show
+    expect(screen.getByRole('heading', { name: 'Evening mix' })).toBeTruthy();
+    expect(screen.getByText('No songs yet')).toBeTruthy();
+    expect(screen.getByText('Choose Add to playlist in any song’s menu.')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Play Evening mix' }).getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 
-  it('hides the selected playlist name from the page header', () => {
-    // Given a selected playlist with a route title
+  it('says a playlist is gone when nothing was named', async () => {
+    // Given a route that names no playlist
+    const handleBack = mock();
+    await renderCollection(null, handleBack);
 
-    // When that playlist opens
-    renderCollection({
-      kind: 'playlist',
-      source: 'jellyfin',
-      playlistId: 'playlist-1',
-      playlistName: 'Evening mix',
+    // When the way back is pressed
+    fireEvent.click(screen.getByRole('button', { name: 'Back to playlists' }));
+
+    // Then the page explained and goes back
+    expect(screen.getByText('This playlist is gone')).toBeTruthy();
+    expect(handleBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a playlist is gone when the server no longer lists it', async () => {
+    // Given a server that has other playlists but not this one
+    fetchPlaylistTracksSpy.mockRejectedValue(new Error('Server returned 404'));
+    collectionsSpy.mockReturnValue(
+      makeCollections({ playlists: [{ id: 'other', name: 'Other', trackCount: 1 }] }),
+    );
+
+    // When it opens
+    await renderCollection({ ...PLAYLIST, source: 'subsonic' });
+
+    // Then the page says so instead of offering to retry
+    expect(await screen.findByText('This playlist is gone')).toBeTruthy();
+    expect(screen.queryByText('Try again')).toBeNull();
+  });
+
+  it('loads the songs again after a failure', async () => {
+    // Given a server that failed once
+    fetchPlaylistTracksSpy.mockRejectedValueOnce(new Error('Network failed'));
+    await renderCollection({ ...PLAYLIST, source: 'subsonic' });
+    fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK]);
+
+    // When Try again is pressed
+    expect(screen.getByText('Can’t load this playlist')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    // Then the songs show
+    expect(await screen.findByText('First Track')).toBeTruthy();
+  });
+
+  it('plays from the first song and then offers to pause', async () => {
+    // Given a playlist with two songs
+    fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);
+    await renderCollection(PLAYLIST);
+    await screen.findByText('First Track');
+
+    // When Play is pressed
+    fireEvent.click(screen.getByRole('button', { name: 'Play Playlist' }));
+
+    // Then the first song is the current one
+    expect(getDockedPlayer()?.track.id).toBe('track-1');
+    expect(getDockedPlayer()?.queueTracks?.map(({ id }) => id)).toEqual(['track-1', 'track-2']);
+  });
+
+  it('shuffles every song of a playlist, loaded or not', async () => {
+    // Given a playlist whose whole list is longer than its first page
+    fetchPlaylistTracksSpy.mockImplementation(async (_source, _id, page) =>
+      page === undefined ? [FIRST_TRACK, SECOND_TRACK] : [FIRST_TRACK],
+    );
+    await renderCollection(PLAYLIST);
+    await screen.findByText('First Track');
+
+    // When Shuffle is pressed
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Shuffle Playlist' }));
     });
 
-    // Then its title is absent while the track list remains available
-    expect(screen.queryByText('Evening mix')).toBeNull();
-    expect(screen.getByLabelText('Back to Playlists')).toBeTruthy();
-    expect(screen.getByTestId('sort-button')).toBeTruthy();
+    // Then both songs are queued
+    const queuedIds = getDockedPlayer()?.queueTracks?.map(({ id }) => id) ?? [];
+    expect([...queuedIds].sort()).toEqual(['track-1', 'track-2']);
   });
 
   it('filters playlist tracks from the search control', async () => {
@@ -155,16 +232,16 @@ describe('PlaylistCollectionScreen', () => {
     fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);
 
     // When the user searches for the second track
-    renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
+    await renderCollection(PLAYLIST);
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
     fireEvent.click(screen.getByTestId('search-button'));
-    const searchInput = screen.getByPlaceholderText('Search tracks');
+    const searchInput = screen.getByPlaceholderText('Search songs');
     fireEvent.change(searchInput, { target: { value: 'second' } });
     fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 
     // Then only the matching track remains visible
-    await waitFor(() => expect(screen.queryByText('First Track')).toBeNull());
-    expect(screen.getByText('Second Track')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('First Track') === null).toBe(true));
+    expect(screen.getByLabelText('Actions for Second Track')).toBeTruthy();
   });
 
   it('removes a favorite from its track action menu', async () => {
@@ -173,7 +250,7 @@ describe('PlaylistCollectionScreen', () => {
     fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK]);
 
     // When the user removes it from Favorites
-    renderCollection({ kind: 'favorites', source: 'jellyfin' });
+    await renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
     fireEvent.click(screen.getByLabelText('Actions for First Track'));
     // The removal resolves through promises; flushing them inside act makes the result
@@ -196,7 +273,7 @@ describe('PlaylistCollectionScreen', () => {
     downloadsSpy.mockImplementation(() => downloadsState);
     fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK, thirdTrack]);
     const artworkSpy = spyOn(trackArtwork, 'TrackArtwork');
-    renderCollection({ kind: 'favorites', source: 'jellyfin' });
+    await renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(screen.getByText('Third Track')).toBeTruthy());
     fireEvent.click(screen.getByText('First Track'));
     const thirdRowRenders = (): number =>
@@ -218,25 +295,26 @@ describe('PlaylistCollectionScreen', () => {
     // Given a favorite track that is not marked in the player collections state
     const favoriteChanges = recordFavoriteChanges();
     fetchFavoriteTracksPageSpy.mockResolvedValue([FIRST_TRACK]);
-    renderCollection({ kind: 'favorites', source: 'jellyfin' });
+    await renderCollection({ kind: 'favorites', source: 'jellyfin' });
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
 
     // When the track is played and liked in the player
     fireEvent.click(screen.getByText('First Track'));
-    fireEvent.click(await screen.findByLabelText('Like track'));
+    getDockedPlayer()?.onPressLike?.();
 
     // Then the collection hook adds that track to Favorites
     expect(favoriteChanges.latest()).toBe(true);
   });
 
-  it('sorts playlist tracks from the top-right sort menu', async () => {
+  it('sorts playlist tracks from the sort sheet', async () => {
     // Given a playlist with tracks in alphabetical order
     fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);
 
     // When the user selects reverse title order
-    renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
+    await renderCollection(PLAYLIST);
     await waitFor(() => expect(screen.getByText('First Track')).toBeTruthy());
-    fireEvent.click(screen.getByText('Title · Z–A'));
+    fireEvent.click(screen.getByTestId('sort-button'));
+    fireEvent.click(screen.getByLabelText('Z–A'));
 
     // Then the playlist follows the selected sort direction
     await waitFor(() => {
@@ -265,7 +343,7 @@ describe('PlaylistCollectionScreen', () => {
     // When the first occurrence is removed
     const consoleErrorSpy = spyOn(console, 'error').mockImplementation(() => {});
     try {
-      renderCollection({ kind: 'playlist', source: 'jellyfin', playlistId: 'playlist-1' });
+      await renderCollection(PLAYLIST);
       await waitFor(() => expect(screen.getAllByText('First Track')).toHaveLength(2));
       expect(
         consoleErrorSpy.mock.calls.some(([message]) => String(message).includes('same key')),
@@ -273,13 +351,29 @@ describe('PlaylistCollectionScreen', () => {
     } finally {
       consoleErrorSpy.mockRestore();
     }
-    const firstEntryMenu = screen.getAllByTestId('track-actions-track-1')[0];
-    if (!firstEntryMenu) throw new Error('Expected a track actions menu for the first entry');
-    fireEvent.click(within(firstEntryMenu).getByLabelText('Actions for First Track'));
-    fireEvent.click(within(firstEntryMenu).getByText('Remove from Playlist'));
+    const [firstEntryMenu] = screen.getAllByLabelText('Actions for First Track');
+    if (!firstEntryMenu) throw new Error('Expected a menu button for the first entry');
+    fireEvent.click(firstEntryMenu);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from playlist' }));
 
     // Then only the selected occurrence is removed
     await waitFor(() => expect(screen.getAllByText('First Track')).toHaveLength(1));
     expect(removedEntryId).toBe('entry-1');
+  });
+
+  it('tells the listener when a song can’t be removed', async () => {
+    // Given a server that refuses to change the playlist
+    fetchPlaylistTracksSpy.mockResolvedValue([{ ...FIRST_TRACK, playlistEntryId: 'entry-1' }]);
+    collectionsSpy.mockReturnValue(makeCollections({ removeTrack: async () => false }));
+    await renderCollection(PLAYLIST);
+    await screen.findByText('First Track');
+
+    // When the song is removed
+    fireEvent.click(screen.getByLabelText('Actions for First Track'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from playlist' }));
+
+    // Then a notice says so and the song stays
+    await waitFor(() => expect(getNotice()?.title).toBe('Couldn’t remove this song'));
+    expect(screen.getAllByText('First Track').length).toBeGreaterThan(0);
   });
 });

@@ -1,8 +1,9 @@
-import { useIsFocused } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import type { ReactElement } from 'react';
 
 import { OfflineScreen } from '@/features/offline/OfflineScreen';
 
 export default function OfflineRoute(): ReactElement {
-  return <OfflineScreen isFocused={useIsFocused()} />;
+  const router = useRouter();
+  return <OfflineScreen isFocused={useIsFocused()} onBrowseSongs={() => router.navigate('/')} />;
 }

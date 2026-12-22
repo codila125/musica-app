@@ -5,7 +5,11 @@ import * as windowService from '@/features/player/playlist-window.service';
 import { makeQueue } from '@/features/player/test-helpers';
 import * as trackCache from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
-import { renderPlayer, setupPlayerWindowHarness } from './player-window.test-support';
+import {
+  advanceNatively,
+  renderPlayer,
+  setupPlayerWindowHarness,
+} from './player-window.test-support';
 import { usePlayer } from './use-player';
 
 const harness = setupPlayerWindowHarness();
@@ -40,10 +44,6 @@ function holdUpcomingEntries(): void {
     ),
   );
   reconcileUpcomingSpy.mockReturnValue({ kind: 'unchanged' });
-}
-
-function advanceNatively(times: number): void {
-  for (let move = 1; move <= times; move += 1) act(() => harness.fake.moveNatively(move));
 }
 
 describe('player window sync', () => {
@@ -198,7 +198,7 @@ describe('player window sync', () => {
     harness.fake.calls.length = 0;
 
     // When native moves forward past the history limit
-    advanceNatively(windowService.MAX_WINDOW_HISTORY + 1);
+    advanceNatively(harness, windowService.MAX_WINDOW_HISTORY + 1);
 
     // Then one full reload restarts the window around the current track with a short history
     expect(result.current.currentTrack?.id).toBe('track-21');

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+import type { SourceRadioSelection } from '@/shared/components/SourceRadio';
+
 import { RemoteSourceSetting } from './RemoteSourceSetting';
 import type { RemoteSourceAdapter } from './remote-source.contract';
 
@@ -10,60 +13,71 @@ const adapter: RemoteSourceAdapter<TestConnection> = {
   storageKey: 'test.server',
   connect: async () => ({
     ok: true,
-    connection: { serverUrl: 'https://example.com' },
+    connection: { serverUrl: 'https://music.example.com' },
     trackCount: 7,
   }),
   reconnect: async () => ({ ok: false }),
   fetchTracks: async () => [],
 };
 
+function renderSetting(selection: Partial<SourceRadioSelection> = {}): void {
+  render(
+    <RemoteSourceSetting
+      adapter={adapter}
+      description="A server for tests"
+      selection={{ selected: false, disabled: false, onPress: () => {}, ...selection }}
+    />,
+  );
+}
+
+async function connectServer(): Promise<void> {
+  fireEvent.click(await screen.findByLabelText('Connect Test server'));
+  fireEvent.change(screen.getByLabelText('Server address'), {
+    target: { value: 'https://music.example.com' },
+  });
+  fireEvent.click(screen.getByLabelText('Connect'));
+  await waitFor(() => expect(screen.getByText('Connected · 7 songs')).toBeTruthy());
+}
+
 describe('RemoteSourceSetting', () => {
-  it('disables source selection while the source is disconnected', async () => {
-    // Given a disconnected remote source
-    let selectCount = 0;
-    render(
-      <RemoteSourceSetting
-        adapter={adapter}
-        selection={{
-          selected: false,
-          disabled: false,
-          onPress: () => {
-            selectCount += 1;
-          },
-        }}
-      />,
-    );
+  it('offers to connect, not to choose, a source that is disconnected', async () => {
+    // Given a source with no saved connection
 
-    // When the source setting finishes checking its connection
-    const radio = await screen.findByRole('radio', { name: 'Test server' });
-    fireEvent.click(radio);
+    // When its row has finished checking
+    renderSetting();
+    const button = await screen.findByRole('button', { name: 'Connect Test server' });
 
-    // Then the disconnected source cannot be selected
-    expect(radio.getAttribute('aria-disabled')).toBe('true');
-    expect(selectCount).toBe(0);
+    // Then it can be connected but not chosen
+    expect(button).toBeTruthy();
+    expect(screen.getByText('A server for tests')).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
   });
 
-  it('connects, shows the track count, and disconnects the source', async () => {
-    // Given a remote source with no saved connection
-    render(<RemoteSourceSetting adapter={adapter} />);
-    await waitFor(() => expect(screen.getByText('Connect Test server')).toBeTruthy());
+  it('can be chosen once connected', async () => {
+    // Given a connected source that is not in use
+    let selectCount = 0;
+    renderSetting({ onPress: () => (selectCount += 1) });
+    await connectServer();
 
-    // When the source is connected through its setting
-    fireEvent.click(screen.getByText('Connect Test server'));
-    fireEvent.change(screen.getByPlaceholderText('Server URL'), {
-      target: { value: 'https://example.com' },
-    });
-    fireEvent.click(screen.getByText('Connect'));
+    // When it is chosen
+    fireEvent.click(screen.getByRole('radio', { name: 'Test server' }));
 
-    // Then the setting shows the connected source and its track count
-    await waitFor(() => expect(screen.getByText('Test server · 7 tracks')).toBeTruthy());
-    fireEvent.click(screen.getByText('Test server · 7 tracks'));
-    expect(screen.getByText('Connected to https://example.com')).toBeTruthy();
+    // Then it becomes the source
+    expect(selectCount).toBe(1);
+  });
 
-    // When the connected source is disconnected
-    fireEvent.click(screen.getByText('Disconnect'));
+  it('opens the server and disconnects it', async () => {
+    // Given a connected source with its details open
+    renderSetting({ selected: true });
+    await connectServer();
+    fireEvent.click(screen.getByText('Connected · 7 songs'));
+    expect(screen.getByText('music.example.com')).toBeTruthy();
 
-    // Then the setting returns to its disconnected state
-    await waitFor(() => expect(screen.getByText('Connect Test server')).toBeTruthy());
+    // When it is disconnected
+    fireEvent.click(screen.getByLabelText('Disconnect'));
+
+    // Then the row offers to connect again and the details are gone
+    await screen.findByLabelText('Connect Test server');
+    await waitFor(() => expect(screen.queryByText('music.example.com') === null).toBe(true));
   });
 });

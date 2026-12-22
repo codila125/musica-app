@@ -15,7 +15,8 @@ export function toTrack(record: AudioAssetRecord): Track {
   return {
     id: record.id,
     uri: record.uri,
-    title: titleFromFilename(record.filename),
+    title: record.title ?? titleFromFilename(record.filename),
+    ...(record.artist ? { artist: record.artist } : {}),
     durationMs: record.durationMs ?? 0,
     ...(format ? { format } : {}),
   };

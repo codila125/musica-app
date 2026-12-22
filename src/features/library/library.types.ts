@@ -7,6 +7,9 @@ export type AudioAssetRecord = {
   readonly id: string;
   readonly uri: string;
   readonly filename: string;
+  /** The title and artist written in the file, when there are any. */
+  readonly title?: string;
+  readonly artist?: string;
   readonly durationMs: number | undefined;
 };
 

@@ -1,17 +1,16 @@
-import { type ReactElement, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { type ReactElement, useRef, useState } from 'react';
+import { StyleSheet, type TextInputInstance, View } from 'react-native';
 
+import { Button } from '@/shared/components/Button';
+import { TextField } from '@/shared/components/TextField';
 import { ThemedText } from '@/shared/components/ThemedText';
-import { ThemedTextInput } from '@/shared/components/ThemedTextInput';
-import { useTheme } from '@/shared/hooks/use-theme';
-import { Spacing } from '@/shared/theme';
+import { NoticeCard } from '@/shared/overlays/NoticeCard';
 
 import { isLocalServerUrl } from './is-local-host';
 import { RemoteSourceMessage } from './messages';
 import { validateServerUrl } from './normalize-url';
 import type { RemoteCredentials } from './remote-source.contract';
 import type { ConnectResult } from './remote-source.state';
-import { REMOTE_SOURCE_STYLES } from './remote-source.styles';
 
 type RemoteConnectFormProps = {
   readonly name: string;
@@ -19,16 +18,26 @@ type RemoteConnectFormProps = {
   readonly onConnected: () => void;
 };
 
+type Problem = { readonly title: string; readonly message?: string };
+
 type SubmitState =
   | { status: 'idle' }
   | { status: 'confirmingInsecure'; serverUrl: string }
   | { status: 'submitting' }
-  | { status: 'error'; message: string };
+  | { status: 'error'; problem: Problem };
 
-function connectLabel(submit: SubmitState): string {
-  if (submit.status === 'submitting') return 'Connecting…';
-  if (submit.status === 'confirmingInsecure') return 'Connect anyway';
-  return 'Connect';
+const CONNECT_LABELS: Readonly<Record<SubmitState['status'], string>> = {
+  idle: 'Connect',
+  confirmingInsecure: 'Connect anyway',
+  submitting: 'Connecting…',
+  error: 'Try again',
+};
+
+/** The first sentence says what happened, the rest what to do about it. */
+function problemFrom(error: string): Problem {
+  const sentenceEnd = error.indexOf('. ');
+  if (sentenceEnd < 0) return { title: 'Couldn’t connect', message: error };
+  return { title: error.slice(0, sentenceEnd), message: error.slice(sentenceEnd + 2) };
 }
 
 export function RemoteConnectForm({
@@ -36,14 +45,14 @@ export function RemoteConnectForm({
   onConnect,
   onConnected,
 }: RemoteConnectFormProps): ReactElement {
-  const theme = useTheme();
   const [serverUrl, setServerUrl] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [submit, setSubmit] = useState<SubmitState>({ status: 'idle' });
+  const usernameField = useRef<TextInputInstance>(null);
+  const passwordField = useRef<TextInputInstance>(null);
 
-  const connectTo = async (validatedUrl: string) => {
+  const connectTo = async (validatedUrl: string): Promise<void> => {
     setSubmit({ status: 'submitting' });
     try {
       const result = await onConnect({ serverUrl: validatedUrl, username, password });
@@ -53,17 +62,25 @@ export function RemoteConnectForm({
         onConnected();
         return;
       }
-      setSubmit({ status: 'error', message: result.error });
+      setSubmit({ status: 'error', problem: problemFrom(result.error) });
     } catch (error) {
       console.warn(`Failed to connect to ${name}`, error);
-      setSubmit({ status: 'error', message: 'Could not connect. Try again.' });
+      setSubmit({ status: 'error', problem: problemFrom('Could not connect. Try again.') });
     }
   };
 
-  const handlePressConnect = () => {
+  const handleSubmit = (): void => {
+    if (submit.status === 'submitting') return;
+    if (submit.status === 'confirmingInsecure') {
+      void connectTo(submit.serverUrl);
+      return;
+    }
     const validation = validateServerUrl(serverUrl);
     if (validation.status === 'invalid') {
-      setSubmit({ status: 'error', message: validation.reason });
+      setSubmit({
+        status: 'error',
+        problem: { title: 'Check the server address', message: validation.reason },
+      });
       return;
     }
     if (validation.url.startsWith('http:') && !isLocalServerUrl(validation.url)) {
@@ -73,98 +90,92 @@ export function RemoteConnectForm({
     void connectTo(validation.url);
   };
 
-  const handleChangeServerUrl = (text: string) => {
+  const handleChangeServerUrl = (text: string): void => {
     setServerUrl(text);
     if (submit.status === 'confirmingInsecure') setSubmit({ status: 'idle' });
   };
 
-  const inputStyle = [styles.input, { backgroundColor: theme.backgroundElement }];
-
   return (
-    <>
-      <ThemedTextInput
-        style={inputStyle}
-        placeholder="Server URL"
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-        value={serverUrl}
-        onChangeText={handleChangeServerUrl}
-      />
-      <ThemedTextInput
-        style={inputStyle}
-        placeholder="Username"
-        autoCapitalize="none"
-        autoCorrect={false}
-        value={username}
-        onChangeText={setUsername}
-      />
-      <View style={styles.passwordRow}>
-        <ThemedTextInput
-          style={[inputStyle, styles.passwordInput]}
-          placeholder="Password"
+    <View>
+      <ConnectNotice submit={submit} />
+      <View style={styles.fields}>
+        <TextField
+          label="Server address"
           autoCapitalize="none"
           autoCorrect={false}
-          secureTextEntry={!isPasswordVisible}
+          keyboardType="url"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => usernameField.current?.focus()}
+          value={serverUrl}
+          onChangeText={handleChangeServerUrl}
+        />
+        <TextField
+          ref={usernameField}
+          label="Username"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordField.current?.focus()}
+          value={username}
+          onChangeText={setUsername}
+        />
+        <TextField
+          ref={passwordField}
+          label="Password"
+          isPassword
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="go"
+          onSubmitEditing={handleSubmit}
           value={password}
           onChangeText={setPassword}
         />
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setIsPasswordVisible((current) => !current)}
-          style={styles.reveal}
-        >
-          <ThemedText type="small" themeColor="textSecondary">
-            {isPasswordVisible ? 'Hide' : 'Show'}
-          </ThemedText>
-        </Pressable>
       </View>
+      <Button
+        label={CONNECT_LABELS[submit.status]}
+        variant="primary"
+        size="large"
+        isBusy={submit.status === 'submitting'}
+        onPress={handleSubmit}
+        style={styles.submit}
+      />
+    </View>
+  );
+}
 
-      {submit.status === 'error' && (
-        <ThemedText type="small" themeColor="textSecondary">
-          {submit.message}
-        </ThemedText>
-      )}
-
-      {submit.status === 'confirmingInsecure' && (
-        <ThemedText type="small" themeColor="textSecondary">
-          {RemoteSourceMessage.insecureHttp}
-        </ThemedText>
-      )}
-
-      <Pressable
-        accessibilityRole="button"
-        disabled={submit.status === 'submitting'}
-        onPress={
-          submit.status === 'confirmingInsecure'
-            ? () => void connectTo(submit.serverUrl)
-            : handlePressConnect
-        }
-        style={[REMOTE_SOURCE_STYLES.button, { backgroundColor: theme.backgroundSelected }]}
-      >
-        <ThemedText type="smallBold">{connectLabel(submit)}</ThemedText>
-      </Pressable>
-    </>
+/** What the listener should know before pressing the button: a problem, or how the password is used. */
+function ConnectNotice({ submit }: { readonly submit: SubmitState }): ReactElement {
+  if (submit.status === 'error') {
+    return <NoticeCard glyph="error" {...submit.problem} style={styles.notice} />;
+  }
+  if (submit.status === 'confirmingInsecure') {
+    return (
+      <NoticeCard glyph="lock-open" {...RemoteSourceMessage.insecureHttp} style={styles.notice} />
+    );
+  }
+  return (
+    <ThemedText type="lead" themeColor="textSecondary" style={styles.promise}>
+      Your password is used once to sign in and never saved.
+    </ThemedText>
   );
 }
 
 const styles = StyleSheet.create({
-  input: {
-    borderRadius: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
+  notice: {
+    marginTop: 20,
+    marginBottom: 14,
+  },
+  promise: {
+    marginTop: 8,
+    marginBottom: 24,
     fontSize: 16,
   },
-  passwordRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
+  fields: {
+    gap: 12,
   },
-  passwordInput: {
-    flex: 1,
-  },
-  reveal: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
+  submit: {
+    marginTop: 22,
   },
 });

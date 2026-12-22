@@ -42,6 +42,14 @@ export function usePlaylistWindow({
 }: PlaylistWindowOptions): PlaylistWindowControls {
   const windowRef = useRef<PlaylistWindow | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a replaced playlist starts empty, so the mirror of the old one is dropped
+  useEffect(
+    () => () => {
+      windowRef.current = null;
+    },
+    [playlist],
+  );
+
   const loadTrack = useCallback(
     (track: Track, { autoplay }: { readonly autoplay: boolean }): void => {
       const window = buildPlaylistWindow(track, neighbours(track), resolveUri);
