@@ -14,6 +14,7 @@ import type { ReactElement } from 'react';
 import { Platform, Share, Text } from 'react-native';
 import { makeExpoRouterMock } from '@/app-shell/expo-router.test-support';
 import { clearFatalError } from '@/features/crash-report/fatal-error.store';
+import { setLaunchIntroStatus } from '@/features/launch/launch-intro.store';
 import { silenceExpectedErrors } from '@/lib/console.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import { actAsync } from '@/lib/react.test-support';
@@ -107,6 +108,7 @@ function raiseGlobalError(error: unknown, isFatal: boolean): void {
 }
 
 beforeEach(() => {
+  setLaunchIntroStatus('played');
   installedHandler = previousHandler;
   Object.defineProperty(globalThis, 'ErrorUtils', {
     configurable: true,

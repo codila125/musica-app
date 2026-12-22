@@ -1,32 +1,42 @@
 import { type ReactElement, useEffect, useState } from 'react';
-import { Appearance, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, {
-  type DerivedValue,
+import {
+  Animated,
+  Appearance,
   Easing,
-  useAnimatedStyle,
-  useDerivedValue,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { hideNativeSplash, holdNativeSplash } from '@/lib/splash-screen';
 import { Picture } from '@/shared/components/Picture';
 import { RecordHorizon } from '@/shared/components/RecordHorizon';
 import { Surface } from '@/shared/components/Surface';
 import { ThemedText } from '@/shared/components/ThemedText';
+import { firstPageShown } from '@/shared/first-page-shown';
 import { useDock } from '@/shared/layout/dock';
 import { useWindowLayout } from '@/shared/layout/use-window-layout';
 import { useMaterials } from '@/shared/materials/use-materials';
 import { REDUCED_FADE_MS } from '@/shared/motion/motion';
 import { type ColorScheme, resolvePalette } from '@/shared/palettes';
 
-import { getLaunchIntroStatus, setLaunchIntroStatus } from './launch-intro.store';
-import { LAUNCH_MS, launchFrameAt, letterFrameAt, restingRimHeight } from './launch-timeline';
+import { whenFramesAreEven } from './even-frames';
+import { alongTimeline, turnAlongTimeline } from './launch-motion';
+import {
+  ENTERED_MS,
+  LAUNCH_MS,
+  type LaunchFrame,
+  launchFrameAt,
+  letterFrameAt,
+  restingRimHeight,
+} from './launch-timeline';
 import { SPLASH_MARK_SIZE } from './splash-mark';
 import { TurningRecord } from './TurningRecord';
+import type { LaunchStage } from './use-launch-stage';
 
 holdNativeSplash();
+// Read before the saved palette is applied, as that changes what the phone's mode reads as.
+const SPLASH_PALETTE = resolvePalette('system', Appearance.getColorScheme());
 
 /** The pictures the native splash shows; it follows the phone, not the theme chosen in the app. */
 const SPLASH_MARKS: Readonly<Record<ColorScheme, number>> = {
@@ -39,84 +49,108 @@ const SUN_SIZE = 256;
 const SKIP_FADE_MS = 180;
 /** The splash must never outstay a picture that fails to load. */
 const LONGEST_WAIT_MS = 700;
+/** The mark, the cloth, the sun, and the record twice. */
+const PICTURE_COUNT = 5;
+/** A server can be slow, or there may be nothing to play yet. */
+const LONGEST_HOLD_MS = 1500;
 
-/** Plays once per cold start over the app, which loads underneath. */
-export function LaunchIntro(): ReactElement | null {
-  const isMotionReduced = useReducedMotion();
-  const [isShown, setIsShown] = useState(
-    () => !isMotionReduced && getLaunchIntroStatus() === 'pending',
-  );
+type RunOptions = { readonly fromMs: number; readonly toMs: number; readonly onEnd: () => void };
 
-  useEffect(() => {
-    if (isShown) return;
-    setLaunchIntroStatus('played');
-    hideNativeSplash({ fadeMs: REDUCED_FADE_MS });
-  }, [isShown]);
-
-  return isShown ? <LaunchAnimation onFinish={() => setIsShown(false)} /> : null;
+/** Moves the clock at its own pace, and says when it has arrived. */
+function runClock(clock: Animated.Value, { fromMs, toMs, onEnd }: RunOptions): void {
+  Animated.timing(clock, {
+    toValue: toMs,
+    duration: toMs - fromMs,
+    easing: Easing.linear,
+    useNativeDriver: true,
+  }).start(({ finished }) => {
+    if (finished) onEnd();
+  });
 }
 
-function LaunchAnimation({ onFinish }: { readonly onFinish: () => void }): ReactElement {
+type LaunchIntroProps = {
+  readonly stage: LaunchStage;
+  /** Everything is in place and still: the time to load the app behind it. */
+  readonly onEntered: () => void;
+  readonly onFinish: () => void;
+};
+
+/** Plays once per cold start, over the app. */
+export function LaunchIntro({ stage, onEntered, onFinish }: LaunchIntroProps): ReactElement | null {
+  const isPlayed = stage === 'played';
+  useEffect(() => {
+    if (isPlayed) hideNativeSplash({ fadeMs: REDUCED_FADE_MS });
+  }, [isPlayed]);
+
+  return isPlayed ? null : (
+    <LaunchAnimation stage={stage} onEntered={onEntered} onFinish={onFinish} />
+  );
+}
+
+function LaunchAnimation({ stage, onEntered, onFinish }: LaunchIntroProps): ReactElement {
   const window = useWindowDimensions();
   const dock = useDock();
   const isPhone = useWindowLayout().windowClass === 'phone';
-  const [splash] = useState(() => resolvePalette('system', Appearance.getColorScheme()));
-  const [isPlaying, setIsPlaying] = useState(false);
-  const clock = useSharedValue(0);
-  const presence = useSharedValue(1);
+  const [loadedCount, setLoadedCount] = useState(0);
+  const [isWaitOver, setIsWaitOver] = useState(false);
+  const [clock] = useState(() => new Animated.Value(0));
+  const [presence] = useState(() => new Animated.Value(1));
+  const isPlaying = isWaitOver || loadedCount >= PICTURE_COUNT;
 
   const rimHeight = restingRimHeight(window);
   const drop = isPhone ? rimHeight - dock.nav : rimHeight;
-  const frame = useDerivedValue(() => launchFrameAt(clock.get(), { rimHeight, drop }));
+  const along = (part: keyof LaunchFrame): Animated.AnimatedInterpolation<number> =>
+    alongTimeline(clock, (ms) => launchFrameAt(ms, { rimHeight, drop })[part]);
+  const turn = turnAlongTimeline(clock, (ms) => launchFrameAt(ms, { rimHeight, drop }).recordTurn);
 
-  const handleReady = (): void => setIsPlaying(true);
+  const handleLoad = (): void => setLoadedCount((count) => count + 1);
   const handleSkip = (): void => {
-    setIsPlaying(true);
-    presence.set(
-      withTiming(0, { duration: SKIP_FADE_MS }, (isDone) => {
-        if (isDone) scheduleOnRN(onFinish);
-      }),
-    );
+    setIsWaitOver(true);
+    onEntered();
+    Animated.timing(presence, {
+      toValue: 0,
+      duration: SKIP_FADE_MS,
+      useNativeDriver: true,
+    }).start(onFinish);
   };
 
   useEffect(() => {
-    const longestWait = setTimeout(() => setIsPlaying(true), LONGEST_WAIT_MS);
+    const longestWait = setTimeout(() => setIsWaitOver(true), LONGEST_WAIT_MS);
     return () => clearTimeout(longestWait);
   }, []);
 
   useEffect(() => {
     if (!isPlaying) return;
     hideNativeSplash({ fadeMs: 0 });
-    clock.set(
-      withTiming(LAUNCH_MS, { duration: LAUNCH_MS, easing: Easing.linear }, (isDone) => {
-        if (isDone) scheduleOnRN(onFinish);
-      }),
-    );
-  }, [clock, isPlaying, onFinish]);
+    runClock(clock, { fromMs: 0, toMs: ENTERED_MS, onEnd: onEntered });
+  }, [clock, isPlaying, onEntered]);
 
-  const overlay = useAnimatedStyle(() => ({ opacity: presence.get() }));
-  const tile = useAnimatedStyle(() => ({ opacity: clock.get() < COVERED_MS ? 1 : 0 }));
-  const cloth = useAnimatedStyle(() => ({ opacity: frame.get().clothOpacity }));
-  const mark = useAnimatedStyle(() => ({
-    opacity: frame.get().markOpacity,
-    transform: [{ translateY: frame.get().markShift }],
-  }));
-  const sun = useAnimatedStyle(() => ({
-    opacity: frame.get().sunOpacity,
-    transform: [{ translateY: frame.get().sunShift }, { scale: frame.get().sunScale }],
-  }));
-  const record = useAnimatedStyle(() => ({
-    opacity: frame.get().recordOpacity,
-    transform: [{ translateY: frame.get().recordShift }],
-  }));
-  const turn = useDerivedValue(() => frame.get().recordTurn);
-  const word = useAnimatedStyle(() => ({
-    opacity: frame.get().wordOpacity,
-    transform: [{ translateY: frame.get().wordShift }],
-  }));
+  useEffect(() => {
+    if (stage !== 'holding') return;
+    const leave = (): void =>
+      runClock(clock, { fromMs: ENTERED_MS, toMs: LAUNCH_MS, onEnd: onFinish });
+    let stopWatching = (): void => {};
+    const longestHold = setTimeout(() => {
+      stopWaiting();
+      leave();
+    }, LONGEST_HOLD_MS);
+    // The first songs and their covers are still being drawn when the page says it is there.
+    const stopListening = firstPageShown.listen(() => {
+      stopWatching = whenFramesAreEven(() => {
+        stopWaiting();
+        leave();
+      });
+    });
+    function stopWaiting(): void {
+      stopListening();
+      stopWatching();
+      clearTimeout(longestHold);
+    }
+    return stopWaiting;
+  }, [clock, onFinish, stage]);
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, overlay]}>
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity: presence }]}>
       <Pressable
         testID="launch-intro"
         aria-hidden
@@ -125,27 +159,59 @@ function LaunchAnimation({ onFinish }: { readonly onFinish: () => void }): React
         style={StyleSheet.absoluteFill}
       >
         <Animated.View
-          style={[StyleSheet.absoluteFill, { backgroundColor: splash.logo.tile }, tile]}
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: SPLASH_PALETTE.logo.tile, opacity: along('tileOpacity') },
+          ]}
         />
-        <Animated.View style={[StyleSheet.absoluteFill, cloth]}>
-          <Surface material="cloth" style={StyleSheet.absoluteFill} />
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: along('clothOpacity') }]}>
+          <Surface material="cloth" onPictureLoadEnd={handleLoad} style={StyleSheet.absoluteFill} />
         </Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.centred, mark]}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            styles.centred,
+            { opacity: along('markOpacity'), transform: [{ translateY: along('markShift') }] },
+          ]}
+        >
           <Picture
-            source={SPLASH_MARKS[splash.scheme]}
-            onLoadEnd={handleReady}
+            source={SPLASH_MARKS[SPLASH_PALETTE.scheme]}
+            onLoadEnd={handleLoad}
             style={styles.mark}
           />
         </Animated.View>
-        <Animated.View style={[styles.sun, { bottom: rimHeight - SUN_SIZE }, sun]}>
-          <Surface material="sun" style={styles.sunDisc} />
+        <Animated.View
+          style={[
+            styles.sun,
+            {
+              bottom: rimHeight - SUN_SIZE,
+              opacity: along('sunOpacity'),
+              transform: [{ translateY: along('sunShift') }, { scale: along('sunScale') }],
+            },
+          ]}
+        >
+          <Surface material="sun" onPictureLoadEnd={handleLoad} style={styles.sunDisc} />
         </Animated.View>
-        <Animated.View style={[styles.record, { height: rimHeight }, record]}>
+        <Animated.View
+          style={[
+            styles.record,
+            {
+              height: rimHeight,
+              opacity: along('recordOpacity'),
+              transform: [{ translateY: along('recordShift') }],
+            },
+          ]}
+        >
           <RecordHorizon width={window.width} top={0} height={rimHeight}>
-            <TurningRecord width={window.width} turn={turn} />
+            <TurningRecord width={window.width} turn={turn} onLoadEnd={handleLoad} />
           </RecordHorizon>
         </Animated.View>
-        <Animated.View style={[styles.word, word]}>
+        <Animated.View
+          style={[
+            styles.word,
+            { opacity: along('wordOpacity'), transform: [{ translateY: along('wordShift') }] },
+          ]}
+        >
           <LaunchWord clock={clock} />
         </Animated.View>
       </Pressable>
@@ -153,7 +219,7 @@ function LaunchAnimation({ onFinish }: { readonly onFinish: () => void }): React
   );
 }
 
-type ClockProps = { readonly clock: DerivedValue<number> };
+type ClockProps = { readonly clock: Animated.Value };
 
 /** Grained like every page title, with flecks in the page's own colour. */
 function LaunchWord({ clock }: ClockProps): ReactElement {
@@ -171,10 +237,10 @@ function LaunchWord({ clock }: ClockProps): ReactElement {
 type LaunchLetterProps = ClockProps & { readonly letter: string; readonly index: number };
 
 function LaunchLetter({ letter, index, clock }: LaunchLetterProps): ReactElement {
-  const arriving = useAnimatedStyle(() => {
-    const { opacity, shift } = letterFrameAt(clock.get(), index);
-    return { opacity, transform: [{ translateY: shift }] };
-  });
+  const arriving = {
+    opacity: alongTimeline(clock, (ms) => letterFrameAt(ms, index).opacity),
+    transform: [{ translateY: alongTimeline(clock, (ms) => letterFrameAt(ms, index).shift) }],
+  };
   return (
     <Animated.View style={[styles.letter, arriving]}>
       <ThemedText type="headline" allowFontScaling={false} style={styles.letterText}>
@@ -183,9 +249,6 @@ function LaunchLetter({ letter, index, clock }: LaunchLetterProps): ReactElement
     </Animated.View>
   );
 }
-
-/** By now the cloth covers the splash colour, which must not show again as the cloth fades. */
-const COVERED_MS = 2400;
 
 const styles = StyleSheet.create({
   centred: {

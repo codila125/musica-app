@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { type ReactElement, useCallback } from 'react';
+import { type ReactElement, useCallback, useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { BrowseRow } from '@/features/library/browse-rows';
@@ -22,6 +22,7 @@ import { MessagePage } from '@/shared/components/MessagePage';
 import { Page } from '@/shared/components/Page';
 import { ShuffleButton } from '@/shared/components/ShuffleButton';
 import { SortControl } from '@/shared/components/SortControl';
+import { firstPageShown } from '@/shared/first-page-shown';
 import { useRandomQueue } from '@/shared/hooks/use-random-queue';
 import { useSearch } from '@/shared/hooks/use-search';
 import { useTheme } from '@/shared/hooks/use-theme';
@@ -69,6 +70,10 @@ export function HomeScreen({
   const search = useSearch(isFocused);
   const { sortSelection, setSortSelection } = usePersistentSortSelection('online');
   const { activeSource, tracks, ...songs } = useMusicSource(sortSelection, isFocused, search.query);
+  const hasSomethingToShow = tracks.length > 0 || songs.error !== null;
+  useEffect(() => {
+    if (hasSomethingToShow) firstPageShown.send();
+  }, [hasSomethingToShow]);
   const { view, views, setView } = useLibraryView(activeSource);
   const { items: rows, ...browse } = useLibraryBrowse({
     source: activeSource,

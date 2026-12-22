@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
-import { LAUNCH_MS, launchFrameAt, letterFrameAt, restingRimHeight } from './launch-timeline';
+import {
+  ENTERED_MS,
+  LAUNCH_MS,
+  launchFrameAt,
+  letterFrameAt,
+  restingRimHeight,
+} from './launch-timeline';
 
 const PLACES = { rimHeight: 260, drop: 150 } as const;
 
@@ -19,10 +25,10 @@ describe('launchFrameAt', () => {
   });
 
   it('has the sun up behind a still record once it has risen', () => {
-    // Given the rise takes 1300 ms from 150 ms
+    // Given the way in
 
     // When it is over
-    const frame = launchFrameAt(1450, PLACES);
+    const frame = launchFrameAt(ENTERED_MS, PLACES);
 
     // Then the sun stands above the rim and the mark is gone
     expect(frame.recordShift).toBe(0);
@@ -30,11 +36,35 @@ describe('launchFrameAt', () => {
     expect(frame.markOpacity).toBe(0);
   });
 
+  it('hides the word until its letters come, as its texture would show without them', () => {
+    // Given the way in, before the first letter
+
+    // When a frame is drawn
+    const frame = launchFrameAt(300, PLACES);
+
+    // Then there is no trace of the word
+    expect(frame.wordOpacity).toBe(0);
+  });
+
+  it('is completely still once it is in, so the app can load behind it', () => {
+    // Given the way in is over
+
+    // When the frames before and after the wait are compared
+    const before = launchFrameAt(ENTERED_MS, PLACES);
+    const after = launchFrameAt(ENTERED_MS + 1, PLACES);
+
+    // Then nothing jumps
+    expect(before.recordTurn).toBeCloseTo(0);
+    expect(after.sunShift).toBeCloseTo(before.sunShift, 1);
+    expect(after.wordOpacity).toBeCloseTo(before.wordOpacity, 1);
+    expect(before.clothOpacity).toBe(1);
+  });
+
   it('drops the record to the nav before the app is fully shown', () => {
-    // Given the record travels from 2100 ms for 750 ms
+    // Given the record travels from 1500 ms for 750 ms
 
     // When it lands
-    const frame = launchFrameAt(2850, PLACES);
+    const frame = launchFrameAt(2250, PLACES);
 
     // Then it is where the nav is, unturned, with the small sun hidden
     expect(frame.recordShift).toBe(PLACES.drop);
@@ -72,7 +102,7 @@ describe('letterFrameAt', () => {
     // Given all letters have had time to arrive
 
     // When the last letter is looked at
-    const last = letterFrameAt(1400, 5);
+    const last = letterFrameAt(ENTERED_MS, 5);
 
     // Then it is fully shown and on the line
     expect(last).toEqual({ opacity: 1, shift: 0 });

@@ -3,6 +3,7 @@ import type { ExpoConfig } from 'expo/config';
 import packageJson from './package.json';
 import { withNightIcon } from './scripts/brand/with-night-icon.ts';
 import { withLeanApk } from './scripts/native/with-lean-apk.ts';
+import { withSplashStatusBar } from './scripts/native/with-splash-status-bar.ts';
 import { SPLASH_MARK_SIZE } from './src/features/launch/splash-mark.ts';
 import { FONT_FAMILY } from './src/shared/font.ts';
 import { resolvePalette } from './src/shared/palettes.ts';
@@ -152,7 +153,7 @@ const config: ExpoConfig = {
 };
 
 const nativeConfig: ExpoConfig = withLeanApk(
-  withNightIcon(config, `./assets/images/icons/${DARK.name}`),
+  withSplashStatusBar(withNightIcon(config, `./assets/images/icons/${DARK.name}`)),
 );
 
 export default nativeConfig;

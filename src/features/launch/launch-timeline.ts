@@ -1,7 +1,9 @@
 import type { WindowSize } from '@/shared/layout/window-layout';
 
-/** The whole animation runs off one clock, so its parts can never drift apart. */
-export const LAUNCH_MS = 3100;
+// The whole animation runs off one clock, so its parts can never drift apart. It stops once
+// everything is in, and goes on when the app behind it is ready.
+export const ENTERED_MS = 1450;
+export const LAUNCH_MS = 2500;
 
 type LaunchPlaces = {
   /** From the bottom of the screen up to the rim while the word is shown. */
@@ -14,6 +16,8 @@ export type LaunchFrame = {
   readonly markOpacity: number;
   readonly markShift: number;
   readonly clothOpacity: number;
+  /** The splash colour. By the time it goes the cloth covers it, so it does not show again. */
+  readonly tileOpacity: number;
   readonly recordShift: number;
   /** In degrees. */
   readonly recordTurn: number;
@@ -43,45 +47,41 @@ const MOST_RIM_HEIGHT = 290;
 const RIM_SHARE = { width: 0.64, height: 0.326 } as const;
 
 function shareOf(ms: number, start: number, duration: number): number {
-  'worklet';
   return Math.max(0, Math.min(1, (ms - start) / duration));
 }
 
 function arriving(ms: number, start: number, duration: number): number {
-  'worklet';
   return 1 - (1 - shareOf(ms, start, duration)) ** 4;
 }
 
 function travelling(ms: number, start: number, duration: number): number {
-  'worklet';
   const share = shareOf(ms, start, duration);
   return share < 0.5 ? 4 * share ** 3 : 1 - (2 - 2 * share) ** 3 / 2;
 }
 
 /** Where everything is `ms` after the native splash goes. */
 export function launchFrameAt(ms: number, { rimHeight, drop }: LaunchPlaces): LaunchFrame {
-  'worklet';
   const entering = arriving(ms, 0, 700);
   const rising = arriving(ms, 150, 1300);
-  const leaving = travelling(ms, 2100, 750);
+  const leaving = travelling(ms, 1500, 750);
   const recordShift = (1 - entering) * rimHeight + leaving * drop;
   return {
     markOpacity: 1 - shareOf(ms, 0, 280),
     markShift: travelling(ms, 0, 400) * MARK_SINK,
-    clothOpacity: shareOf(ms, 0, 250) - shareOf(ms, 2450, 420),
+    clothOpacity: shareOf(ms, 0, 250) - shareOf(ms, 1850, 420),
+    tileOpacity: ms < 1800 ? 1 : 0,
     recordShift,
-    recordTurn: (1 - arriving(ms, 150, 1900)) * FIRST_TURN,
-    recordOpacity: 1 - shareOf(ms, 2850, 250),
+    recordTurn: (1 - arriving(ms, 150, 1300)) * FIRST_TURN,
+    recordOpacity: 1 - shareOf(ms, 2250, 250),
     sunShift: recordShift + SUN_HIDDEN - rising * SUN_RISE + leaving * SUN_SINK,
     sunScale: 1 - leaving * SUN_SHRINK,
-    sunOpacity: ms > 2700 ? 0 : 1,
-    wordOpacity: 1 - shareOf(ms, 2050, 260),
+    sunOpacity: ms > 2100 ? 0 : 1,
+    wordOpacity: ms < LETTERS_START_MS ? 0 : 1 - shareOf(ms, ENTERED_MS, 260),
     wordShift: -leaving * WORD_LIFT,
   };
 }
 
 export function letterFrameAt(ms: number, index: number): LetterFrame {
-  'worklet';
   const start = LETTERS_START_MS + index * LETTER_STEP_MS;
   return {
     opacity: arriving(ms, start, 420),
