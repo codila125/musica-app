@@ -3,8 +3,9 @@ import expoPackageJson from 'expo/package.json';
 import appConfig from '../../app.config';
 import easConfig from '../../eas.json';
 import packageJson from '../../package.json';
+import { SPLASH_MARK_SIZE } from '../../src/features/launch/splash-mark';
 import { FONT_FAMILY } from '../../src/shared/font';
-import { PALETTES } from '../../src/shared/palettes';
+import { resolvePalette } from '../../src/shared/palettes';
 
 describe('native app configuration', () => {
   it('shows the app as musica on the home screen', () => {
@@ -150,6 +151,27 @@ describe('native app configuration', () => {
     ]);
   });
 
+  it('keeps the APK small, as listeners download it directly', () => {
+    // Given no store compresses the download
+
+    // When the native build plugins are inspected
+    const buildPlugin = appConfig.plugins?.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties',
+    );
+
+    // Then libraries are compressed, and the image formats of React Native's unused image view are left out
+    expect(buildPlugin).toEqual([
+      'expo-build-properties',
+      expect.objectContaining({
+        android: expect.objectContaining({
+          useLegacyPackaging: true,
+          gifEnabled: false,
+          webpEnabled: false,
+        }),
+      }),
+    ]);
+  });
+
   it('starts EAS Observe without consent so nothing is sent before the listener agrees', () => {
     // Given usage data is only shared after the first-launch prompt
 
@@ -171,14 +193,61 @@ describe('native app configuration', () => {
     expect(Bun.semver.satisfies(expoPackageJson.version, '>=58.0.0')).toBe(true);
   });
 
-  it('installs the Sunset Horizon icon', () => {
-    // Given Sunset is the installed app icon
+  it('installs the textured Sunset icon, and the Night one for dark mode', () => {
+    // Given the phone's light and dark modes show Sunset and Night
 
     // When the icon configuration is inspected
+    const { ios, android } = appConfig;
 
-    // Then iOS and Android both use the Sunset artwork and tile colour
-    expect(appConfig.ios?.icon).toBe('./assets/images/icons/sunset/icon.png');
-    expect(appConfig.android?.adaptiveIcon?.backgroundColor).toBe(PALETTES.sunset.logo.tile);
+    // Then both platforms use the materials of each
+    expect(ios?.icon).toEqual({
+      light: './assets/images/icons/sunset/icon.png',
+      dark: './assets/images/icons/night/icon.png',
+    });
+    expect(android?.adaptiveIcon).toMatchObject({
+      foregroundImage: './assets/images/icons/sunset/android-icon-foreground.png',
+      backgroundImage: './assets/images/icons/sunset/android-icon-background.png',
+    });
+    expect(appConfig).toHaveProperty('mods.android.dangerous');
+  });
+
+  it('runs full size on iPads in every orientation while iPhones stay portrait', () => {
+    // Given the app has layouts for wide screens
+
+    // When the iOS configuration is inspected
+    const { orientation, ios } = appConfig;
+
+    // Then only iPads may rotate, and may share the screen with another app
+    expect(orientation).toBe('portrait');
+    expect(ios?.supportsTablet).toBe(true);
+    expect(ios?.requireFullScreen).toBe(false);
+    expect(ios?.infoPlist?.['UISupportedInterfaceOrientations~ipad']).toEqual([
+      'UIInterfaceOrientationPortrait',
+      'UIInterfaceOrientationPortraitUpsideDown',
+      'UIInterfaceOrientationLandscapeLeft',
+      'UIInterfaceOrientationLandscapeRight',
+    ]);
+  });
+
+  it('shows the mark on the splash at the size the launch animation starts from', () => {
+    // Given the launch animation begins with the splash picture still in place
+
+    // When the splash plugin is inspected
+    const splashPlugin = appConfig.plugins?.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen',
+    );
+
+    // Then its size and both backgrounds are the ones the animation uses
+    expect(splashPlugin).toEqual([
+      'expo-splash-screen',
+      expect.objectContaining({
+        imageWidth: SPLASH_MARK_SIZE,
+        backgroundColor: resolvePalette('system', 'light').logo.tile,
+        dark: expect.objectContaining({
+          backgroundColor: resolvePalette('system', 'dark').logo.tile,
+        }),
+      }),
+    ]);
   });
 
   it('embeds the Musica font for Android under its family name', () => {

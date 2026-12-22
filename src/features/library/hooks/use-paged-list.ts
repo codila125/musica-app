@@ -13,6 +13,8 @@ type PagedListOptions = {
   readonly pageSize: number;
   /** The message shown on failure; a function derives it from the error that caused it. */
   readonly errorMessage: string | ((error: unknown) => string);
+  /** What is listed, leaving out the search. While it stays the same, a new `load` replaces the items only once its first page is here. */
+  readonly listKey?: string;
 };
 
 export type PagedList<T> = {
@@ -33,7 +35,7 @@ export type PagedList<T> = {
  */
 export function usePagedList<T>(
   load: PageLoader<T> | null,
-  { pageSize, errorMessage }: PagedListOptions,
+  { pageSize, errorMessage, listKey }: PagedListOptions,
 ): PagedList<T> {
   const [items, setItems] = useState<readonly T[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -47,6 +49,7 @@ export function usePagedList<T>(
   const offsetRef = useRef(0);
   const loadingRef = useRef(false);
   const loadSequenceRef = useRef(0);
+  const shownKeyRef = useRef<string | undefined>(undefined);
 
   const commitItems = useCallback((next: readonly T[]): void => {
     itemsRef.current = next;
@@ -74,12 +77,13 @@ export function usePagedList<T>(
         (loadError: unknown) => {
           if (loadSequenceRef.current !== sequence || controller.signal.aborted) return;
           console.warn('Page load failed', loadError);
+          if (offsetRef.current === 0) commitItems([]);
           setError(typeof errorMessage === 'function' ? errorMessage(loadError) : errorMessage);
           finish();
         },
       );
     },
-    [errorMessage, load, pageSize],
+    [commitItems, errorMessage, load, pageSize],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadToken only triggers a restart on retry.
@@ -89,7 +93,9 @@ export function usePagedList<T>(
     const sequence = ++loadSequenceRef.current;
     offsetRef.current = 0;
     loadingRef.current = false;
-    commitItems([]);
+    const isSameList = load !== null && listKey !== undefined && listKey === shownKeyRef.current;
+    shownKeyRef.current = load === null ? undefined : listKey;
+    if (!isSameList) commitItems([]);
     setError(null);
     setHasMore(false);
     setIsLoadingMore(false);
@@ -99,7 +105,7 @@ export function usePagedList<T>(
       controller.abort();
       loadSequenceRef.current += 1;
     };
-  }, [commitItems, fetchPage, load, reloadToken]);
+  }, [commitItems, fetchPage, listKey, load, reloadToken]);
 
   const loadMore = useCallback((): void => {
     if (loadingRef.current || !hasMore || load === null) return;

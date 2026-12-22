@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["np.com.psbaral.musica.audiotags.AudioTagsModule"]
+  }
+}

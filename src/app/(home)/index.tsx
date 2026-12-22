@@ -11,6 +11,7 @@ export default function HomeRoute(): ReactElement {
       isFocused={useIsFocused()}
       onOpenAlbum={(album) => router.push(browseHref('album', album))}
       onOpenArtist={(artist) => router.push(browseHref('artist', artist))}
+      onOpenSettings={() => router.navigate('/settings')}
     />
   );
 }

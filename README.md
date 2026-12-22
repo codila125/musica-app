@@ -59,8 +59,8 @@ over the existing app to keep your library and settings.
   to your servers.
 - When your server has no lyrics for a song, the app sends the song title and
   artist to [LRCLIB](https://lrclib.net) as you open lyrics or download the
-  song. For music on the phone, the title is the file name. You can turn this
-  off in **Settings → Find lyrics online**.
+  song. For music on the phone without a title of its own, the file name is
+  sent instead. You can turn this off in **Settings → Find lyrics online**.
 - Plain HTTP is allowed for home servers. The app warns before connecting to
   an HTTP address outside your local network.
 - Anonymous crash reports and performance data are sent to

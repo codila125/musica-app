@@ -1,17 +1,18 @@
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 
-import { usePlayerControls } from '@/features/player/hooks/use-player';
 import type { ArtistDetail } from '@/shared/types/library-browse';
 
 import { type ArtistSection, buildArtistSections } from './artist-sections';
-import { fetchArtistDetail } from './browse.service';
+import { fetchArtistDetail, fetchArtistsPage } from './browse.service';
+import { artistDetails } from './browse-details';
 import type { BrowseRow } from './browse-rows';
 import type { BrowseTarget } from './browse-target';
 import { ArtistDetailList } from './components/ArtistDetailList';
+import { ArtistPicture } from './components/ArtistPicture';
+import { BrowseHero } from './components/BrowseHero';
 import { BrowseScreenFrame } from './components/BrowseScreenFrame';
-import { LibraryPlayerBar } from './components/LibraryPlayerBar';
-import { ListLoadState } from './components/ListLoadState';
-import { useLibraryTrackActions } from './hooks/use-library-track-actions';
+import { useBrowsePlayer } from './hooks/use-browse-player';
+import { useBrowseSummary } from './hooks/use-browse-summary';
 import { useLoadedValue, type ValueLoader } from './hooks/use-loaded-value';
 
 const ARTIST_LOAD_ERROR = 'Could not load this artist. Try again.';
@@ -24,7 +25,7 @@ type ArtistScreenProps = {
   readonly onOpenAlbum: (album: BrowseTarget) => void;
 };
 
-/** An artist's albums and tracks; playing a track queues all of the artist's tracks. */
+/** An artist's songs and albums; playing a song queues all of the artist's songs. */
 export function ArtistScreen({
   artist,
   isFocused = true,
@@ -33,6 +34,7 @@ export function ArtistScreen({
 }: ArtistScreenProps): ReactElement {
   const source = artist?.source ?? null;
   const artistId = artist?.id ?? null;
+  const artistName = artist?.name ?? '';
   const load = useMemo(
     (): ValueLoader<ArtistDetail> | null =>
       source === null || artistId === null
@@ -40,18 +42,20 @@ export function ArtistScreen({
         : (signal) => fetchArtistDetail(source, artistId, signal),
     [artistId, source],
   );
-  const detail = useLoadedValue(load, ARTIST_LOAD_ERROR);
+  const loaded = useLoadedValue(load, ARTIST_LOAD_ERROR);
+  const listing = useBrowseSummary(artist, fetchArtistsPage);
+  const detail = loaded.value ?? EMPTY_DETAIL;
   const [expanded, setExpanded] = useState<ReadonlySet<ArtistSection>>(new Set());
   const sections = useMemo(
-    () => buildArtistSections(detail.value ?? EMPTY_DETAIL, expanded),
-    [detail.value, expanded],
+    () => buildArtistSections(detail, { artistName, expanded }),
+    [artistName, detail, expanded],
   );
-  const trackActions = useLibraryTrackActions(source, isFocused);
-  const controls = usePlayerControls(
-    (detail.value ?? EMPTY_DETAIL).tracks,
-    artist === null ? null : `artist:${artist.source}:${artist.id}`,
+  const player = useBrowsePlayer({
+    kind: 'artist',
+    target: artist,
+    tracks: detail.tracks,
     isFocused,
-  );
+  });
   const handlePressAlbum = useCallback(
     (row: BrowseRow): void => {
       if (source !== null) onOpenAlbum({ source, id: row.id, name: row.title });
@@ -65,33 +69,38 @@ export function ArtistScreen({
 
   return (
     <BrowseScreenFrame
-      title={artist?.name ?? ''}
-      unavailableMessage={artist === null ? 'This artist is unavailable.' : null}
+      kind="artist"
+      name={artistName}
+      isAvailable={artist !== null}
+      hasFailed={loaded.error !== null}
+      player={player}
+      isFocused={isFocused}
+      onRetry={loaded.retry}
       onBack={onBack}
     >
-      {(contentPaddingTop) => (
-        <>
-          <ListLoadState
-            isLoading={detail.isLoading}
-            error={detail.error}
-            contentPaddingTop={contentPaddingTop}
-            onRetry={detail.retry}
-          >
-            <ArtistDetailList
-              sections={sections}
-              contentPaddingTop={contentPaddingTop}
-              onPressAlbum={handlePressAlbum}
-              onShowAll={handleShowAll}
-              currentTrackId={controls.currentTrack?.id ?? null}
-              onTrackPress={controls.toggleTrack}
-              onPlayNext={controls.playTrackNext}
-              downloadActions={trackActions.downloadActions}
-              getTrackActions={trackActions.getTrackActions}
-            />
-          </ListLoadState>
-          <LibraryPlayerBar controls={controls} trackActions={trackActions} />
-        </>
-      )}
+      <ArtistDetailList
+        {...player.rowHandlers}
+        sections={sections}
+        isLoading={loaded.value === null}
+        hero={
+          <BrowseHero
+            title={artistName}
+            details={artistDetails(detail)}
+            picture={
+              <ArtistPicture
+                artworkUrl={listing.summary?.artworkUrl}
+                isLoading={listing.isLoading}
+              />
+            }
+            isPlaying={player.isPlayingHere}
+            hasSongs={detail.tracks.length > 0}
+            onPressPlay={player.togglePlay}
+            onPressShuffle={player.playShuffled}
+          />
+        }
+        onPressAlbum={handlePressAlbum}
+        onShowAll={handleShowAll}
+      />
     </BrowseScreenFrame>
   );
 }

@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 type ExpoRouterMockOptions = {
   readonly isFocused?: () => boolean;
+  readonly segments?: () => readonly string[];
 };
 
 function PassthroughThemeProvider({ children }: { readonly children: ReactNode }): ReactElement {
@@ -14,9 +15,11 @@ function PassthroughThemeProvider({ children }: { readonly children: ReactNode }
  */
 export function makeExpoRouterMock({
   isFocused = () => true,
+  segments = () => [],
 }: ExpoRouterMockOptions = {}): Record<string, unknown> {
   return {
     ThemeProvider: PassthroughThemeProvider,
     useIsFocused: isFocused,
+    useSegments: segments,
   };
 }

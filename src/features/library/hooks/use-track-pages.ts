@@ -34,7 +34,7 @@ function fetchRemotePage(source: RemoteMusicSource, page: TrackPage): Promise<re
   });
 }
 
-/** Pages local files, scanning filenames when a query is set; one scan serves every page of a search. */
+/** Pages local files, scanning all of them when a query is set; one scan serves every page of a search. */
 function createLocalLoader(query: string): PageLoader<Track> {
   const search: LocalTrackSearch | null = query ? createLocalTrackSearch(query) : null;
   return async ({ offset, limit, signal }) => {
@@ -78,6 +78,7 @@ export function useTrackPages(
   const { items, ...pages } = usePagedList(load, {
     pageSize: TRACK_PAGE_SIZE,
     errorMessage: PAGE_LOAD_ERROR,
+    listKey: [activeSource, serverSortType, serverSortDirection].join(':'),
   });
   return { tracks: items, ...pages };
 }

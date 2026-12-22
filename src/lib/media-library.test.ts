@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import type { AudioTags } from '@/lib/audio-tags';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
 type FakeAssetInfo = {
@@ -21,6 +22,8 @@ let constructedAssetIds: string[] = [];
 let queryLimit: number | null = null;
 let queryOffset: number | null = null;
 let queryExecutions = 0;
+let shortestDuration: number | null = null;
+let tags: AudioTags = {};
 let metadata = [{ id: 'lightweight', filename: 'lightweight.mp3', duration: 1000 }];
 
 class FakeExpoAsset {
@@ -37,6 +40,11 @@ class FakeExpoAsset {
 
 class FakeQuery {
   eq(): this {
+    return this;
+  }
+
+  gte(_field: string, value: number): this {
+    shortestDuration = value;
     return this;
   }
 
@@ -61,7 +69,7 @@ class FakeQuery {
 }
 
 await mockModuleForFile('expo-media-library', () => ({
-  AssetField: { MEDIA_TYPE: 'mediaType' },
+  AssetField: { MEDIA_TYPE: 'mediaType', DURATION: 'duration' },
   Asset: FakeExpoAsset,
   MediaType: { AUDIO: 'audio' },
   Query: FakeQuery,
@@ -70,6 +78,8 @@ await mockModuleForFile('expo-media-library', () => ({
     granted: requestedPermissionGranted,
   }),
 }));
+
+await mockModuleForFile('@/lib/audio-tags', () => ({ fetchAudioTags: async () => tags }));
 
 const {
   fetchAudioAssetMetadata,
@@ -88,6 +98,8 @@ beforeEach(() => {
   queryLimit = null;
   queryOffset = null;
   queryExecutions = 0;
+  shortestDuration = null;
+  tags = {};
 });
 
 describe('media library', () => {
@@ -139,6 +151,34 @@ describe('media library', () => {
         durationMs: undefined,
       },
     ]);
+  });
+
+  it('leaves out sounds too short to be music', async () => {
+    // Given a phone whose apps keep their notification sounds next to its music
+
+    // When audio assets are fetched
+    await fetchAudioAssets();
+
+    // Then the phone is only asked for sounds of at least twenty seconds
+    expect(shortestDuration).toBe(20_000);
+  });
+
+  it('adds the title and artist written in the file', async () => {
+    // Given a tagged song
+    const info = {
+      uri: 'file:///music/01.mp3',
+      filename: '01.mp3',
+      duration: 60_000,
+      mediaType: 'audio',
+    } as const;
+    assetInfoById = new Map([['asset-1', info]]);
+    tags = { 'asset-1': { title: 'Midnight City', artist: 'M83' } };
+
+    // When it is fetched
+    const [record] = await fetchAudioAssetsByIds(['asset-1']);
+
+    // Then its tags come with it
+    expect(record).toMatchObject({ title: 'Midnight City', artist: 'M83' });
   });
 
   it('passes pagination to the media library query', async () => {
@@ -259,5 +299,18 @@ describe('lightweight audio search', () => {
     // Then it returns the searchable fields without running the full asset query
     expect(result).toEqual([{ id: 'lightweight', filename: 'lightweight.mp3', durationMs: 1000 }]);
     expect(queryExecutions).toBe(0);
+  });
+
+  it('leaves out short sounds and adds tags, so both can be searched', async () => {
+    // Given a tagged song
+    metadata = [{ id: 'song', filename: '01.mp3', duration: 60_000 }];
+    tags = { song: { title: 'Midnight City', artist: 'M83' } };
+
+    // When search metadata is requested
+    const [song] = await fetchAudioAssetMetadata();
+
+    // Then it can be found by what it is called
+    expect(song).toMatchObject({ title: 'Midnight City', artist: 'M83' });
+    expect(shortestDuration).toBe(20_000);
   });
 });

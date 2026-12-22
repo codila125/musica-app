@@ -13,6 +13,17 @@ function makeAssetRecord(overrides: Partial<AudioAssetRecord> = {}): AudioAssetR
 }
 
 describe('toTrack', () => {
+  it('prefers the title and artist written in the file', () => {
+    // Given a tagged file with an unhelpful name
+    const record = makeAssetRecord({ filename: '01.mp3', title: 'Midnight City', artist: 'M83' });
+
+    // When it is mapped to a track
+    const track = toTrack(record);
+
+    // Then it is called what its tags say
+    expect(track).toMatchObject({ title: 'Midnight City', artist: 'M83' });
+  });
+
   it('derives the title from the filename without extension', () => {
     // Given an asset record with a filename that has an extension
     const record = makeAssetRecord({ filename: 'Midnight City.mp3' });

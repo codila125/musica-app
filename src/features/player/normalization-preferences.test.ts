@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'bun:test';
+import { afterAll, describe, expect, it } from 'bun:test';
 import { mockSecureStore } from '@/lib/secure-store.test-support';
 
 await mockSecureStore();
 
 const { getNormalizationEnabled, loadNormalizationEnabled, saveNormalizationEnabled } =
   await import('./normalization-preferences');
+
+// The preference is shared by every file that runs later.
+afterAll(() => saveNormalizationEnabled(true));
 
 describe('normalization preference', () => {
   it('normalizes volume until the listener turns it off', async () => {

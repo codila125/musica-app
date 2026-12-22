@@ -1,65 +1,90 @@
-import { Button } from '@expo/ui';
 import { type ReactElement, useState } from 'react';
+
+import { Button } from '@/shared/components/Button';
+import { SettingsRow } from '@/shared/components/SettingsCard';
 import { SourceRadio, type SourceRadioSelection } from '@/shared/components/SourceRadio';
-import { ThemedHost } from '@/shared/components/ThemedHost';
-import { ThemedText } from '@/shared/components/ThemedText';
-import { ThemedView } from '@/shared/components/ThemedView';
-import { SETTINGS_STYLES } from '@/shared/settings-styles';
-import { RemoteConnectModal } from './RemoteConnectModal';
+import { Spinner } from '@/shared/components/Spinner';
+import { formatSongCount } from '@/shared/utils/format-song-count';
+
+import { RemoteConnectPage } from './RemoteConnectPage';
+import { RemoteServerSheet } from './RemoteServerSheet';
 import type { RemoteConnectionBase, RemoteSourceAdapter } from './remote-source.contract';
+import type { RemoteSourceState } from './remote-source.state';
 import { useRemoteSource } from './use-remote-source';
 
 type RemoteSourceSettingProps<C extends RemoteConnectionBase> = {
   readonly adapter: RemoteSourceAdapter<C>;
-  readonly selection?: SourceRadioSelection;
+  /** What the service is, shown until it is connected. */
+  readonly description: string;
+  readonly selection: SourceRadioSelection;
 };
 
-function triggerLabel(name: string, state: ReturnType<typeof useRemoteSource>['state']): string {
-  if (state.status === 'checking') return 'Checking…';
-  if (state.status === 'connected') return `${name} · ${state.trackCount} tracks`;
-  return `Connect ${name}`;
-}
+type ConnectedServer = Extract<RemoteSourceState, { status: 'connected' }>;
 
+/** One server in the Music source card: connect it, choose it, or open its details. */
 export function RemoteSourceSetting<C extends RemoteConnectionBase>({
   adapter,
+  description,
   selection,
 }: RemoteSourceSettingProps<C>): ReactElement {
   const { state, connect, disconnect } = useRemoteSource(adapter);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const sourceSelection = selection
-    ? { ...selection, disabled: selection.disabled || state.status !== 'connected' }
-    : null;
+  const [isConnectOpen, setIsConnectOpen] = useState(false);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  // Kept after disconnecting, so the sheet still has its words while it slides away.
+  const [openedServer, setOpenedServer] = useState<ConnectedServer | null>(null);
 
-  const handleDisconnect = async () => {
+  const handleOpenServer = (server: ConnectedServer): void => {
+    setOpenedServer(server);
+    setIsSheetOpen(true);
+  };
+
+  const handleDisconnect = async (): Promise<void> => {
     await disconnect();
-    setIsModalOpen(false);
+    setIsSheetOpen(false);
   };
 
   return (
-    <ThemedView type="backgroundElement" style={SETTINGS_STYLES.card}>
-      {sourceSelection ? (
-        <SourceRadio label={adapter.name} {...sourceSelection} />
-      ) : (
-        <ThemedText type="smallBold">{adapter.name} server</ThemedText>
-      )}
-
-      <ThemedHost matchContents style={SETTINGS_STYLES.action}>
-        <Button
-          variant="filled"
-          disabled={state.status === 'checking'}
-          onPress={() => setIsModalOpen(true)}
-          label={triggerLabel(adapter.name, state)}
-        />
-      </ThemedHost>
-
-      <RemoteConnectModal
+    <>
+      <SettingsRow
+        glyph="dns"
+        title={adapter.name}
+        detail={detailFor(state, description)}
+        isSelected={selection.selected}
+        onPress={state.status === 'connected' ? () => handleOpenServer(state) : undefined}
+      >
+        {state.status === 'checking' ? <Spinner /> : null}
+        {state.status === 'connected' ? <SourceRadio label={adapter.name} {...selection} /> : null}
+        {state.status === 'disconnected' ? (
+          <Button
+            size="small"
+            label="Connect"
+            accessibilityLabel={`Connect ${adapter.name}`}
+            onPress={() => setIsConnectOpen(true)}
+          />
+        ) : null}
+      </SettingsRow>
+      <RemoteConnectPage
         name={adapter.name}
-        visible={isModalOpen}
-        connectedServerUrl={state.status === 'connected' ? state.serverUrl : undefined}
-        onClose={() => setIsModalOpen(false)}
+        isOpen={isConnectOpen}
+        onClose={() => setIsConnectOpen(false)}
         onConnect={connect}
-        onDisconnect={handleDisconnect}
       />
-    </ThemedView>
+      {openedServer ? (
+        <RemoteServerSheet
+          name={adapter.name}
+          serverUrl={openedServer.serverUrl}
+          trackCount={openedServer.trackCount}
+          isOpen={isSheetOpen}
+          onClose={() => setIsSheetOpen(false)}
+          onDisconnect={handleDisconnect}
+        />
+      ) : null}
+    </>
   );
+}
+
+function detailFor(state: RemoteSourceState, description: string): string {
+  if (state.status === 'checking') return 'Checking…';
+  if (state.status === 'connected') return `Connected · ${formatSongCount(state.trackCount)}`;
+  return description;
 }

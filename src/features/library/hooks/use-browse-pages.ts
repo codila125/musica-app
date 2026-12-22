@@ -34,5 +34,9 @@ export function useBrowsePages<T>(
       });
   }, [fetchPage, isEnabled, normalizedQuery, source]);
 
-  return usePagedList(load, { pageSize: TRACK_PAGE_SIZE, errorMessage: BROWSE_LOAD_ERROR });
+  return usePagedList(load, {
+    pageSize: TRACK_PAGE_SIZE,
+    errorMessage: BROWSE_LOAD_ERROR,
+    listKey: source ?? '',
+  });
 }

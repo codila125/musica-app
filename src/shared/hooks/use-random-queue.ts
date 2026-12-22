@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { Alert } from 'react-native';
 
+import { showNotice } from '@/shared/overlays/notice.store';
 import type { Track } from '@/shared/types/track';
 
 type RandomQueueStart = {
@@ -36,7 +36,7 @@ export function useRandomQueue(
         .then((tracks) => {
           const [firstTrack] = tracks;
           if (firstTrack === undefined) {
-            Alert.alert('Random', 'No other songs to play.');
+            showNotice({ glyph: 'shuffle', title: 'No other songs to play' });
             return;
           }
           setRandomTracks({ scope, tracks });
@@ -44,7 +44,7 @@ export function useRandomQueue(
         })
         .catch((error: unknown) => {
           console.warn('Random tracks load failed', error);
-          Alert.alert('Random', 'Could not load random songs.');
+          showNotice({ glyph: 'error', title: 'Couldn’t shuffle your songs' });
         })
         .finally(() => {
           isLoadingRef.current = false;

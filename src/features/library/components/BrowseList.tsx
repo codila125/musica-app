@@ -1,87 +1,101 @@
-import { memo, type NamedExoticComponent, useCallback } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { memo, type NamedExoticComponent, type ReactElement, useCallback } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { ALBUM_COLUMN_GAP, albumTileSize } from '@/features/library/album-tile-size';
 import type { BrowseRow } from '@/features/library/browse-rows';
-import { ListSeparator } from '@/shared/components/ListSeparator';
-import { ThemedText } from '@/shared/components/ThemedText';
-import { TrackArtwork } from '@/shared/components/TrackArtwork';
-import { Spacing } from '@/shared/theme';
+import type { LibraryView } from '@/features/library/library-view';
+import { LoadingRows } from '@/shared/components/LoadingRows';
+import { Spinner } from '@/shared/components/Spinner';
+import { useDock } from '@/shared/layout/dock';
+import { ROWS_PER_BATCH } from '@/shared/layout/list-batches';
+import { useWindowLayout } from '@/shared/layout/use-window-layout';
+import { PAGE_MARGIN } from '@/shared/theme';
+
+import { AlbumTile } from './AlbumTile';
+import { ArtistRow } from './ArtistRow';
+import { LoadingAlbums } from './LoadingAlbums';
+
+const LIST_END_GAP = 16;
 
 type BrowseListProps = {
+  readonly view: Exclude<LibraryView, 'tracks'>;
   readonly rows: readonly BrowseRow[];
+  /** Room between a side nav and an open player. */
+  readonly pageWidth: number;
+  readonly isLoading: boolean;
   readonly isLoadingMore: boolean;
   readonly hasMore: boolean;
-  readonly contentPaddingTop: number;
-  readonly emptyLabel: string;
-  readonly onLoadMore?: () => void;
+  readonly onLoadMore: () => void;
   readonly onPressRow: (row: BrowseRow) => void;
+  /** Words to pick out in names. */
+  readonly searchQuery?: string;
+  /** Said when there is nothing to list. */
+  readonly ListEmptyComponent: ReactElement;
 };
 
-/** One album or artist row; pressing it opens that album or artist. */
-type BrowseRowItemProps = {
-  readonly row: BrowseRow;
-  readonly onPressRow: (row: BrowseRow) => void;
-};
-
-export const BrowseRowItem: NamedExoticComponent<BrowseRowItemProps> = memo(function BrowseRowItem({
-  row,
-  onPressRow,
-}: BrowseRowItemProps) {
-  return (
-    <Pressable accessibilityRole="button" onPress={() => onPressRow(row)} style={styles.row}>
-      <TrackArtwork track={row} />
-      <View style={styles.text}>
-        <ThemedText type="smallBold" numberOfLines={1}>
-          {row.title}
-        </ThemedText>
-        {row.subtitle ? (
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {row.subtitle}
-          </ThemedText>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-});
-
-/** A paged list of albums or artists; pressing a row opens it. */
+/** Albums as a grid of covers, or artists as rows; pressing one opens it. */
 export const BrowseList: NamedExoticComponent<BrowseListProps> = memo(function BrowseList({
+  view,
   rows,
+  pageWidth,
+  isLoading,
   isLoadingMore,
   hasMore,
-  contentPaddingTop,
-  emptyLabel,
   onLoadMore,
   onPressRow,
+  searchQuery,
+  ListEmptyComponent,
 }: BrowseListProps) {
+  const dock = useDock();
+  const { albumColumns, trackColumns } = useWindowLayout();
+  const isAlbums = view === 'albums';
+  const columns = isAlbums ? albumColumns : trackColumns;
+  const tileSize = albumTileSize(pageWidth, albumColumns);
   const renderItem = useCallback(
-    ({ item }: { readonly item: BrowseRow }) => (
-      <BrowseRowItem row={item} onPressRow={onPressRow} />
-    ),
-    [onPressRow],
+    ({ item }: { readonly item: BrowseRow }) =>
+      isAlbums ? (
+        <AlbumTile album={item} size={tileSize} searchQuery={searchQuery} onPress={onPressRow} />
+      ) : (
+        <View style={{ width: pageWidth / columns }}>
+          <ArtistRow artist={item} searchQuery={searchQuery} onPress={onPressRow} />
+        </View>
+      ),
+    [columns, isAlbums, onPressRow, pageWidth, searchQuery, tileSize],
+  );
+  const loading = isAlbums ? (
+    <LoadingAlbums columns={columns} tileSize={tileSize} />
+  ) : (
+    <LoadingRows />
   );
 
   return (
     <FlatList
+      // A list can't change its number of columns once it is on screen.
+      key={`${view}-${columns}`}
+      numColumns={columns}
+      columnWrapperStyle={isAlbums ? styles.albumRow : undefined}
       style={styles.list}
-      contentContainerStyle={{
-        flexGrow: rows.length === 0 ? 1 : 0,
-        paddingTop: contentPaddingTop,
-        paddingHorizontal: Spacing.three,
-      }}
+      contentContainerStyle={[
+        isAlbums ? styles.albums : null,
+        { paddingBottom: dock.nav + dock.player + LIST_END_GAP },
+      ]}
       data={rows}
       keyExtractor={(row) => row.id}
       renderItem={renderItem}
-      initialNumToRender={8}
-      windowSize={11}
-      ItemSeparatorComponent={ListSeparator}
-      onEndReached={hasMore && onLoadMore ? onLoadMore : undefined}
+      initialNumToRender={isAlbums ? 4 : 12}
+      maxToRenderPerBatch={ROWS_PER_BATCH}
+      windowSize={5}
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      onEndReached={hasMore ? onLoadMore : undefined}
       onEndReachedThreshold={0.5}
-      ListEmptyComponent={
-        <View style={styles.emptyState}>
-          <ThemedText type="small">{emptyLabel}</ThemedText>
-        </View>
+      ListEmptyComponent={isLoading ? loading : ListEmptyComponent}
+      ListFooterComponent={
+        isLoadingMore ? (
+          <View style={styles.footer}>
+            <Spinner size={34} />
+          </View>
+        ) : undefined
       }
-      ListFooterComponent={isLoadingMore ? <ActivityIndicator style={styles.footer} /> : undefined}
     />
   );
 });
@@ -90,22 +104,16 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingVertical: Spacing.three,
+  albums: {
+    paddingTop: 14,
+    paddingHorizontal: PAGE_MARGIN,
   },
-  text: {
-    flex: 1,
-  },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
+  albumRow: {
+    gap: ALBUM_COLUMN_GAP,
+    marginBottom: 18,
   },
   footer: {
-    paddingVertical: Spacing.three,
+    alignItems: 'center',
+    padding: 16,
   },
 });

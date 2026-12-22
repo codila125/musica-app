@@ -6,17 +6,24 @@ import type { PlayerControls } from '@/features/player/hooks/use-player';
 type LibraryPlayerBarProps = {
   readonly controls: PlayerControls;
   readonly trackActions: LibraryTrackActions;
+  readonly isFocused: boolean;
+  /** What the player says this screen's music is playing from. */
+  readonly sourceLabel: string;
 };
 
-/** The mini player for a library screen; hidden until something plays. */
+/** Hands a library screen's controls to the player once something plays. */
 export function LibraryPlayerBar({
   controls,
   trackActions,
+  isFocused,
+  sourceLabel,
 }: LibraryPlayerBarProps): ReactElement | null {
   const { currentTrack } = controls;
   if (currentTrack === null) return null;
   return (
     <PlayerBarController
+      isFocused={isFocused}
+      sourceLabel={sourceLabel}
       track={currentTrack}
       isPlaying={controls.isPlaying}
       isBuffering={controls.isBuffering}

@@ -1,17 +1,25 @@
 import { useCallback, useMemo } from 'react';
-import { Alert } from 'react-native';
+
 import type { MusicSource } from '@/features/library/library.types';
-import type { TrackMenuAction } from '@/features/offline/components/TrackActionMenu';
+import type {
+  TrackMenuAction,
+  TrackPlaylistActions,
+} from '@/features/offline/components/track-menu-entries';
 import { useDownloads } from '@/features/offline/hooks/use-downloads';
 import type { TrackDownloadAction, TrackDownloadActions } from '@/features/offline/offline.types';
 import { usePlaylistCollections } from '@/features/playlists/hooks/use-playlist-collections';
-import { setFavoriteWithAlert } from '@/features/playlists/set-favorite-with-alert';
+import { setFavoriteWithNotice } from '@/features/playlists/set-favorite-with-notice';
+import { showNotice } from '@/shared/overlays/notice.store';
 import type { Track } from '@/shared/types/track';
 
 export type LibraryTrackActions = {
+  /** The source's playlists and Favorites themselves, for pages that change them. */
+  readonly collections: ReturnType<typeof usePlaylistCollections>;
   readonly favoriteTrackIds: ReadonlySet<string>;
   /** Download menu entries; absent for local files, which are already on the device. */
   readonly downloadActions: TrackDownloadActions | undefined;
+  /** The server's playlists; absent for local files, which can't be in one. */
+  readonly playlistActions: TrackPlaylistActions | undefined;
   readonly getTrackActions: (track: Track) => readonly TrackMenuAction[];
   readonly toggleFavorite: (track: Track) => void;
   readonly downloadActionFor: (track: Track) => TrackDownloadAction | undefined;
@@ -28,11 +36,11 @@ export function useLibraryTrackActions(
     () => new Set(collections.favoriteIds),
     [collections.favoriteIds],
   );
-  const canDownload = source !== null && source !== 'local';
+  const isRemote = source !== null && source !== 'local';
 
   const downloadActions = useMemo<TrackDownloadActions | undefined>(
     () =>
-      canDownload
+      isRemote
         ? {
             allowRemoveDownload: false,
             isDownloaded: downloads.isDownloaded,
@@ -42,7 +50,7 @@ export function useLibraryTrackActions(
           }
         : undefined,
     [
-      canDownload,
+      isRemote,
       downloads.download,
       downloads.isDownloaded,
       downloads.isDownloading,
@@ -51,58 +59,67 @@ export function useLibraryTrackActions(
   );
   const toggleFavorite = useCallback(
     (track: Track): void => {
-      setFavoriteWithAlert(collections.setFavorite, track.id, !favoriteTrackIds.has(track.id));
+      setFavoriteWithNotice(collections.setFavorite, track.id, !favoriteTrackIds.has(track.id));
     },
     [collections.setFavorite, favoriteTrackIds],
   );
-  const playlistActions = useMemo<readonly TrackMenuAction[]>(
+  const playlistActions = useMemo<TrackPlaylistActions | undefined>(
     () =>
-      collections.playlists.map((playlist) => ({
-        id: `playlist-${playlist.id}`,
-        title: `Add to ${playlist.name}`,
-        onPress: (track) => {
-          void collections.addTrack(playlist.id, track.id).then((added) => {
-            if (!added) Alert.alert('Playlists', 'Could not add this track to the playlist.');
-          });
-        },
-      })),
-    [collections.addTrack, collections.playlists],
-  );
-  const favoriteActions = useMemo<readonly TrackMenuAction[]>(
-    () => [
-      {
-        id: 'favorite',
-        title: 'Remove from Favorites',
-        isDestructive: true,
-        onPress: toggleFavorite,
-      },
-      ...playlistActions,
+      isRemote
+        ? {
+            playlists: collections.playlists,
+            isLoading: collections.isLoading,
+            onAddToPlaylist: (playlistId, track) => {
+              void collections.addTrack(playlistId, track.id).then((added) => {
+                if (added) return;
+                showNotice({ glyph: 'error', title: 'Couldn’t add this song to the playlist' });
+              });
+            },
+            onCreatePlaylist: collections.create,
+          }
+        : undefined,
+    [
+      isRemote,
+      collections.addTrack,
+      collections.create,
+      collections.isLoading,
+      collections.playlists,
     ],
-    [playlistActions, toggleFavorite],
-  );
-  const addFavoriteActions = useMemo<readonly TrackMenuAction[]>(
-    () => [
-      { id: 'favorite', title: 'Add to Favorites', onPress: toggleFavorite },
-      ...playlistActions,
-    ],
-    [playlistActions, toggleFavorite],
   );
   const getTrackActions = useCallback(
-    (track: Track): readonly TrackMenuAction[] =>
-      favoriteTrackIds.has(track.id) ? favoriteActions : addFavoriteActions,
-    [addFavoriteActions, favoriteActions, favoriteTrackIds],
+    (track: Track): readonly TrackMenuAction[] => {
+      const isFavorite = favoriteTrackIds.has(track.id);
+      return [
+        {
+          id: 'favorite',
+          title: isFavorite ? 'Remove from Favorites' : 'Add to Favorites',
+          glyph: 'favorite',
+          isSelected: isFavorite,
+          onPress: toggleFavorite,
+        },
+      ];
+    },
+    [favoriteTrackIds, toggleFavorite],
   );
   const downloadActionFor = useCallback(
     (track: Track): TrackDownloadAction | undefined =>
-      canDownload
+      isRemote
         ? {
             isDownloaded: downloads.isDownloaded(track),
             isDownloading: downloads.isDownloading(track),
             onDownload: () => downloads.download(track),
           }
         : undefined,
-    [canDownload, downloads],
+    [isRemote, downloads],
   );
 
-  return { favoriteTrackIds, downloadActions, getTrackActions, toggleFavorite, downloadActionFor };
+  return {
+    collections,
+    favoriteTrackIds,
+    downloadActions,
+    playlistActions,
+    getTrackActions,
+    toggleFavorite,
+    downloadActionFor,
+  };
 }

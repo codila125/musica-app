@@ -14,6 +14,7 @@ import type { ReactElement } from 'react';
 import { Platform, Share, Text } from 'react-native';
 import { makeExpoRouterMock } from '@/app-shell/expo-router.test-support';
 import { clearFatalError } from '@/features/crash-report/fatal-error.store';
+import { setLaunchIntroStatus } from '@/features/launch/launch-intro.store';
 import { silenceExpectedErrors } from '@/lib/console.test-support';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 import { actAsync } from '@/lib/react.test-support';
@@ -47,13 +48,11 @@ const updatesState: UpdatesState = {
   isEmbeddedLaunch: false,
 };
 
-const NativeTabs = Object.assign(ScreenUnderTest, {
-  Trigger: Object.assign(Nothing, { Icon: Nothing, Label: Nothing }),
-});
+const Tabs = Object.assign(ScreenUnderTest, { Screen: Nothing });
 
 // The real modules cannot load under Bun, so there is nothing to restore after this file.
 mock.module('expo-router', () => makeExpoRouterMock());
-mock.module('expo-router/native-tabs', () => ({ NativeTabs }));
+mock.module('expo-router/js-tabs', () => ({ Tabs }));
 mock.module('expo-linking', () => ({ openURL }));
 mock.module('expo-constants', () => ({
   default: {
@@ -109,6 +108,7 @@ function raiseGlobalError(error: unknown, isFatal: boolean): void {
 }
 
 beforeEach(() => {
+  setLaunchIntroStatus('played');
   installedHandler = previousHandler;
   Object.defineProperty(globalThis, 'ErrorUtils', {
     configurable: true,

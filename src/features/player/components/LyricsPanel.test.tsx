@@ -9,7 +9,12 @@ const SYNCED = '[00:05.00] First line\n[00:10.00] Second line';
 function lyricsAt(currentTime: number, lyrics: string): ReactElement {
   return (
     <PlayerProgressContext.Provider value={{ currentTime, duration: 60 }}>
-      <LyricsPanel lyrics={{ status: 'ready', lyrics }} />
+      <LyricsPanel
+        lyrics={{ status: 'ready', lyrics }}
+        look={{ fontSize: 25, gap: 19 }}
+        padding={20}
+        isBeside={false}
+      />
     </PlayerProgressContext.Provider>
   );
 }
@@ -39,6 +44,6 @@ describe('LyricsPanel', () => {
     render(lyricsAt(6, 'First line\nSecond line'));
 
     // Then the whole text is readable at once
-    expect(screen.getByTestId('scroll-panel-scroll').textContent).toBe('First line\nSecond line');
+    expect(screen.getByTestId('lyrics-scroll').textContent).toBe('First line\nSecond line');
   });
 });

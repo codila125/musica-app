@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { Alert } from 'react-native';
 import {
   mockFileSystem,
   originalFetch,
@@ -8,6 +7,7 @@ import {
   trackCache,
   trackCacheTestState,
 } from '@/lib/track-cache.test-support';
+import { dismissNotice, getNotice } from '@/shared/overlays/notice.store';
 import type { Track } from '@/shared/types/track';
 
 await mockFileSystem();
@@ -17,6 +17,7 @@ const { useDownloads } = await import('./use-downloads');
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  dismissNotice(getNotice()?.id ?? 0);
 });
 
 const TRACK: Track = {
@@ -83,7 +84,6 @@ describe('useDownloads', () => {
     const error = new Error('unexpected failure');
     const downloadSpy = spyOn(trackCache, 'downloadTrack').mockRejectedValue(error);
     const warning = spyOn(console, 'warn').mockImplementation(() => {});
-    const alert = spyOn(Alert, 'alert').mockImplementation(() => {});
     const { result } = renderHook(() => useDownloads());
 
     // When the hook requests the download
@@ -92,8 +92,7 @@ describe('useDownloads', () => {
 
     // Then the failure is reported and the pending state is cleared
     expect(warning).toHaveBeenCalledWith(`Failed to download track ${TRACK.id}`, error);
-    expect(alert).toHaveBeenCalledTimes(1);
-    alert.mockRestore();
+    expect(getNotice()?.title).toBe('Couldn’t download “One”');
     downloadSpy.mockRestore();
     warning.mockRestore();
   });
@@ -103,20 +102,16 @@ describe('useDownloads', () => {
     resetFileSystem();
     trackCacheTestState.downloadError = new Error('network down');
     const warning = spyOn(console, 'warn').mockImplementation(() => {});
-    const alert = spyOn(Alert, 'alert').mockImplementation(() => {});
     const { result } = renderHook(() => useDownloads());
     act(() => result.current.download(TRACK));
-    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-    const [title, message, buttons] = alert.mock.calls[0] ?? [];
+    await waitFor(() => expect(getNotice()?.title).toBe('Couldn’t download “One”'));
 
     // When the network is back and the listener chooses to try again
     trackCacheTestState.downloadError = null;
-    act(() => buttons?.find((button) => button.text === 'Try again')?.onPress?.());
+    act(() => getNotice()?.action?.onPress());
 
-    // Then the message named the song and the song is saved
-    expect([title, message]).toEqual(['Downloads', 'Could not download “One”.']);
+    // Then the song is saved
     await waitFor(() => expect(result.current.isDownloaded(TRACK)).toBe(true));
-    alert.mockRestore();
     warning.mockRestore();
   });
 

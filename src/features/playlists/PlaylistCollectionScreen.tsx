@@ -1,34 +1,35 @@
-import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SortButton } from '@/features/home/components/SortButton';
+import { type ReactElement, useCallback, useMemo, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+
 import { TrackList } from '@/features/home/components/TrackList';
-import { getOfflineSortOptions, getSortOptions, sortTracks } from '@/features/home/sort.service';
-import { toTracks } from '@/features/library/library.service';
-import type { TrackMenuAction } from '@/features/offline/components/TrackActionMenu';
-import { useDownloads } from '@/features/offline/hooks/use-downloads';
-import type { TrackDownloadAction, TrackDownloadActions } from '@/features/offline/offline.types';
-import { PlayerBarController } from '@/features/player/components/PlayerBarController';
+import { LibraryPlayerBar } from '@/features/library/components/LibraryPlayerBar';
+import { ListLoadState } from '@/features/library/components/ListLoadState';
+import { useLibraryTrackActions } from '@/features/library/hooks/use-library-track-actions';
+import type { TrackMenuAction } from '@/features/offline/components/track-menu-entries';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
-import { getLocalFavoriteIds } from '@/features/playlists/device-collections.store';
-import { fetchAudioAssetsByIds } from '@/lib/media-library';
+import { IconButton } from '@/shared/components/IconButton';
+import { ListMessage } from '@/shared/components/ListMessage';
+import { LoadingRows } from '@/shared/components/LoadingRows';
+import { MessagePage } from '@/shared/components/MessagePage';
+import { Page } from '@/shared/components/Page';
+import { BackHeader } from '@/shared/components/PageHeader';
+import { SearchHeader } from '@/shared/components/SearchHeader';
+import { SortControl } from '@/shared/components/SortControl';
 import { ThemedText } from '@/shared/components/ThemedText';
-import { ThemedView } from '@/shared/components/ThemedView';
-import { TrackSearch } from '@/shared/components/TrackSearch';
-import { ControlButtonSize, Spacing, TabBarHeight } from '@/shared/theme';
+import { useRandomQueue } from '@/shared/hooks/use-random-queue';
+import { useSearch } from '@/shared/hooks/use-search';
+import { showNotice } from '@/shared/overlays/notice.store';
 import type { Track } from '@/shared/types/track';
-import { filterTracksByQuery } from '@/shared/utils/filter-tracks-by-query';
-import { useFavoriteTrackPages } from './hooks/use-favorite-track-pages';
-import { usePlaylistCollections } from './hooks/use-playlist-collections';
-import type { PlaylistCollectionRoute } from './playlist.types';
-import { fetchFavoriteTracks, fetchPlaylistTracks } from './remote-playlists.service';
-import { setFavoriteWithAlert } from './set-favorite-with-alert';
+import { formatSongCount } from '@/shared/utils/format-song-count';
+import { sampleRandom } from '@/shared/utils/sample-random';
 
-const COLLECTION_HEADER_HEIGHT = ControlButtonSize;
-const COLLECTION_SORT_OPTIONS = getOfflineSortOptions();
-const JELLYFIN_SORT_OPTIONS = getSortOptions('jellyfin');
-const NO_TRACK_ACTIONS: readonly TrackMenuAction[] = [];
+import { CollectionHero, HERO_OVERLAP } from './components/CollectionHero';
+import { useCollectionTracks } from './hooks/use-collection-tracks';
+import type { PlaylistCollectionRoute } from './playlist.types';
+
+/** Narrower phones have no room for the song count beside the buttons. */
+const COUNT_MIN_WIDTH = 400;
 
 type PlaylistCollectionScreenProps = {
   readonly collection: PlaylistCollectionRoute | null;
@@ -36,362 +37,229 @@ type PlaylistCollectionScreenProps = {
   readonly onBack: () => void;
 };
 
-function loadErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Could not load this collection.';
-}
-
+/** The songs of Favorites or of one playlist. */
 export function PlaylistCollectionScreen({
   collection,
   isFocused = true,
   onBack,
 }: PlaylistCollectionScreenProps): ReactElement {
-  const insets = useSafeAreaInsets();
-  const downloads = useDownloads();
-  const [tracks, setTracks] = useState<readonly Track[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
+  const { width } = useWindowDimensions();
+  const search = useSearch(isFocused);
   const [hasSelectedSort, setHasSelectedSort] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const { sortSelection, setSortSelection } = usePersistentSortSelection('online');
-  const loadTokenRef = useRef(0);
-  const controllerRef = useRef<AbortController | null>(null);
   const source = collection?.source ?? null;
-  const kind = collection?.kind ?? null;
+  const isFavorites = collection?.kind === 'favorites';
   const playlistId = collection?.kind === 'playlist' ? collection.playlistId : null;
-  const isPagedJellyfinFavorites = kind === 'favorites' && source === 'jellyfin';
-  const isPagedJellyfinPlaylist = kind === 'playlist' && source === 'jellyfin';
-  const isPagedCollection = isPagedJellyfinFavorites || isPagedJellyfinPlaylist;
-  const collections = usePlaylistCollections(source, isFocused, { includePlaylists: false });
-  const favoritePages = useFavoriteTrackPages({
-    isFocused: isFocused && isPagedCollection,
-    playlistId: isPagedJellyfinPlaylist && playlistId !== null ? playlistId : undefined,
-    query: searchQuery,
+  const songs = useCollectionTracks(collection, {
+    isFocused,
+    query: search.query,
     sortSelection,
+    hasSelectedSort,
   });
-  const sourceKey =
-    collection?.kind === 'playlist'
-      ? `playlist:${collection.source}:${collection.playlistId}`
-      : `favorites:${source ?? 'none'}`;
-  const visibleTracks = useMemo(
-    () =>
-      isPagedJellyfinFavorites
-        ? favoritePages.tracks
-        : sortTracks(
-            filterTracksByQuery(
-              isPagedJellyfinPlaylist ? favoritePages.tracks : tracks,
-              searchQuery,
-            ),
-            sortSelection,
-          ),
-    [
-      favoritePages.tracks,
-      isPagedJellyfinFavorites,
-      isPagedJellyfinPlaylist,
-      searchQuery,
-      sortSelection,
-      tracks,
-    ],
+  const { dropTrack, fetchAllTracks } = songs;
+  const trackActions = useLibraryTrackActions(source, isFocused);
+  const { collections, getTrackActions: getLibraryActions } = trackActions;
+  const playlist = collections.playlists.find(({ id }) => id === playlistId);
+  const loadRandomTracks = useCallback(
+    async (excludedId: string | null): Promise<readonly Track[]> => {
+      const tracks = await fetchAllTracks();
+      return sampleRandom(tracks, { count: tracks.length, excludedId });
+    },
+    [fetchAllTracks],
   );
-  const overlayTop = insets.top + Spacing.two;
-  const contentPaddingTop = overlayTop + COLLECTION_HEADER_HEIGHT + Spacing.four;
-  const {
-    currentTrack,
-    isPlaying,
-    isBuffering,
-    playbackFailure,
-    queueTracks,
-    playbackMode,
-    hasNext,
-    hasPrevious,
-    seekTo,
-    toggleCurrentTrack,
-    toggleTrack,
-    playTrackNext,
-    removeQueueTrack,
-    reorderQueueTrack,
-    playNext,
-    playPrevious,
-    cyclePlaybackMode,
-  } = usePlayerControls(visibleTracks, sourceKey, isFocused);
-
-  const loadTracks = useCallback((): void => {
-    if (!isFocused || isPagedCollection) return;
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    const loadToken = ++loadTokenRef.current;
-    setTracks([]);
-    setError(null);
-    setIsLoading(false);
-    if (kind === null) {
-      setError('This playlist is unavailable.');
+  const sourceKey =
+    playlistId === null ? `favorites:${source ?? 'none'}` : `playlist:${source}:${playlistId}`;
+  const randomQueue = useRandomQueue(sourceKey, loadRandomTracks);
+  const controls = usePlayerControls(randomQueue.tracks ?? songs.tracks, sourceKey, isFocused);
+  const { currentTrack, isPlaying, toggleCurrentTrack, toggleTrack } = controls;
+  const isCurrentHere = songs.tracks.some(({ id }) => id === currentTrack?.id);
+  const handlePressTrack = useCallback(
+    (track: Track): void => {
+      randomQueue.clear();
+      toggleTrack(track);
+    },
+    [randomQueue.clear, toggleTrack],
+  );
+  const handlePressPlay = (): void => {
+    if (isCurrentHere) {
+      toggleCurrentTrack();
       return;
     }
-
-    setIsLoading(true);
-    void (async () => {
-      try {
-        let nextTracks: readonly Track[];
-        if (kind === 'favorites' && source === 'local') {
-          nextTracks = toTracks(await fetchAudioAssetsByIds(getLocalFavoriteIds()));
-        } else if (kind === 'favorites' && source === 'subsonic') {
-          nextTracks = await fetchFavoriteTracks(source, controller.signal);
-        } else if (
-          kind === 'playlist' &&
-          playlistId !== null &&
-          (source === 'jellyfin' || source === 'subsonic')
-        ) {
-          nextTracks = await fetchPlaylistTracks(source, playlistId, {
-            offset: 0,
-            limit: 50,
-            signal: controller.signal,
-          });
-        } else {
-          throw new Error('This playlist is unavailable.');
-        }
-        if (loadTokenRef.current === loadToken) setTracks(nextTracks);
-      } catch (loadError) {
-        if (loadTokenRef.current === loadToken) setError(loadErrorMessage(loadError));
-      } finally {
-        if (loadTokenRef.current === loadToken) setIsLoading(false);
-      }
-    })();
-  }, [isFocused, isPagedCollection, kind, playlistId, source]);
-
-  useEffect(() => {
-    loadTracks();
-    return () => {
-      controllerRef.current?.abort();
-      loadTokenRef.current += 1;
-    };
-  }, [loadTracks]);
-
-  // Playlist endpoints cannot sort or search; finish loading only when the user requests either.
-  useEffect(() => {
-    if (
-      !favoritePages.isLoadingMore &&
-      !favoritePages.error &&
-      isPagedJellyfinPlaylist &&
-      (searchQuery.trim() || hasSelectedSort) &&
-      favoritePages.hasMore
-    )
-      favoritePages.loadMore();
-  }, [
-    favoritePages.error,
-    favoritePages.hasMore,
-    favoritePages.isLoadingMore,
-    favoritePages.loadMore,
-    hasSelectedSort,
-    isPagedJellyfinPlaylist,
-    searchQuery,
-  ]);
-
-  const downloadActions = useMemo<TrackDownloadActions>(
-    () => ({
-      allowRemoveDownload: false,
-      isDownloaded: downloads.isDownloaded,
-      isDownloading: downloads.isDownloading,
-      onDownload: downloads.download,
-      onRemoveDownload: downloads.remove,
-    }),
-    [downloads.download, downloads.isDownloaded, downloads.isDownloading, downloads.remove],
-  );
+    const [firstTrack] = songs.tracks;
+    if (firstTrack !== undefined) handlePressTrack(firstTrack);
+  };
 
   const removeTrack = useCallback(
     (track: Track): void => {
-      const entryId = kind === 'playlist' ? track.playlistEntryId : undefined;
-      const remove = async (): Promise<void> => {
-        let removed = false;
-        if (kind === 'favorites' && source !== null) {
-          removed = await collections.setFavorite(track.id, false);
-        } else if (kind === 'playlist' && playlistId && track.playlistEntryId) {
-          removed = await collections.removeTrack(playlistId, track.playlistEntryId);
-        }
-        if (removed) {
-          if (isPagedCollection) {
-            favoritePages.removeTrack(entryId ?? track.id);
-          } else {
-            setTracks((current) =>
-              current.filter((currentTrack) =>
-                entryId !== undefined
-                  ? currentTrack.playlistEntryId !== entryId
-                  : currentTrack.id !== track.id,
-              ),
-            );
-          }
-        } else {
-          Alert.alert('Playlists', 'Could not remove this song.');
-        }
+      const removeFromServer = (): Promise<boolean> => {
+        if (playlistId === null) return collections.setFavorite(track.id, false);
+        return track.playlistEntryId === undefined
+          ? Promise.resolve(false)
+          : collections.removeTrack(playlistId, track.playlistEntryId);
       };
-      void remove();
+      void removeFromServer().then((isRemoved) => {
+        if (isRemoved) dropTrack(track);
+        else showNotice({ glyph: 'error', title: 'Couldn’t remove this song' });
+      });
     },
-    [
-      collections.removeTrack,
-      collections.setFavorite,
-      favoritePages.removeTrack,
-      isPagedCollection,
-      kind,
-      playlistId,
-      source,
-    ],
+    [collections.removeTrack, collections.setFavorite, dropTrack, playlistId],
   );
-
-  const removeTrackActions = useMemo<readonly TrackMenuAction[]>(
+  const removeActions = useMemo<readonly TrackMenuAction[]>(
     () => [
-      kind === 'favorites'
-        ? {
-            id: 'remove-favorite',
-            title: 'Remove from Favorites',
-            isDestructive: true,
-            onPress: removeTrack,
-          }
-        : {
-            id: 'remove-playlist-track',
-            title: 'Remove from Playlist',
-            isDestructive: true,
-            onPress: removeTrack,
-          },
+      {
+        id: 'remove-from-collection',
+        title: isFavorites ? 'Remove from Favorites' : 'Remove from playlist',
+        glyph: isFavorites ? 'favorite' : 'playlist-remove',
+        isDestructive: true,
+        onPress: removeTrack,
+      },
     ],
-    [kind, removeTrack],
+    [isFavorites, removeTrack],
   );
   const getTrackActions = useCallback(
-    (track: Track): readonly TrackMenuAction[] =>
-      kind === 'favorites' || (kind === 'playlist' && track.playlistEntryId)
-        ? removeTrackActions
-        : NO_TRACK_ACTIONS,
-    [kind, removeTrackActions],
+    (track: Track): readonly TrackMenuAction[] => {
+      if (isFavorites) return removeActions;
+      const libraryActions = getLibraryActions(track);
+      return track.playlistEntryId ? [...libraryActions, ...removeActions] : libraryActions;
+    },
+    [getLibraryActions, isFavorites, removeActions],
   );
 
-  const currentTrackDownloadAction: TrackDownloadAction | undefined =
-    currentTrack && source !== null
-      ? {
-          isDownloaded: downloads.isDownloaded(currentTrack),
-          isDownloading: downloads.isDownloading(currentTrack),
-          onDownload: () => downloads.download(currentTrack),
-        }
-      : undefined;
-  const collectionError = isPagedCollection ? favoritePages.error : error;
-  const collectionLoading = isPagedCollection ? favoritePages.isLoading : isLoading;
+  const title = isFavorites ? 'Favorites' : (playlist?.name ?? playlistTitle(collection));
+  const player = (
+    <LibraryPlayerBar
+      controls={controls}
+      trackActions={trackActions}
+      isFocused={isFocused}
+      sourceLabel={title}
+    />
+  );
+  const isMissingFromServer =
+    playlistId !== null &&
+    songs.error !== null &&
+    collections.playlists.length > 0 &&
+    playlist === undefined;
+  if (collection === null || isMissingFromServer) {
+    return (
+      <>
+        <MessagePage
+          mood="failure"
+          title="This playlist is gone"
+          message="It may have been deleted on your server."
+          action={{ label: 'Back to playlists', onPress: onBack }}
+        />
+        {player}
+      </>
+    );
+  }
+
+  const isSearched = search.query.length > 0;
+  const songCount = songs.hasMore ? playlist?.trackCount : songs.tracks.length;
+  const hero = (
+    <CollectionHero
+      title={title}
+      isFavorites={isFavorites}
+      artworkUrl={songs.tracks.find((track) => track.artworkUrl)?.artworkUrl}
+      isPlaying={isCurrentHere && isPlaying}
+      isShuffling={randomQueue.isLoading}
+      isDisabled={songs.tracks.length === 0}
+      onPressShuffle={() =>
+        randomQueue.start({ currentTrackId: currentTrack?.id ?? null, play: toggleTrack })
+      }
+      onPressPlay={handlePressPlay}
+    >
+      <SortControl
+        selection={sortSelection}
+        onSelect={(selection) => {
+          setHasSelectedSort(true);
+          setSortSelection(selection);
+        }}
+      />
+      {songCount === undefined || songs.isLoading || width < COUNT_MIN_WIDTH ? null : (
+        <ThemedText type="smallBold" themeColor="textSecondary" numberOfLines={1}>
+          {formatSongCount(songCount)}
+        </ThemedText>
+      )}
+    </CollectionHero>
+  );
 
   return (
-    <ThemedView style={styles.container}>
-      {collectionLoading ? (
-        <ActivityIndicator style={{ marginTop: contentPaddingTop }} />
-      ) : collectionError ? (
-        <View style={[styles.errorState, { paddingTop: contentPaddingTop }]}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {collectionError}
-          </ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            onPress={isPagedCollection ? favoritePages.retry : loadTracks}
-          >
-            <ThemedText type="smallBold">Try again</ThemedText>
-          </Pressable>
-        </View>
+    <Page>
+      {songs.error !== null ? null : search.isSearching ? (
+        <SearchHeader search={search} placeholder="Search songs" />
       ) : (
-        <TrackList
-          tracks={visibleTracks}
-          currentTrackId={currentTrack?.id ?? null}
-          isLoadingMore={isPagedCollection && favoritePages.isLoadingMore}
-          hasMore={isPagedCollection && favoritePages.hasMore}
-          contentPaddingTop={contentPaddingTop}
-          onLoadMore={isPagedCollection ? favoritePages.loadMore : undefined}
-          onTrackPress={toggleTrack}
-          onPlayNext={playTrackNext}
-          downloadActions={downloadActions}
-          getTrackActions={getTrackActions}
-        />
+        <View style={styles.header}>
+          <BackHeader onBack={onBack}>
+            <IconButton
+              testID="search-button"
+              glyph="search"
+              glyphSize={25}
+              label="Search songs"
+              onPress={search.open}
+            />
+          </BackHeader>
+        </View>
       )}
-
-      <View style={[styles.header, { top: overlayTop }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to Playlists"
-          onPress={onBack}
-          style={styles.backButton}
-        >
-          <ThemedText type="subtitle" style={styles.backArrow}>
-            ‹
-          </ThemedText>
-        </Pressable>
-        <TrackSearch onSubmit={setSearchQuery} />
-        <SortButton
-          options={isPagedJellyfinFavorites ? JELLYFIN_SORT_OPTIONS : COLLECTION_SORT_OPTIONS}
-          selection={sortSelection}
-          dateLabel={isPagedJellyfinFavorites ? 'Added' : 'Downloaded'}
-          onSelect={(selection) => {
-            setHasSelectedSort(true);
-            setSortSelection(selection);
-          }}
-        />
-      </View>
-
-      {currentTrack ? (
-        <PlayerBarController
-          track={currentTrack}
-          isPlaying={isPlaying}
-          isBuffering={isBuffering}
-          playbackFailure={playbackFailure}
-          hasNext={hasNext}
-          hasPrevious={hasPrevious}
-          isLiked={source === null ? undefined : collections.favoriteIds.includes(currentTrack.id)}
-          playbackMode={playbackMode}
-          onSeek={seekTo}
-          onPressPlayPause={toggleCurrentTrack}
-          onPressNext={playNext}
-          onPressPrevious={playPrevious}
-          onPressLike={
-            source === null
-              ? undefined
-              : () => {
-                  setFavoriteWithAlert(
-                    collections.setFavorite,
-                    currentTrack.id,
-                    !collections.favoriteIds.includes(currentTrack.id),
-                  );
-                }
-          }
-          onPressPlaybackMode={cyclePlaybackMode}
-          queueTracks={queueTracks}
-          onSelectQueueTrack={toggleTrack}
-          onRemoveQueueTrack={removeQueueTrack}
-          onReorderQueueTrack={reorderQueueTrack}
-          downloadAction={currentTrackDownloadAction}
-        />
-      ) : null}
-    </ThemedView>
+      <ListLoadState
+        isLoading={false}
+        error={songs.error}
+        errorTitle={isFavorites ? 'Can’t load your Favorites' : 'Can’t load this playlist'}
+        errorMessage={
+          source === 'local' ? 'Something went wrong while reading your songs.' : undefined
+        }
+        errorHeader={<BackHeader onBack={onBack} />}
+        onRetry={songs.retry}
+      >
+        <View style={search.isSearching ? styles.results : styles.songs}>
+          <TrackList
+            tracks={songs.tracks}
+            isOneColumn
+            currentTrackId={currentTrack?.id ?? null}
+            isPlaying={isPlaying}
+            searchQuery={search.query}
+            isLoadingMore={songs.isLoadingMore}
+            hasMore={songs.hasMore}
+            onLoadMore={songs.loadMore}
+            onTrackPress={handlePressTrack}
+            onPlayNext={controls.playTrackNext}
+            downloadActions={trackActions.downloadActions}
+            playlistActions={isFavorites ? trackActions.playlistActions : undefined}
+            getTrackActions={getTrackActions}
+            ListHeaderComponent={search.isSearching ? undefined : hero}
+            ListEmptyComponent={
+              songs.isLoading || songs.isLoadingMore ? (
+                <LoadingRows />
+              ) : isSearched ? (
+                <ListMessage title="No songs found" message="Check the spelling and try again." />
+              ) : (
+                <ListMessage
+                  title="No songs yet"
+                  message={`Choose ${isFavorites ? 'Add to Favorites' : 'Add to playlist'} in any song’s menu.`}
+                />
+              )
+            }
+          />
+        </View>
+      </ListLoadState>
+      {player}
+    </Page>
   );
 }
 
+function playlistTitle(collection: PlaylistCollectionRoute | null): string {
+  return (collection?.kind === 'playlist' && collection.playlistName) || 'Playlist';
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  /** Above the list, so its buttons stay in front of the record that rises beside them. */
   header: {
-    position: 'absolute',
-    left: Spacing.three,
-    right: Spacing.three,
-    minHeight: COLLECTION_HEADER_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
+    zIndex: 1,
   },
-  backButton: {
-    width: TabBarHeight,
-    height: TabBarHeight,
-    justifyContent: 'center',
-  },
-  backArrow: {
-    fontSize: 38,
-    lineHeight: 44,
-  },
-  errorState: {
+  songs: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.three,
+    marginTop: -HERO_OVERLAP,
+  },
+  results: {
+    flex: 1,
   },
 });

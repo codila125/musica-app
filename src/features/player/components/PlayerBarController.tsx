@@ -1,18 +1,16 @@
-import { memo, type NamedExoticComponent } from 'react';
+import { useEffect } from 'react';
 
-import { ConnectedPlaybackProgress } from './PlaybackProgress';
-import type { PlayerBarProps } from './PlayerBar';
-import { PlayerBarOverlay } from './PlayerBarOverlay';
+import { type DockedPlayer, dockPlayer } from '@/features/player/player-dock.store';
 
-type PlayerBarControllerProps = Omit<PlayerBarProps, 'currentTime' | 'duration'>;
+type PlayerBarControllerProps = DockedPlayer & {
+  /** Only the screen in view controls the player. */
+  readonly isFocused: boolean;
+};
 
-export const PlayerBarController: NamedExoticComponent<PlayerBarControllerProps> = memo(
-  function PlayerBarController(props: PlayerBarControllerProps) {
-    return (
-      <PlayerBarOverlay
-        {...props}
-        progress={<ConnectedPlaybackProgress trackId={props.track.id} onSeek={props.onSeek} />}
-      />
-    );
-  },
-);
+/** Hands a screen's playback controls to the app's one player. Renders nothing itself. */
+export function PlayerBarController({ isFocused, ...player }: PlayerBarControllerProps): null {
+  useEffect(() => {
+    if (isFocused) dockPlayer(player);
+  });
+  return null;
+}
