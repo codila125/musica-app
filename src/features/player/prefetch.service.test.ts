@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
+import { DEFAULT_CACHE_LIMIT_BYTES } from '@/lib/cache-limit-preference';
 import type { Track } from '@/shared/types/track';
 
 import { tracksToPrefetch } from './prefetch.service';
@@ -76,6 +77,7 @@ describe('prefetch resource policy', () => {
       count: 1,
       playbackMode: 'repeat',
       isAllowed: true,
+      cacheLimitBytes: DEFAULT_CACHE_LIMIT_BYTES,
     });
 
     // Then no speculative download is requested
@@ -91,6 +93,7 @@ describe('prefetch resource policy', () => {
       count: 1,
       playbackMode: 'normal',
       isAllowed: false,
+      cacheLimitBytes: DEFAULT_CACHE_LIMIT_BYTES,
     });
 
     // Then playback can stream without downloading extra songs
@@ -110,6 +113,7 @@ describe('prefetch resource policy', () => {
       count: 2,
       playbackMode: 'normal',
       isAllowed: true,
+      cacheLimitBytes: DEFAULT_CACHE_LIMIT_BYTES,
     });
 
     // Then neither exceeds the speculative transfer policy
@@ -127,9 +131,50 @@ describe('allowed prefetch', () => {
       count: 1,
       playbackMode: 'normal',
       isAllowed: true,
+      cacheLimitBytes: DEFAULT_CACHE_LIMIT_BYTES,
     });
 
     // Then it includes the next track
     expect(ahead.map((track) => track.id)).toEqual(['next']);
+  });
+});
+
+describe('prefetch with a larger cache', () => {
+  it('prepares a lossless song that fits comfortably', () => {
+    // Given a four-minute lossless song up next and a 256 MB cache
+    const queue = [
+      makeTrack('current', 'https://host/'),
+      { ...makeTrack('lossless', 'https://host/'), format: 'FLAC', durationMs: 240_000 },
+    ];
+
+    // When lookahead is planned
+    const ahead = tracksToPrefetch(queue, 'current', {
+      count: 1,
+      playbackMode: 'normal',
+      isAllowed: true,
+      cacheLimitBytes: 256 * 1024 * 1024,
+    });
+
+    // Then the lossless song is prepared
+    expect(ahead.map((track) => track.id)).toEqual(['lossless']);
+  });
+
+  it('streams a lossless song that would crowd out the cache', () => {
+    // Given a half-hour lossless recording up next and a 256 MB cache
+    const queue = [
+      makeTrack('current', 'https://host/'),
+      { ...makeTrack('concert', 'https://host/'), format: 'FLAC', durationMs: 1_800_000 },
+    ];
+
+    // When lookahead is planned
+    const ahead = tracksToPrefetch(queue, 'current', {
+      count: 1,
+      playbackMode: 'normal',
+      isAllowed: true,
+      cacheLimitBytes: 256 * 1024 * 1024,
+    });
+
+    // Then it is left to stream
+    expect(ahead).toEqual([]);
   });
 });

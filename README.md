@@ -21,6 +21,7 @@ Jellyfin or Subsonic servers in one app, with no account, ads or cloud service.
 - Search, favorites and playlists stored on the device
 - Offline tab for music you can play without a connection
 - Volume normalization
+- Prepares the next song on Wi-Fi, with a cache size you choose
 - Sunset, Dusk and Night themes, or follow the system setting
 
 ## Requirements

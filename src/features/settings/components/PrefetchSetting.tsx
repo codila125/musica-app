@@ -16,7 +16,7 @@ export function PrefetchSetting(): ReactElement {
   return (
     <PreferenceToggleSetting
       title="Prefetch next song"
-      description="Prepare one compressed song ahead on Wi-Fi or Ethernet. Off while repeating. Playback cache is limited to 64 MiB."
+      description="Prepare one song ahead on Wi-Fi or Ethernet. Off while repeating."
       subject="prefetch"
       preference={PREFETCH_PREFERENCE}
     />

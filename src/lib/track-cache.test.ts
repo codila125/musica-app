@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 
 import type { Track } from '@/shared/types/track';
+import { loadCacheLimit } from './cache-limit-preference';
 import {
   FakeFile,
   fakeFiles,
@@ -382,6 +383,7 @@ describe('pruneCache', () => {
     const unsubscribe = subscribeToTrackCache(() => {
       changeCount += 1;
     });
+    await loadCacheLimit();
 
     // When the cache evicts audio above its byte budget
     pruneCache([]);
