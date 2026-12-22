@@ -13,11 +13,10 @@ import { TrackArtwork } from '@/shared/components/TrackArtwork';
 import { useTheme } from '@/shared/hooks/use-theme';
 import { ControlButtonSize, HAS_NATIVE_GLASS_EFFECT, Spacing } from '@/shared/theme';
 import type { Track } from '@/shared/types/track';
-import { LyricsText } from './LyricsText';
+import { LyricsPanel } from './LyricsPanel';
 import { PlaybackFailureNotice } from './PlaybackFailureNotice';
 import { PlaybackProgress } from './PlaybackProgress';
 import { PlayPauseButton } from './PlayPauseButton';
-import { ScrollPanel } from './ScrollPanel';
 import { ShuffleButton } from './ShuffleButton';
 import { SHUFFLE_BUTTON_SIZE } from './shuffle-button.types';
 import { UpNextPanel } from './UpNextPanel';
@@ -122,9 +121,7 @@ export function PlayerBar({
   }, [queueTracks, track.id]);
   const expandedContent =
     expandedPanel === 'lyrics' ? (
-      <ScrollPanel>
-        <LyricsText lyrics={lyrics} />
-      </ScrollPanel>
+      <LyricsPanel lyrics={lyrics} />
     ) : expandedPanel === 'queue' && queueTracks && onSelectQueueTrack ? (
       <UpNextPanel
         currentTrack={track}

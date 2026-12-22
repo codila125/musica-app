@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Text } from 'react-native';
 
@@ -189,5 +189,24 @@ describe('ScrollPanel', () => {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     }
+  });
+
+  it('keeps the followed line in the middle of the panel', () => {
+    // Given content taller than the panel's 400 point limit
+    const { rerender } = render(<ScrollPanel followedOffset={null} />);
+    const scrollView = screen.getByTestId('scroll-panel-scroll') as NativeLayoutTarget;
+    const content = scrollView.firstElementChild as NativeLayoutTarget | null;
+    act(() =>
+      content?.__reactLayoutHandler?.({
+        nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 1000 } },
+      }),
+    );
+    const scroll = spyOn(scrollView, 'scroll');
+
+    // When the followed line sits 600 points down
+    rerender(<ScrollPanel followedOffset={600} />);
+
+    // Then half a panel stays visible above it
+    expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ top: 400 }));
   });
 });

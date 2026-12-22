@@ -16,7 +16,7 @@ Jellyfin or Subsonic servers in one app, with no account, ads or cloud service.
 - Plays local audio files, including FLAC
 - Streams from Jellyfin and Subsonic-compatible servers such as Navidrome
 - Background playback with lock-screen and notification controls
-- Lyrics in the expanded player
+- Lyrics in the expanded player that follow the song when timings are available
 - Sleep timer
 - Search, favorites and playlists stored on the device
 - Offline tab for music you can play without a connection
