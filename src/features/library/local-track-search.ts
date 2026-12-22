@@ -16,7 +16,7 @@ export type LocalTrackSearch = {
 };
 
 /**
- * Searches local filenames for `query` (already trimmed and lowercased),
+ * Searches local file names, titles and artists for `query` (already trimmed and lowercased),
  * resolving full asset details only for the matches a requested page needs.
  */
 export function createLocalTrackSearch(query: string): LocalTrackSearch {
@@ -28,7 +28,9 @@ export function createLocalTrackSearch(query: string): LocalTrackSearch {
   async function scanNextChunk(): Promise<void> {
     const assets = await fetchAudioAssetMetadata({ offset: scanOffset, limit: SCAN_CHUNK_SIZE });
     unresolvedIds = assets
-      .filter((asset) => asset.filename.toLowerCase().includes(query))
+      .filter(({ filename, title, artist }) =>
+        [filename, title, artist].some((text) => text?.toLowerCase().includes(query)),
+      )
       .map((asset) => asset.id);
     scanOffset += assets.length;
     hasMoreSource = assets.length === SCAN_CHUNK_SIZE;

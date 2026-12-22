@@ -62,6 +62,23 @@ describe('createLocalTrackSearch', () => {
     expect(scannedPages).toEqual([{ offset: 0, limit: 500 }]);
   });
 
+  it('finds songs by their title or artist as well as their file name', async () => {
+    // Given tagged songs whose file names say little
+    const [first, second, third] = makeAssets(3);
+    if (!first || !second || !third) throw new Error('Expected three songs');
+    audioAssets = [
+      { ...first, title: 'Midnight City' },
+      { ...second, artist: 'Midnight Oil' },
+      third,
+    ];
+
+    // When one word of them is searched for
+    const tracks = await createLocalTrackSearch('midnight').page(0, 50, isActive);
+
+    // Then both are found
+    expect(tracks.map((track) => track.id)).toEqual(['track-1', 'track-2']);
+  });
+
   it('resolves full details only for the matches a page needs', async () => {
     // Given more matches than fit on one page
     audioAssets = makeAssets(120);
