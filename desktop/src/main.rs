@@ -1,0 +1,223 @@
+//! Musica for macOS and Linux: a music player for your own library.
+
+mod crash_report;
+mod downloads;
+mod executor;
+mod home;
+mod intro;
+mod launch;
+mod library;
+mod local_library;
+mod lyrics;
+mod music;
+mod now_playing;
+mod offline;
+mod platform;
+mod play_reports;
+mod player;
+mod playlists;
+mod preferences;
+mod servers;
+mod settings;
+mod shell;
+mod sign_in;
+mod sleep_timer;
+mod sleep_timer_menu;
+mod state;
+mod track_menu;
+mod ui;
+
+use rune::{App, AppSpec, Cursor, Cx, El, HelpLook, KeyEvent, Titlebar, Tx, el};
+
+use crate::library::look::Look;
+use crate::shell::layout::{Dock, TITLE_STRIP, WindowClass};
+use crate::shell::shortcuts::Shortcut;
+use crate::shell::tabs::Tab;
+use crate::shell::{Contents, Frame};
+use crate::state::State;
+use crate::ui::palette::{ColorScheme, Ink};
+use crate::ui::theme::Theme;
+use crate::ui::words::{FONT_FAMILY, FONTS, Lettering};
+
+const WINDOW_SIZE: (f32, f32) = (1280.0, 820.0);
+const SMALLEST_WINDOW: (f32, f32) = (720.0, 560.0);
+
+fn view(state: &State, cx: &mut Cx<State>) -> El {
+    let theme = state.appearance.theme(cx);
+    set_defaults(&theme, cx);
+    let window = cx.window_size();
+    let player = state.player_presence();
+    #[cfg(debug_assertions)]
+    let player = (state.gallery.as_ref()).map_or(player, ui::gallery::Gallery::player_presence);
+    let dock = Dock::new(WindowClass::of_width(window.0), player);
+    let look = Look {
+        theme: theme.clone(),
+        class: WindowClass::of_width(window.0),
+        width: dock.page_width(window.0),
+        bottom: dock.bottom,
+        scale: cx.env().scale,
+    };
+    let mut contents = contents(state, &look, window);
+    let dialog = state
+        .sign_in_overlay(&theme)
+        .or_else(|| state.settings_overlay(&theme))
+        .or_else(|| state.crash_overlay(&theme));
+    let veil = state
+        .intro_overlay(&theme, window)
+        .or_else(|| state.reveal_overlay(&theme, window));
+    contents.overlay = stacked(stacked(contents.overlay, dialog), veil);
+    theme.shell(
+        (Frame { window, dock }, contents),
+        &state.navigation,
+        |state: &mut State, tab, _| state.select_tab(tab),
+    )
+}
+
+/// The look of what Rune draws by itself.
+fn set_defaults(theme: &Theme, cx: &mut Cx<State>) {
+    cx.foreground(theme.color(Ink::Text));
+    cx.focus_ring(2.0, 2.0, theme.color(Ink::Accent));
+    cx.press_cursor(Cursor::Pointer);
+    // A button that was clicked does not keep Space from playing and pausing.
+    cx.keyboard_focus_only();
+    cx.help_look(
+        HelpLook::system(theme.palette.scheme == ColorScheme::Dark)
+            .fill(theme.color(Ink::BackgroundSelected))
+            .ink(theme.color(Ink::Text))
+            .font(Lettering::Caption.style())
+            .radius(8.0)
+            .padding(9.0, 5.0),
+    );
+}
+
+/// Two things over the page, the second on top.
+fn stacked(below: Option<El>, above: Option<El>) -> Option<El> {
+    match (below, above) {
+        (Some(below), Some(above)) => {
+            let both = el().absolute(0.0, 0.0).w_full().h_full();
+            Some(both.child(below).child(above))
+        }
+        (below, above) => above.or(below),
+    }
+}
+
+fn contents(state: &State, look: &Look, window: (f32, f32)) -> Contents {
+    let theme = &look.theme;
+    #[cfg(debug_assertions)]
+    if let Some(gallery) = &state.gallery {
+        let exhibit = gallery.show(theme, look.width);
+        return Contents {
+            page: exhibit.page,
+            player: exhibit.player,
+            full_player: None,
+            notice: exhibit.notice,
+            overlay: exhibit.overlay,
+        };
+    }
+    let playing = now_playing::Look {
+        theme,
+        window,
+        scale: look.scale,
+    };
+    Contents {
+        page: page(state, look),
+        player: now_playing::docked(state, playing),
+        full_player: now_playing::over_page(state, playing),
+        notice: now_playing::failure::docked_card(state, theme).or_else(|| {
+            state
+                .notices
+                .show_card(theme, |state: &mut State| &mut state.notices)
+        }),
+        overlay: sleep_timer_menu::overlay(state, playing)
+            .or_else(|| track_menu::overlay(state, look))
+            .or_else(|| playlists::overlay(state, theme))
+            .or_else(|| state.sort_overlay(theme)),
+    }
+}
+
+fn page(state: &State, look: &Look) -> El {
+    if let Some(route) = state.navigation.route() {
+        return library::show_opened(state, look, route);
+    }
+    match state.navigation.tab() {
+        Tab::Home => home::show(state, look),
+        Tab::Offline => offline::show(state, look),
+        Tab::Playlists => playlists::show(state, look),
+        Tab::Settings => state.settings_page(
+            &look.theme,
+            settings::view::Layout {
+                width: look.width,
+                bottom: look.bottom,
+                has_two_columns: look.class == WindowClass::Large,
+            },
+        ),
+    }
+}
+
+fn handle_key(state: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if state.press_player_key(event, tx) {
+        return true;
+    }
+    match Shortcut::of(event) {
+        Some(Shortcut::OpenTab(tab)) => state.select_tab(tab),
+        Some(Shortcut::Search) => state.open_search(tx),
+        Some(Shortcut::Back) => return state.close_player() || state.go_back(),
+        None => return false,
+    }
+    true
+}
+
+fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
+    let has_searched = state.search_when_due(now, tx);
+    let has_left = state.notices.leave_when_due(now);
+    let has_settled = state.tick_settings(now, tx);
+    let has_opened = state.intro.advance(now, tx);
+    let has_played = state.follow_playback(now, tx);
+    has_searched || has_left || has_settled || has_opened || has_played
+}
+
+/// Everything there is to take pictures of.
+#[cfg(debug_assertions)]
+fn scenes() -> &'static [ui::gallery::Scene] {
+    [
+        ui::gallery::SCENES,
+        library::demo::SCENES,
+        now_playing::scenes::SCENES,
+        settings::scenes::SCENES,
+    ]
+    .concat()
+    .leak()
+}
+
+fn main() {
+    let saved_window = (!rune::is_headless()).then(launch::prepare).flatten();
+    let spec = AppSpec {
+        min_size: Some(SMALLEST_WINDOW),
+        fonts: FONTS,
+        families: (FONT_FAMILY, FONT_FAMILY),
+        #[cfg(debug_assertions)]
+        scenes: scenes(),
+        poll: Some(poll),
+        on_key: Some(handle_key),
+        ..AppSpec::new("Musica", WINDOW_SIZE, launch::still, view)
+    };
+    let mut app = App::new(spec)
+        .tab_visits_controls(true)
+        .on_placement(|state: &mut State, now, tx| state.window_moved(now, tx));
+    if let Some(window) = saved_window {
+        app = app.window_placement(window);
+    }
+    let handle = app.handle();
+    let app = if rune::is_headless() {
+        app
+    } else {
+        let ready = handle.clone();
+        app.init(move || launch::state(handle))
+            .on_ready(move |_| launch::connect_system_controls(&ready))
+            .on_quit(|state, _| state.save_session_now())
+    };
+    // macOS draws its window buttons over the record; Linux keeps its own window frame.
+    #[cfg(target_os = "macos")]
+    let app = app.titlebar(Titlebar::new(TITLE_STRIP));
+    app.run();
+}

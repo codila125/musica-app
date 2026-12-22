@@ -1,0 +1,14 @@
+# The numeric limits behind AGENTS.md. They only ever get stricter.
+too-many-arguments-threshold = 4 # `self` counts, so three real parameters
+too-many-lines-threshold = 60
+cognitive-complexity-threshold = 15
+type-complexity-threshold = 150
+excessive-nesting-threshold = 4
+max-fn-params-bools = 1
+max-struct-bools = 3
+
+# A failing unwrap in a test is the test failing.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true

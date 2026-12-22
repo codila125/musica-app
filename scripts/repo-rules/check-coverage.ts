@@ -1,11 +1,21 @@
 import { type CoverageSummary, findCoverageViolations, summarizeLcov } from './coverage-rules';
 
-// Ratchet: raise these as coverage grows, never lower them.
-const MINIMUM_COVERAGE: CoverageSummary = { lines: 0.968, functions: 0.944 };
-const LCOV_PATH = 'coverage/lcov.info';
+type CoverageTarget = { readonly report: string; readonly minimum: CoverageSummary };
 
-const summary = summarizeLcov(await Bun.file(LCOV_PATH).text());
-const violations = findCoverageViolations(summary, MINIMUM_COVERAGE);
+// Ratchet: raise these as coverage grows, never lower them.
+const TARGETS: Readonly<Record<string, CoverageTarget>> = {
+  phone: { report: 'coverage/lcov.info', minimum: { lines: 0.968, functions: 0.944 } },
+  desktop: { report: 'desktop/target/lcov.info', minimum: { lines: 0.8, functions: 0.75 } },
+};
+
+const name = process.argv[2] ?? 'phone';
+const target = TARGETS[name];
+if (target === undefined) {
+  throw new Error(`Unknown coverage target "${name}"; use ${Object.keys(TARGETS).join(' or ')}`);
+}
+
+const summary = summarizeLcov(await Bun.file(target.report).text());
+const violations = findCoverageViolations(summary, target.minimum);
 for (const violation of violations) {
   console.error(violation);
 }

@@ -4,6 +4,7 @@ const NON_APP_PATHS: readonly RegExp[] = [
   /^\.githooks\//,
   /^scripts\//,
   /^test\//,
+  /^desktop\//,
   /\.md$/,
   /\.test\.tsx?$/,
   /\.test-support\.tsx?$/,
