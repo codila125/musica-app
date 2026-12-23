@@ -71,11 +71,6 @@ impl Appearance {
         self.motion.get()
     }
 
-    /// Whether pictures were lost while nobody looked, and drawing again would bring them back.
-    pub fn has_lost_pictures(&self) -> bool {
-        self.pictures.has_lost_some()
-    }
-
     fn theme_for(&self, system: ColorScheme) -> Theme {
         Theme {
             palette: self.preference.resolve(system),

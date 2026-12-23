@@ -200,8 +200,7 @@ fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
     let has_settled = state.tick_settings(now, tx);
     let has_opened = state.intro.advance(now, tx);
     let has_played = state.follow_playback(now, tx);
-    let has_lost_pictures = tx.window_visible() && state.has_lost_pictures();
-    has_searched || has_left || has_settled || has_opened || has_played || has_lost_pictures
+    has_searched || has_left || has_settled || has_opened || has_played
 }
 
 /// Everything there is to take pictures of.

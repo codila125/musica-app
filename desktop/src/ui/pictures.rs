@@ -6,12 +6,18 @@ use std::collections::HashMap;
 use rune::Pixels;
 use rune::image::{ImageError, ImageLimits, raster_rgba_contain};
 
-use super::graphics_memory::{GraphicsMemory, Raster};
 use super::palette::PaletteName;
 use super::picture_files::{Glyph, Material};
 
 /// Larger than this no material needs to be, even across a 4K window.
 const LARGEST_SIDE: u32 = 2048;
+
+/// Decoded pixels, four bytes each.
+struct Raster {
+    width: u32,
+    height: u32,
+    rgba: Vec<u8>,
+}
 
 type Decoded = HashMap<(PaletteName, Picture), Pixels>;
 
@@ -35,7 +41,6 @@ impl Picture {
 pub struct Pictures {
     decoded: RefCell<Decoded>,
     current: Cell<Option<PaletteName>>,
-    memory: GraphicsMemory,
 }
 
 impl std::fmt::Debug for Pictures {
@@ -68,44 +73,35 @@ impl Pictures {
             .retain(|(owner, _), _| *owner == palette);
     }
 
-    /// Whether pictures were lost while nobody looked, and drawing again would bring them back.
-    pub fn has_lost_some(&self) -> bool {
-        self.memory.has_lost_some()
-    }
-
     fn picture(&self, palette: PaletteName, picture: Picture) -> Pixels {
         let mut decoded = self.decoded.borrow_mut();
         if let Some(pixels) = decoded.get(&(palette, picture)) {
-            if pixels.take_reload_requested() {
-                self.load(pixels, picture, palette);
-            }
             return pixels.clone();
         }
         let pixels = Pixels::new();
-        self.load(&pixels, picture, palette);
+        load(&pixels, picture, palette);
         decoded.insert((palette, picture), pixels.clone());
         pixels
     }
+}
 
-    fn load(&self, pixels: &Pixels, picture: Picture, palette: PaletteName) {
-        // A picture of the app has no later frame for the texture to arrive in.
-        if rune::is_headless() {
-            fill(&self.memory, pixels, (picture, palette));
-            return;
-        }
-        let filled = pixels.clone();
-        let memory = self.memory.clone();
-        if let Err(error) = rune::task::spawn("musica texture", move || {
-            fill(&memory, &filled, (picture, palette));
-        }) {
-            log::error!("could not start decoding a texture: {error}");
-        }
+fn load(pixels: &Pixels, picture: Picture, palette: PaletteName) {
+    // A picture of the app has no later frame for the texture to arrive in.
+    if rune::is_headless() {
+        fill(pixels, picture, palette);
+        return;
+    }
+    let filled = pixels.clone();
+    if let Err(error) = rune::task::spawn("musica texture", move || {
+        fill(&filled, picture, palette);
+    }) {
+        log::error!("could not start decoding a texture: {error}");
     }
 }
 
-fn fill(memory: &GraphicsMemory, pixels: &Pixels, (picture, palette): (Picture, PaletteName)) {
+fn fill(pixels: &Pixels, picture: Picture, palette: PaletteName) {
     match decode(picture, palette) {
-        Ok(raster) => memory.hold(pixels, raster),
+        Ok(raster) => pixels.set(raster.width, raster.height, raster.rgba),
         Err(error) => log::error!("a texture could not be decoded: {error}"),
     }
 }

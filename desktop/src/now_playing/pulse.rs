@@ -121,6 +121,9 @@ impl State {
             self.now_playing.pulse.next_tell = now + TELL_STEP;
             self.tell_system();
         }
+        if !tx.window_visible() {
+            self.covers.let_go_of_unseen();
+        }
         let is_seen = tx.window_visible() && self.now_playing.pulse.song.is_some();
         let has_new_line = is_seen && self.follow_lyrics(now, tx);
         if is_seen {

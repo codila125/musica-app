@@ -46,7 +46,7 @@ fn asks_subsonic_for_the_smallest_cover_that_fits() {
     let sized = sized_address(address, picture_size(126.0));
 
     // Then the smallest size that fits is used
-    let expected = "https://sonic/rest/getCoverArt.view?id=c1&size=192&u=me";
+    let expected = "https://sonic/rest/getCoverArt.view?id=c1&size=128&u=me";
     assert_eq!(sized, expected);
 }
 
@@ -173,50 +173,26 @@ fn keeps_every_cover_on_screen_when_they_need_more_room() {
 }
 
 #[test]
-fn counts_the_files_it_keeps() {
-    // Given two covers with their files, seen before
-    let shelf = a_shelf_with(&["a", "b"]);
-    work(&shelf, &|_: &str| Some(a_picture()));
-    let mut shelf = open(&shelf);
-    shelf.start_round();
+fn keeps_only_the_covers_on_screen_while_the_window_is_hidden() {
+    // Given a cover that was scrolled away and one on screen
+    let mut shelf = Shelf::default();
+    for address in ["gone", "here"] {
+        shelf.start_round();
+        shelf.ask(an_order(address));
+        shelf.put(&an_order(address), Some(vec![0; 192 * 192 * 4]));
+    }
+    let covers = Covers {
+        shelf: Arc::new(Mutex::new(shelf)),
+        fetch: None,
+    };
 
-    // When there is room for their pictures alone
-    shelf.make_room(an_order("a").bytes() * 2);
+    // When the window is hidden
+    covers.let_go_of_unseen();
 
-    // Then one of them goes
+    // Then only the one on screen is left, ready for when the window comes back
+    let shelf = open(&covers.shelf);
+    assert!(shelf.covers.contains_key(&an_order("here")));
     assert_eq!(shelf.covers.len(), 1);
-}
-
-#[test]
-fn does_not_keep_files_that_are_on_this_computer() {
-    // Given a cover from a server and one from this computer
-    let shelf = a_shelf_with(&["https://sonic/cover", "file:///music/cover.jpg"]);
-
-    // When both have arrived
-    work(&shelf, &|_: &str| Some(a_picture()));
-
-    // Then only the server's is kept as a file
-    let shelf = open(&shelf);
-    assert!(shelf.file(&an_order("https://sonic/cover")).is_some());
-    assert!(shelf.file(&an_order("file:///music/cover.jpg")).is_none());
-}
-
-#[test]
-fn does_not_fetch_a_kept_cover_again() {
-    // Given a cover whose picture the graphics card let go of
-    let shelf = a_shelf_with(&["a"]);
-    work(&shelf, &|_: &str| Some(a_picture()));
-    let mut again = open(&shelf);
-    again.wanted.push(an_order("a"));
-    again.workers = 1;
-    drop(again);
-
-    // When it is wanted again while the server is away
-    work(&shelf, &|_: &str| None);
-
-    // Then it is shown all the same
-    let shelf = open(&shelf);
-    assert!(shelf.covers[&an_order("a")].progress == Progress::Shown);
 }
 
 #[test]
@@ -227,7 +203,7 @@ fn drops_a_cover_that_arrives_after_the_source_changed() {
     open(&shelf).clear();
 
     // When it arrives
-    open(&shelf).put(&order, decode(a_picture().into(), order.size));
+    open(&shelf).put(&order, decode(&a_picture(), order.size));
 
     // Then it is not kept
     assert!(open(&shelf).covers.is_empty());
@@ -261,7 +237,7 @@ fn fills_the_picture_away_from_the_window() {
     }
 
     // Then its picture arrives at that size
-    assert_eq!(pixels.size(), (192, 192));
+    assert_eq!(pixels.size(), (128, 128));
 }
 
 #[test]

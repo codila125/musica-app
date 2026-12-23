@@ -6,7 +6,6 @@ pub mod covers;
 pub mod field;
 #[cfg(debug_assertions)]
 pub mod gallery;
-pub mod graphics_memory;
 pub mod header;
 pub mod highlight;
 pub mod horizon;

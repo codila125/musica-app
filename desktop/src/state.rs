@@ -99,12 +99,6 @@ impl State {
         }
     }
 
-    /// Whether pictures were lost while nobody looked, and drawing again would bring them back.
-    pub fn has_lost_pictures(&self) -> bool {
-        let has_lost_textures = self.appearance.has_lost_pictures();
-        self.covers.has_lost_some() || has_lost_textures
-    }
-
     /// Changes what the listener prefers and saves it.
     pub fn prefer(&mut self, change: impl FnOnce(&mut Preferences)) {
         change(&mut self.preferences);
