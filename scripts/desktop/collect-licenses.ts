@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { $ } from 'bun';
+import { $, Glob } from 'bun';
 import type { Library } from './licenses';
 
 type Package = {
@@ -20,12 +20,24 @@ async function licenseTexts(folder: string): Promise<readonly string[]> {
   return Promise.all(files.map((file) => Bun.file(join(folder, file.name)).text()));
 }
 
+/** Fonts and pictures in a crate can have licences of their own, such as Inter-LICENSE.txt. */
+export async function assetLicenseTexts(folder: string): Promise<readonly string[]> {
+  const files = await Array.fromAsync(new Glob('**/assets/**/*LICENSE.txt').scan(folder));
+  return Promise.all(files.toSorted().map((file) => Bun.file(join(folder, file)).text()));
+}
+
 /** A crate from a Git repository often keeps its licence at the top of that repository. */
 async function textsOf(library: Package): Promise<readonly string[]> {
   const folder = dirname(library.manifest_path);
   const own = await licenseTexts(folder);
   const isFromGit = library.source?.startsWith('git+') ?? false;
-  return own.length > 0 || !isFromGit ? own : licenseTexts(join(folder, '../..'));
+  const texts = own.length > 0 || !isFromGit ? own : await licenseTexts(join(folder, '../..'));
+  return [...texts, ...(await assetLicenseTexts(folder))];
+}
+
+async function appFont(desktop: string): Promise<Library> {
+  const texts = await licenseTexts(join(desktop, 'assets/fonts'));
+  return { name: 'Instrument Sans', version: '1.000', license: 'OFL-1.1', texts };
 }
 
 /** Reads the licences of everything that is built into the program for `target`. */
@@ -39,7 +51,7 @@ export async function collectLicenses(
       .quiet()
       .json();
   const libraries = metadata.packages.filter((library) => library.source !== null);
-  return Promise.all(
+  const crates = await Promise.all(
     libraries.map(async (library) => ({
       name: library.name,
       version: library.version,
@@ -47,4 +59,5 @@ export async function collectLicenses(
       texts: await textsOf(library),
     })),
   );
+  return [await appFont(desktop), ...crates];
 }

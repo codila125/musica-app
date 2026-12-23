@@ -57,7 +57,16 @@ ${source(release, 'linux-x86_64')}
         exec /usr/bin/open -a "#{opt_prefix}/Musica.app" "$@"
       SH
     else
-      bin.install "bin/musica-desktop"
+      libexec.install "bin/musica-desktop"
+      libraries = %w[alsa-lib dbus vulkan-loader].map { |name| Formula[name].opt_lib }.join(":")
+      # The program looks for these libraries only where the system keeps its own. APPIMAGE is where
+      # Rune reads the address to start at login: this one stays the same after an upgrade.
+      (bin/"musica-desktop").write <<~SH
+        #!/bin/sh
+        export LD_LIBRARY_PATH="\${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}#{libraries}"
+        export APPIMAGE="#{opt_bin}/musica-desktop"
+        exec "#{opt_libexec}/musica-desktop" "$@"
+      SH
       share.install Dir["share/*"]
     end
   end

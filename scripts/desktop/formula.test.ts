@@ -32,6 +32,20 @@ describe('formula', () => {
     ]);
   });
 
+  it('starts the Linux program with the libraries and the address that Homebrew keeps', () => {
+    // Given a program that looks only where the system keeps its libraries
+    const release = RELEASE;
+
+    // When the formula is written
+    const text = formula(release);
+
+    // Then its command names Homebrew's folders, none of them with a version in it
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: this is Ruby around a shell script
+    expect(text).toContain('"${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}#{libraries}"');
+    expect(text).toContain('export APPIMAGE="#{opt_bin}/musica-desktop"');
+    expect(text).toContain('exec "#{opt_libexec}/musica-desktop" "$@"');
+  });
+
   it('does not take the name of the terminal player in the same tap', () => {
     // Given the tap already has a formula called musica
     const taken = 'class Musica <';
