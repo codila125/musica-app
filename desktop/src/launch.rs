@@ -1,5 +1,6 @@
 //! Puts the app together: the real disk, keychain, network and sound card around the state.
 
+use std::ffi::OsString;
 use std::sync::Arc;
 
 use rune::{AppHandle, WindowPlacement};
@@ -106,6 +107,15 @@ pub fn connect_system_controls(handle: &AppHandle<State>) {
         state.connect_system_controls(commands, parts);
         state.connect_system(system);
     });
+}
+
+/// Plays the songs the app was started with. A later start hands its own over by itself.
+pub fn open_arguments(handle: &AppHandle<State>) {
+    // Decides only what is played.
+    // nosemgrep: rust.lang.security.args-os.args-os
+    let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let folder = std::env::current_dir().ok();
+    handle.update(move |state, tx| state.open_named(&arguments, folder.as_deref(), tx));
 }
 
 fn fetch_cover(address: &str) -> Option<Vec<u8>> {

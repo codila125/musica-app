@@ -36,6 +36,12 @@ pub struct OpenMenu {
 #[derive(Debug, Default)]
 pub struct TrackMenu(Option<OpenMenu>);
 
+impl TrackMenu {
+    pub const fn is_open(&self) -> bool {
+        self.0.is_some()
+    }
+}
+
 impl State {
     pub fn open_track_menu(&mut self, song: &SongReference, place: Place) {
         let track = self.song(song).cloned();

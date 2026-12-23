@@ -31,6 +31,7 @@ mod ui;
 use rune::{App, AppSpec, Cursor, Cx, El, HelpLook, KeyEvent, Tx, el};
 
 use crate::library::look::Look;
+use crate::library::sorting::SortCard;
 use crate::platform::paths::APPLICATION_ID;
 use crate::shell::layout::{Dock, WindowClass};
 use crate::shell::shortcuts::Shortcut;
@@ -74,7 +75,11 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         &state.navigation,
         |state: &mut State, tab, _| state.select_tab(tab),
     );
-    shell.on_drop_files(|state: &mut State, files, tx| state.open_files(files, tx))
+    shell
+        .on_window_focus(|state: &mut State, is_focused, _| {
+            state.system.is_window_focused = is_focused;
+        })
+        .on_drop_files(|state: &mut State, files, tx| state.open_files(files, tx))
 }
 
 /// The look of what Rune draws by itself.
@@ -127,11 +132,11 @@ fn contents(state: &State, look: &Look, window: (f32, f32)) -> Contents {
         page: page(state, look),
         player: now_playing::docked(state, playing),
         full_player: now_playing::over_page(state, playing),
-        notice: now_playing::failure::docked_card(state, theme).or_else(|| {
-            state
-                .notices
-                .show_card(theme, |state: &mut State| &mut state.notices)
-        }),
+        // A notice leaves by itself, but the card stays until a song plays.
+        notice: state
+            .notices
+            .show_card(theme, |state: &mut State| &mut state.notices)
+            .or_else(|| now_playing::failure::docked_card(state, theme)),
         overlay: sleep_timer_menu::overlay(state, playing)
             .or_else(|| track_menu::overlay(state, look))
             .or_else(|| playlists::overlay(state, theme))
@@ -158,13 +163,31 @@ fn page(state: &State, look: &Look) -> El {
     }
 }
 
+/// Whether a dialog or a menu waits for an answer over the page.
+fn is_asking(state: &State) -> bool {
+    state.track_menu.is_open()
+        || state.playlists.is_asking()
+        || state.library.sort_card == SortCard::Open
+        || state.settings.dialog.is_some()
+        || state.sign_in.form.is_some()
+        || state.crash_report.found.is_some()
+}
+
 fn handle_key(state: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
     if state.press_player_key(event, tx) {
         return true;
     }
     match Shortcut::of(event) {
-        Some(Shortcut::OpenTab(tab)) => state.select_tab(tab),
-        Some(Shortcut::Search) => state.open_search(tx),
+        // The page behind a question is not to change unseen.
+        Some(Shortcut::OpenTab(_) | Shortcut::Search) if is_asking(state) => {}
+        Some(Shortcut::OpenTab(tab)) => {
+            state.close_player();
+            state.select_tab(tab);
+        }
+        Some(Shortcut::Search) => {
+            state.close_player();
+            state.open_search(tx);
+        }
         Some(Shortcut::Back) => return state.close_player() || state.go_back(),
         None => return false,
     }
@@ -236,12 +259,16 @@ fn main() {
     } else {
         let ready = handle.clone();
         app.init(move || launch::state(handle))
-            .on_ready(move |_| launch::connect_system_controls(&ready))
+            .on_ready(move |_| {
+                launch::connect_system_controls(&ready);
+                launch::open_arguments(&ready);
+            })
             .on_quit(|state, _| {
                 state.save_session_now();
                 musica_live_activity::end();
             })
             .on_open_files(State::open_files)
+            .on_open_args(|state: &mut State, launch, tx| state.launched_again(&launch, tx))
             .on_spotlight_open(|state, id, _| state.open_from_spotlight(&id))
     };
     // macOS draws its window buttons over the record; Linux keeps its own window frame, and quits

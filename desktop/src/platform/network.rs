@@ -85,6 +85,8 @@ pub struct Reply {
 pub enum NetworkError {
     /// Nothing answered in time, or the address could not be asked at all.
     NoAnswer,
+    /// The server sent the request elsewhere in a way that cannot be followed.
+    Moved,
     /// The answer was larger than `max_bytes`.
     TooLarge,
 }
@@ -110,8 +112,10 @@ pub fn send(request: &Request<'_>) -> Result<Reply, NetworkError> {
         .timeout_global(Some(request.timeout))
         .allow_non_standard_methods(true)
         .build();
-    let Ok(mut response) = agent().run(message) else {
-        return Err(NetworkError::NoAnswer);
+    let mut response = match agent().run(message) {
+        Ok(response) => response,
+        Err(ureq::Error::RedirectFailed) => return Err(NetworkError::Moved),
+        Err(_) => return Err(NetworkError::NoAnswer),
     };
     let status = response.status().as_u16();
     let limited = response.body_mut().with_config().limit(request.max_bytes);
@@ -152,6 +156,25 @@ mod tests {
             (418, b"short and stout".to_vec())
         );
         assert_eq!(server.requests()[0].header("x-test"), Some("yes"));
+    }
+
+    #[test]
+    fn tells_a_login_that_was_sent_elsewhere_from_no_answer() {
+        // Given a server that only takes requests at another address
+        let server = TestServer::answering(|_| Canned::new(308, "").leading_to("https://host/"));
+
+        // When something is posted to it
+        let reply = send(&Request {
+            method: Method::Post,
+            url: &server.url(),
+            headers: &[],
+            body: b"login",
+            timeout: Duration::from_secs(5),
+            max_bytes: 100,
+        });
+
+        // Then it says that the address is another
+        assert_eq!(reply, Err(NetworkError::Moved));
     }
 
     #[test]

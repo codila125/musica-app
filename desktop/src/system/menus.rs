@@ -52,10 +52,10 @@ fn playback_items(shown: &Shown) -> Vec<MenuItem<State>> {
     let panels = [
         MenuItem::separator(),
         panel("Show Lyrics", "super+l", |state, tx| {
-            state.open_player(Some(Panel::Lyrics), tx);
+            state.show_panel(Panel::Lyrics, tx);
         }),
         panel("Show Queue", "super+u", |state, tx| {
-            state.open_player(Some(Panel::Queue), tx);
+            state.show_panel(Panel::Queue, tx);
         }),
     ];
     picks
@@ -67,15 +67,15 @@ fn playback_items(shown: &Shown) -> Vec<MenuItem<State>> {
 
 fn page_items() -> [MenuItem<State>; 4] {
     let pages: [(Tab, &str, Act); 4] = [
-        (Tab::Home, "super+1", |state, _| state.select_tab(Tab::Home)),
+        (Tab::Home, "super+1", |state, _| state.show_tab(Tab::Home)),
         (Tab::Offline, "super+2", |state, _| {
-            state.select_tab(Tab::Offline);
+            state.show_tab(Tab::Offline);
         }),
         (Tab::Playlists, "super+3", |state, _| {
-            state.select_tab(Tab::Playlists);
+            state.show_tab(Tab::Playlists);
         }),
         (Tab::Settings, "super+,", |state, _| {
-            state.select_tab(Tab::Settings);
+            state.show_tab(Tab::Settings);
         }),
     ];
     pages.map(|(tab, keys, act)| with_keys(MenuItem::new(tab.label(), act), keys).menu("Go"))
@@ -97,6 +97,18 @@ pub(super) fn menus(shown: &Shown) -> Vec<MenuItem<State>> {
 }
 
 impl State {
+    /// The app goes on without its window, but its menus still lead there.
+    fn show_tab(&mut self, tab: Tab) {
+        self.bring_to_front();
+        self.close_player();
+        self.select_tab(tab);
+    }
+
+    fn show_panel(&mut self, panel: Panel, tx: &mut Tx) {
+        self.bring_to_front();
+        self.open_player(Some(panel), tx);
+    }
+
     pub(super) fn show_menus(&self) {
         let Some(handle) = &self.system.handle else {
             return;

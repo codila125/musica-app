@@ -26,6 +26,12 @@ pub struct Playlists {
     pub form: PlaylistForm,
 }
 
+impl Playlists {
+    pub const fn is_asking(&self) -> bool {
+        !matches!(self.open, Question::Closed)
+    }
+}
+
 /// What is open over the page.
 #[derive(Debug, Default)]
 enum Question {

@@ -13,6 +13,7 @@ pub struct Canned {
     status: u16,
     body: String,
     delay: Duration,
+    location: Option<&'static str>,
 }
 
 impl Canned {
@@ -21,7 +22,13 @@ impl Canned {
             status,
             body: body.into(),
             delay: Duration::ZERO,
+            location: None,
         }
+    }
+
+    pub const fn leading_to(mut self, location: &'static str) -> Self {
+        self.location = Some(location);
+        self
     }
 
     pub fn after(mut self, delay: Duration) -> Self {
@@ -126,8 +133,11 @@ fn reply(stream: TcpStream, (answer, seen): &Shared) {
     let canned = answer(&request);
     seen.lock().unwrap().push(request);
     thread::sleep(canned.delay);
+    let location = canned
+        .location
+        .map_or_else(String::new, |location| format!("Location: {location}\r\n"));
     let response = format!(
-        "HTTP/1.1 {} Canned\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        "HTTP/1.1 {} Canned\r\n{location}Content-Length: {}\r\nConnection: close\r\n\r\n{}",
         canned.status,
         canned.body.len(),
         canned.body

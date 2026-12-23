@@ -32,8 +32,8 @@ const SCROLL_SPEED: f32 = 420.0;
 
 pub fn show(state: &State, look: Look<'_>) -> El {
     let theme = look.theme;
-    let count = state.playback.player().upcoming().len();
-    if count == 0 {
+    let next = NextUp::of(state);
+    if next.count == 0 {
         return theme.list_message(
             "Nothing up next",
             "Choose Play next in any song’s menu to add it here.",
@@ -64,23 +64,48 @@ pub fn show(state: &State, look: Look<'_>) -> El {
         )
         .on_scroll_offset_state(State::hear_queue_scroll)
         .child(col().w_full().growth(GrowthSpec::default()).virtual_rows(
-            count,
+            next.count,
             QUEUE_ROW_HEIGHT,
-            key_of,
-            move |state, index| queue_row(state, &rows, index),
+            next.keys(),
+            move |state, index| {
+                next.track(state, index)
+                    .map_or_else(el, |track| queue_row(state, &rows, (track, index)))
+            },
         ));
     col().w_full().h_full().child(heading).child(list)
 }
 
-pub fn key_of(state: &State, index: usize) -> Cow<'_, str> {
-    let track = state.playback.player().upcoming().get(index);
-    Cow::Borrowed(track.map_or("", |track| track.id.as_str()))
+/// Where the songs to come are in the queue. Looked up once per list and not per row, as finding
+/// the song that plays takes longer the further into a long queue it is.
+#[derive(Clone, Copy, Debug)]
+pub struct NextUp {
+    start: usize,
+    pub count: usize,
 }
 
-fn queue_row(state: &State, look: &RowLook, index: usize) -> El {
-    let Some(track) = state.playback.player().upcoming().get(index) else {
-        return el();
-    };
+impl NextUp {
+    pub fn of(state: &State) -> Self {
+        let player = state.playback.player();
+        let count = player.upcoming().len();
+        Self {
+            start: player.queue().len() - count,
+            count,
+        }
+    }
+
+    pub fn track(self, state: &State, index: usize) -> Option<&Arc<Track>> {
+        state.playback.player().queue().get(self.start + index)
+    }
+
+    pub fn keys(self) -> impl Fn(&State, usize) -> Cow<'_, str> + 'static {
+        move |state, index| {
+            let track = self.track(state, index);
+            Cow::Borrowed(track.map_or("", |track| track.id.as_str()))
+        }
+    }
+}
+
+fn queue_row(state: &State, look: &RowLook, (track, index): (&Arc<Track>, usize)) -> El {
     let theme = &look.theme;
     let lift = state.now_playing.queue_drag.lift();
     let is_lifted = lift.is_some_and(|lift| lift.from == index);

@@ -1,8 +1,10 @@
 //! The song in the system's own controls and on the media keys.
 
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::io::ErrorKind;
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use rune::{AppHandle, Tx};
@@ -14,6 +16,8 @@ use crate::platform::paths::{digest, file_path, remove_if_present, write_atomic}
 use crate::player::Player;
 use crate::state::State;
 use crate::ui::covers::Fetch;
+
+static ASKED: AtomicU64 = AtomicU64::new(0);
 
 /// What the controls need from the computer.
 #[derive(Clone)]
@@ -50,6 +54,12 @@ impl State {
                 handle.update(move |state, tx| state.obey(command, tx));
             }
         });
+        // Whatever song was loaded when the app was last closed left its cover here.
+        if let Err(error) = std::fs::remove_dir_all(&parts.folder)
+            && error.kind() != ErrorKind::NotFound
+        {
+            log::warn!("old covers could not be deleted: {error}");
+        }
         match controls {
             Ok(controls) => self.now_playing.system.connected = Some((controls, parts)),
             Err(error) => log::warn!("the media keys are not connected: {error}"),
@@ -114,6 +124,9 @@ impl State {
             return file.clone();
         }
         let before = system.cover.take().and_then(|(_, file)| file);
+        if let Some((_, parts)) = &system.connected {
+            parts.discard(before);
+        }
         let address = track.artwork_url.clone();
         let own_file = address.as_deref().and_then(file_path);
         system.cover = Some((key.clone(), own_file.clone()));
@@ -123,7 +136,7 @@ impl State {
         if let (Some(address), None) = (address, &own_file) {
             let parts = parts.clone();
             self.executor.run(
-                move || write_cover(&parts, &address, before.as_deref()),
+                move || write_cover(&parts, &address),
                 move |state, file, _| state.keep_system_cover(&key, file),
             );
         }
@@ -132,28 +145,39 @@ impl State {
 
     /// Takes the cover unless another song started while it was fetched.
     fn keep_system_cover(&mut self, key: &str, file: Option<PathBuf>) {
-        let cover = &mut self.now_playing.system.cover;
-        if let Some((_, known)) = cover.as_mut().filter(|(wanted, _)| wanted == key) {
-            *known = file;
+        let system = &mut self.now_playing.system;
+        let is_wanted = (system.cover.as_ref()).is_some_and(|(wanted, _)| wanted == key);
+        if is_wanted {
+            system.cover = Some((key.to_owned(), file));
+        } else if let Some((_, parts)) = &system.connected {
+            parts.discard(file);
         }
     }
 }
 
-/// Keeps one cover at a time. Its name never tells the address, which can hold a login.
-fn write_cover(parts: &SystemParts, address: &str, before: Option<&Path>) -> Option<PathBuf> {
-    let bytes = (parts.fetch)(address)?;
-    let file = parts.folder.join(digest(address.as_bytes()));
-    let written = write_atomic(&file, &bytes);
-    // Only a file of ours: a cover from the listener's own music is never in this folder.
-    let old = before.filter(|before| before.starts_with(&parts.folder) && *before != file);
-    let removed = old.map_or(Ok(()), remove_if_present);
-    for error in [written.as_ref().err(), removed.as_ref().err()]
-        .into_iter()
-        .flatten()
-    {
-        log::warn!("the cover for the system's controls: {}", error.kind());
+impl SystemParts {
+    /// Deletes a cover that is no longer shown. One from the listener's own music is never in this
+    /// folder, and stays.
+    fn discard(&self, cover: Option<PathBuf>) {
+        let Some(file) = cover.filter(|file| file.starts_with(&self.folder)) else {
+            return;
+        };
+        if let Err(error) = remove_if_present(&file) {
+            log::warn!("an old cover could not be deleted: {error}");
+        }
     }
-    written.is_ok().then_some(file)
+}
+
+/// Each asking has a file of its own, so that deleting one cover never takes a newer one. Its name never tells the address, which can hold a login.
+fn write_cover(parts: &SystemParts, address: &str) -> Option<PathBuf> {
+    let bytes = (parts.fetch)(address)?;
+    let number = ASKED.fetch_add(1, Ordering::Relaxed);
+    let name = digest(address.as_bytes());
+    let file = parts.folder.join(format!("{name}-{number}"));
+    write_atomic(&file, &bytes)
+        .inspect_err(|error| log::warn!("the cover for the system's controls: {}", error.kind()))
+        .ok()?;
+    Some(file)
 }
 
 #[cfg(test)]
@@ -189,19 +213,25 @@ mod tests {
     }
 
     #[test]
-    fn keeps_one_cover_and_never_its_address() {
-        // Given a cover behind a login, and the one from the song before
+    fn deletes_only_the_cover_that_was_shown_before() {
+        // Given the cover of a song that was left and is played again, behind a login
         let folder = TestFolder::new();
         let parts = SystemParts {
             folder: folder.path().join("covers"),
             fetch: Arc::new(|_| Some(b"picture".to_vec())),
         };
-        let old = write_cover(&parts, "https://host/old?token=secret", None);
+        let address = "https://host/cover?token=secret";
+        let old = write_cover(&parts, address);
+        let new = write_cover(&parts, address);
 
-        // When the cover of the next song is written
-        let new = write_cover(&parts, "https://host/new?token=secret", old.as_deref());
+        // When the earlier one is no longer shown, nor the listener's own picture
+        parts.discard(old);
+        let own = folder.path().join("own.jpg");
+        std::fs::write(&own, "picture").unwrap();
+        parts.discard(Some(own.clone()));
 
-        // Then only that one is left, under a name that says nothing
+        // Then the newer one is left, under a name that says nothing, and so is the listener's
+        assert!(own.exists());
         let left: Vec<PathBuf> = std::fs::read_dir(&parts.folder)
             .unwrap()
             .map(|entry| entry.unwrap().path())

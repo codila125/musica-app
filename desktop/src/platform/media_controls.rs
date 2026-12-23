@@ -2,6 +2,7 @@
 //! media keys on macOS, every MPRIS client on Linux.
 
 mod clock;
+mod session_bus;
 
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -71,6 +72,10 @@ impl MediaControls {
     pub fn start(
         on_command: impl Fn(MediaCommand) + Send + 'static,
     ) -> Result<Self, MediaControlsError> {
+        // Without a session bus souvlaki panics on a thread of its own.
+        if cfg!(target_os = "linux") && !session_bus::is_reachable(|name| std::env::var_os(name)) {
+            return Err(MediaControlsError("no session bus".to_owned()));
+        }
         let mut controls = souvlaki::MediaControls::new(PlatformConfig {
             display_name: "Musica",
             dbus_name: "musica",
@@ -148,7 +153,11 @@ fn has_same_track(shown: &NowPlaying, now: &NowPlaying) -> bool {
 }
 
 fn to_duration(seconds: f64) -> Option<Duration> {
-    Duration::try_from_secs_f64(seconds.max(0.0)).ok()
+    let duration = Duration::try_from_secs_f64(seconds.max(0.0)).ok()?;
+    // MPRIS counts microseconds in 64 bits, and souvlaki panics on more.
+    i64::try_from(duration.as_micros())
+        .is_ok()
+        .then_some(duration)
 }
 
 /// The system can ask for more than Musica does; the rest is left out.
@@ -219,6 +228,18 @@ mod tests {
                 None,
             ]
         );
+    }
+
+    #[test]
+    fn leaves_out_a_length_the_system_cannot_count() {
+        // Given a usual length, and an absurd one from a broken server
+        let lengths = [215.0, 1.8e16];
+
+        // When they are handed to the system
+        let shown = lengths.map(to_duration);
+
+        // Then only the usual one is
+        assert_eq!(shown, [Some(Duration::from_secs(215)), None]);
     }
 
     #[test]

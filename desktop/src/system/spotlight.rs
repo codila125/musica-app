@@ -1,5 +1,7 @@
 //! Saved songs and playlists in the Mac's own search. Linux has no counterpart.
 
+use std::time::{Duration, Instant};
+
 use rune::{SpotlightItem, spotlight_available, spotlight_replace_domain};
 
 use crate::downloads::storage_key;
@@ -13,6 +15,8 @@ const SONGS: &str = "songs";
 const PLAYLISTS: &str = "playlists";
 const SONG_PREFIX: &str = "song ";
 const PLAYLIST_PREFIX: &str = "playlist ";
+/// Later than this, opening it would come as a surprise.
+const PICK_LASTS: Duration = Duration::from_secs(30);
 const AUDIO_TYPE: &str = "public.audio";
 
 fn song_item(track: &Track) -> SpotlightItem {
@@ -36,7 +40,13 @@ fn replace(domain: &str, items: &[SpotlightItem]) {
 
 impl State {
     /// Tells Spotlight what can be found. Call when saved songs or playlists have changed.
-    pub fn index_for_spotlight(&self) {
+    pub fn index_for_spotlight(&mut self) {
+        if let Some((id, picked)) = self.system.picked.take()
+            && picked.elapsed() < PICK_LASTS
+            && !self.open_picked(&id)
+        {
+            self.system.picked = Some((id, picked));
+        }
         if self.system.handle.is_none() || !spotlight_available() {
             return;
         }
@@ -55,33 +65,42 @@ impl State {
     /// Opens what was picked in Spotlight.
     pub fn open_from_spotlight(&mut self, id: &str) {
         self.bring_to_front();
+        self.system.picked = (!self.open_picked(id)).then(|| (id.to_owned(), Instant::now()));
+    }
+
+    /// Whether it was there to open: when macOS starts the app for this, nothing is loaded yet.
+    fn open_picked(&mut self, id: &str) -> bool {
         if let Some(key) = id.strip_prefix(SONG_PREFIX) {
             let mut saved = self.saving.saved().iter();
-            if let Some(track) = saved.find(|track| storage_key(track) == key).cloned() {
-                self.press_song(&SongReference::new(&QueueOrigin::Downloads, &track));
-            }
-            return;
+            let Some(track) = saved.find(|track| storage_key(track) == key).cloned() else {
+                return false;
+            };
+            self.press_song(&SongReference::new(&QueueOrigin::Downloads, &track));
+            return true;
         }
         let playlist = id.strip_prefix(PLAYLIST_PREFIX).and_then(|id| {
             let mut playlists = self.collections.playlists().iter();
             playlists.find(|playlist| playlist.id == id).cloned()
         });
         let source = self.sources.active_kind();
-        if let (Some(playlist), Some(source)) =
+        let (Some(playlist), Some(source)) =
             (playlist, source.filter(|kind| *kind != SourceKind::Local))
-        {
-            self.open_page(Route::Playlist(Target {
-                source,
-                id: playlist.id,
-                name: playlist.name,
-            }));
-        }
+        else {
+            return false;
+        };
+        self.open_page(Route::Playlist(Target {
+            source,
+            id: playlist.id,
+            name: playlist.name,
+        }));
+        true
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::saving::Saving;
     use crate::state::testing::{Bench, FakeSource};
 
     #[test]
@@ -108,6 +127,24 @@ mod tests {
 
         // Then nothing opens
         assert!(bench.state.navigation.route().is_none());
+    }
+
+    #[test]
+    fn opens_a_saved_song_once_the_saved_songs_are_read() {
+        // Given a song picked while the app was closed
+        let mut bench = Bench::with_source(FakeSource::default());
+        let song = crate::player::test_support::track("a");
+        let id = format!("song {}", storage_key(&song));
+        bench.state.open_from_spotlight(&id);
+
+        // When the saved songs have been read
+        bench.state.saving = Saving::of(vec![song]);
+        bench.state.arrange_offline();
+        bench.state.index_for_spotlight();
+
+        // Then it plays
+        let player = bench.state.playback.player();
+        assert_eq!(player.origin(), Some(&QueueOrigin::Downloads));
     }
 
     #[test]

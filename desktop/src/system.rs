@@ -11,6 +11,7 @@ pub mod startup;
 
 use std::fmt;
 use std::sync::Arc;
+use std::time::Instant;
 
 use rune::{AppHandle, Tx};
 
@@ -34,6 +35,9 @@ pub struct System {
     shown: Shown,
     menu_bar: Option<MenuBar>,
     pub is_startup_item: bool,
+    pub is_window_focused: bool,
+    /// What was picked in Spotlight before it was loaded, and when.
+    picked: Option<(String, Instant)>,
 }
 
 impl fmt::Debug for System {

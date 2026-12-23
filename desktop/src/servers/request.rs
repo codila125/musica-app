@@ -16,6 +16,8 @@ const MAX_REPLY_BYTES: u64 = 64 * 1024 * 1024;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
     NoAnswer,
+    /// The server is at another address.
+    Moved,
     Status(u16),
     Unreadable,
     /// The server read the request and said no, in Subsonic's way.
@@ -28,7 +30,7 @@ pub enum Failure {
 impl From<Failure> for SourceError {
     fn from(failure: Failure) -> Self {
         match failure {
-            Failure::NoAnswer => Self::Unreachable,
+            Failure::NoAnswer | Failure::Moved => Self::Unreachable,
             // Subsonic's "wrong username or password" and "token login not supported".
             Failure::Status(401 | 403)
             | Failure::Refused {
@@ -48,6 +50,7 @@ pub fn exchange(request: &Request<'_>) -> Result<Vec<u8>, Failure> {
         Ok(reply) if (200..300).contains(&reply.status) => Ok(reply.body),
         Ok(reply) => Err(Failure::Status(reply.status)),
         Err(NetworkError::NoAnswer) => Err(Failure::NoAnswer),
+        Err(NetworkError::Moved) => Err(Failure::Moved),
         Err(NetworkError::TooLarge) => Err(Failure::Unreadable),
     }
 }

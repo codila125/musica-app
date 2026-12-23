@@ -28,10 +28,15 @@ impl State {
         self.notify_failure("Allow notifications for Musica in your settings", tx);
     }
 
+    fn is_in_front(&self) -> bool {
+        // Only a Mac app can be in front without a window, and only there the system says so.
+        rune_notify::app_focused() || (cfg!(target_os = "linux") && self.system.is_window_focused)
+    }
+
     pub(super) fn announce_song(&self) {
         let is_wanted = self.preferences.outside.is_song_notification_enabled
             && self.system.shown.is_playing
-            && !rune_notify::app_focused();
+            && !self.is_in_front();
         let Some(track) = self.system.shown.track.as_ref().filter(|_| is_wanted) else {
             return;
         };

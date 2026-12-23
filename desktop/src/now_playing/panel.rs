@@ -8,7 +8,7 @@ use rune::{El, GrowthSpec, ScrollSpec, Transition, col, el};
 use super::controls::{self, ControlSizes};
 use super::pills::{self, PillRoom};
 use super::pulse::Berth;
-use super::queue_panel::key_of;
+use super::queue_panel::NextUp;
 use super::queue_song::{self, RowLook};
 use super::{COVER_FLIGHT, Look, seek_view, song_title, volume};
 use crate::music::Track;
@@ -122,7 +122,7 @@ fn record(state: &State, look: Look<'_>, (track, size): (&Track, f32)) -> El {
 
 fn next_up(state: &State, look: Look<'_>) -> El {
     let rows = RowLook::from(look);
-    let count = state.playback.player().upcoming().len();
+    let next = NextUp::of(state);
     let list = col()
         .key("next up")
         .w_full()
@@ -131,10 +131,13 @@ fn next_up(state: &State, look: Look<'_>) -> El {
         .min_h(0.0)
         .scroll(ScrollSpec::default())
         .child(col().w_full().growth(GrowthSpec::default()).virtual_rows(
-            count,
+            next.count,
             QUEUE_ROW,
-            key_of,
-            move |state, index| next_song(state, &rows, index),
+            next.keys(),
+            move |state, index| {
+                next.track(state, index)
+                    .map_or_else(el, |track| next_song(state, &rows, track))
+            },
         ));
     let heading = look
         .theme
@@ -151,10 +154,7 @@ fn next_up(state: &State, look: Look<'_>) -> El {
         .child(list)
 }
 
-fn next_song(state: &State, look: &RowLook, index: usize) -> El {
-    let Some(track) = state.playback.player().upcoming().get(index) else {
-        return el();
-    };
+fn next_song(state: &State, look: &RowLook, track: &Arc<Track>) -> El {
     let label = format!("Play {}", track.title);
     let chosen = Arc::clone(track);
     let row = el()

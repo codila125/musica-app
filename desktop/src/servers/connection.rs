@@ -72,6 +72,7 @@ pub struct Connected {
 pub enum ConnectError {
     Address(AddressError),
     Unreachable,
+    Moved,
     /// Jellyfin turned down the username or password.
     InvalidCredentials,
     ServerStatus(u16),
@@ -94,6 +95,7 @@ impl fmt::Display for ConnectError {
             }
             Self::Refused(message) => message,
             Self::Unreachable => "Could not reach the server. Check the URL and your network.",
+            Self::Moved => "The server uses another address. Try it with https:// in front.",
             Self::InvalidCredentials => "Login failed. Check your username and password.",
             Self::LoginFailed => "Login failed. Check the server URL and your credentials.",
             Self::InvalidSession => "The saved session is no longer valid.",
@@ -116,6 +118,7 @@ impl ConnectError {
     pub(super) fn of_session(failure: &Failure) -> Self {
         match failure {
             Failure::NoAnswer => Self::Unreachable,
+            Failure::Moved => Self::Moved,
             Failure::Status(401 | 403)
             | Failure::Refused {
                 code: Some(WRONG_LOGIN | NO_TOKENS),

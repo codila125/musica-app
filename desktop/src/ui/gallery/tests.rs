@@ -252,6 +252,30 @@ fn puts_the_keyboard_in_the_search_and_takes_it_out_again() {
     assert_eq!(window.state.navigation.search(), SearchBar::Closed);
 }
 
+#[test]
+fn changes_no_page_unseen() {
+    // Given a question over the page
+    let mut window = a_window_of(SMALLEST_WINDOW, crate::launch::still());
+    let to_playlists = KeyEvent {
+        key: Key::Command('3'),
+        mods: Mods::NONE,
+    };
+    window.state.crash_report.found = Some("report".to_owned());
+
+    // When the keys for another tab are pressed before and after it is answered
+    let press_keys = |state: &mut State, tx: &mut rune::Tx| {
+        handle_key(state, &to_playlists, tx);
+    };
+    window.update(press_keys);
+    let behind = window.state.navigation.tab();
+    window.state.crash_report.found = None;
+    window.update(press_keys);
+
+    // Then the page changed only when it could be seen
+    assert_eq!(behind, Tab::Home);
+    assert_eq!(window.state.navigation.tab(), Tab::Playlists);
+}
+
 /// Where the words of a page are, without those on the record itself.
 fn words_of(window: &Window) -> Vec<ElementInfo> {
     let on_record = Tab::ALL.map(Tab::label);
