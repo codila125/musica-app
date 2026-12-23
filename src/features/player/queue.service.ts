@@ -37,9 +37,9 @@ export type ContinueQueueOptions = {
 };
 
 /**
- * Once `currentTrackId` is the last track in `queue`, a fresh shuffled round of
- * the other `tracks` follows it so listening never runs dry. Otherwise `queue`
- * is returned unchanged.
+ * Once `currentTrackId` is the last track in `queue`, a fresh round of every other song in `queue`
+ * and `tracks` follows it so listening never runs dry. The songs heard longest ago come first.
+ * Otherwise `queue` is returned unchanged.
  */
 export function continueQueue(
   queue: readonly Track[],
@@ -50,7 +50,14 @@ export function continueQueue(
   const roundTracks = nextRoundTracks(queue, tracks, currentTrackId);
   if (!currentTrack || roundTracks.length === 0) return queue;
 
-  return [currentTrack, ...shuffle(roundTracks, random)];
+  // In a very short round nothing would change places if it were split.
+  const isShort = roundTracks.length < 4;
+  const half = isShort ? roundTracks.length : Math.ceil(roundTracks.length / 2);
+  return [
+    currentTrack,
+    ...shuffle(roundTracks.slice(0, half), random),
+    ...shuffle(roundTracks.slice(half), random),
+  ];
 }
 
 /** The round that follows `basis` once its last track plays; `basis` itself when none can follow. */
@@ -95,7 +102,10 @@ export function extendWithRounds(
   return extended;
 }
 
-/** The source tracks a new round would play, or none while the queue still has tracks ahead. */
+/**
+ * The songs a new round would play, those not heard yet first and the last one heard at the end;
+ * none while the queue still has tracks ahead.
+ */
 export function nextRoundTracks(
   queue: readonly Track[],
   tracks: readonly Track[],
@@ -103,7 +113,8 @@ export function nextRoundTracks(
 ): readonly Track[] {
   if (queue.at(-1)?.id !== currentTrackId) return [];
 
-  return tracks.filter((track) => track.id !== currentTrackId);
+  const queued = new Set(queue.map((track) => track.id));
+  return [...tracks.filter((track) => !queued.has(track.id)), ...queue.slice(0, -1)];
 }
 
 /** Whether next can play: an upcoming track, or a new round once the last track is playing. */
@@ -120,27 +131,19 @@ export function hasNextTrack(
   );
 }
 
-export function moveTrackNext(
+/** Lines `track` up right after the current one, also when it comes from another list. */
+export function insertTrackNext(
   queue: readonly Track[],
   currentTrackId: string,
-  nextTrackId: string,
+  track: Track,
 ): readonly Track[] {
-  if (currentTrackId === nextTrackId) return queue;
+  const { before, after } = splitQueueAt(queue, currentTrackId);
+  const currentTrack = queue[before.length];
+  if (currentTrack?.id !== currentTrackId || currentTrackId === track.id) return queue;
+  if (after[0]?.id === track.id) return queue;
 
-  const currentIndex = queue.findIndex((track) => track.id === currentTrackId);
-  const nextIndex = queue.findIndex((track) => track.id === nextTrackId);
-  const nextTrack = queue[nextIndex];
-  if (currentIndex === -1 || nextIndex === -1 || !nextTrack) return queue;
-  if (nextIndex === currentIndex + 1) return queue;
-
-  const reorderedQueue = [...queue.slice(0, nextIndex), ...queue.slice(nextIndex + 1)];
-  const reorderedCurrentIndex = reorderedQueue.findIndex((track) => track.id === currentTrackId);
-
-  return [
-    ...reorderedQueue.slice(0, reorderedCurrentIndex + 1),
-    nextTrack,
-    ...reorderedQueue.slice(reorderedCurrentIndex + 1),
-  ];
+  const isOther = ({ id }: Track): boolean => id !== track.id;
+  return [...before.filter(isOther), currentTrack, track, ...after.filter(isOther)];
 }
 
 export function removeUpcomingTrack(

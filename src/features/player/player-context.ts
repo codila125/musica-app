@@ -1,8 +1,11 @@
 import { type Context, createContext, useContext } from 'react';
 import type { PlaybackFailure } from '@/lib/playback-failure';
 import type { Track } from '@/shared/types/track';
+import type { PlaybackModes } from './hooks/use-playback-modes';
 import type { PlayerSourceKey } from './hooks/use-queue-registry';
+import type { QueueSupply } from './hooks/use-queue-supply';
 import type { PlaybackMode } from './player.service';
+import type { QueueList } from './queue-state.service';
 
 type SharedPlayer = {
   readonly currentTrack: Track | null;
@@ -15,26 +18,27 @@ type SharedPlayer = {
   readonly queueTracks: readonly Track[];
   readonly hasNext: boolean;
   readonly hasPrevious: boolean;
-  readonly registerQueue: (
-    sourceKey: PlayerSourceKey,
-    tracks: readonly Track[],
-    playbackMode: PlaybackMode,
-  ) => void;
+  readonly registerQueue: (sourceKey: PlayerSourceKey, list: QueueList) => void;
   readonly releaseQueue: (sourceKey: PlayerSourceKey) => void;
+  /** Tells where a screen's queue gets more songs from. */
+  readonly supplyQueue: (sourceKey: PlayerSourceKey, supply: QueueSupply) => void;
   readonly activateQueue: (sourceKey: PlayerSourceKey) => void;
+  readonly playbackModes: PlaybackModes;
+  /** The mode of the queue that plays, or of the focused screen while nothing does. */
+  readonly playbackMode: PlaybackMode;
+  readonly cyclePlaybackMode: () => void;
   readonly changeSource: (sourceKey: PlayerSourceKey) => void;
   readonly seekTo: (seconds: number) => void;
   readonly toggleCurrentTrack: () => void;
+  /** Plays a song from a screen's list, or pauses it when it plays already. */
   readonly toggleTrack: (track: Track, sourceKey: PlayerSourceKey) => void;
-  readonly playTrackNext: (track: Track, sourceKey: PlayerSourceKey) => void;
-  readonly removeQueueTrack: (track: Track, sourceKey: PlayerSourceKey) => void;
-  readonly reorderQueueTrack: (
-    track: Track,
-    targetIndex: number,
-    sourceKey: PlayerSourceKey,
-  ) => void;
-  readonly playNext: (sourceKey: PlayerSourceKey) => void;
-  readonly playPrevious: (sourceKey: PlayerSourceKey) => void;
+  /** Plays a song from the queue without changing the order. */
+  readonly selectQueueTrack: (track: Track) => void;
+  readonly playTrackNext: (track: Track) => void;
+  readonly removeQueueTrack: (track: Track) => void;
+  readonly reorderQueueTrack: (track: Track, targetIndex: number) => void;
+  readonly playNext: () => void;
+  readonly playPrevious: () => void;
 };
 
 export type PlayerControls = Omit<SharedPlayer, 'currentTime' | 'duration'>;

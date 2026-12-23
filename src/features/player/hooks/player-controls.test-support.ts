@@ -17,6 +17,7 @@ export function makePlayerControls(overrides: Partial<PlayerControls> = {}): Pla
     toggleCurrentTrack: () => {},
     cyclePlaybackMode: () => {},
     toggleTrack: () => {},
+    selectQueueTrack: () => {},
     playTrackNext: () => {},
     removeQueueTrack: () => {},
     reorderQueueTrack: () => {},

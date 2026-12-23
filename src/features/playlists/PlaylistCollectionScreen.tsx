@@ -8,6 +8,8 @@ import { useLibraryTrackActions } from '@/features/library/hooks/use-library-tra
 import type { TrackMenuAction } from '@/features/offline/components/track-menu-entries';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
+import type { QueueSupply } from '@/features/player/hooks/use-queue-supply';
+import { useRowPress } from '@/features/player/hooks/use-row-press';
 import { IconButton } from '@/shared/components/IconButton';
 import { ListMessage } from '@/shared/components/ListMessage';
 import { LoadingRows } from '@/shared/components/LoadingRows';
@@ -70,16 +72,23 @@ export function PlaylistCollectionScreen({
   const sourceKey =
     playlistId === null ? `favorites:${source ?? 'none'}` : `playlist:${source}:${playlistId}`;
   const randomQueue = useRandomQueue(sourceKey, loadRandomTracks);
-  const controls = usePlayerControls(randomQueue.tracks ?? songs.tracks, sourceKey, isFocused);
+  const supply = useMemo<QueueSupply>(
+    () => ({
+      loadMore: songs.hasMore ? songs.loadMore : null,
+      drawRandom: songs.hasMore ? () => loadRandomTracks(null) : null,
+    }),
+    [loadRandomTracks, songs.hasMore, songs.loadMore],
+  );
+  const controls = usePlayerControls(randomQueue.tracks ?? songs.tracks, sourceKey, {
+    isFocused,
+    isRandom: randomQueue.tracks !== null,
+    isPassing: search.query.length > 0 || songs.isLoading,
+    hasMore: songs.hasMore,
+    supply,
+  });
   const { currentTrack, isPlaying, toggleCurrentTrack, toggleTrack } = controls;
   const isCurrentHere = songs.tracks.some(({ id }) => id === currentTrack?.id);
-  const handlePressTrack = useCallback(
-    (track: Track): void => {
-      randomQueue.clear();
-      toggleTrack(track);
-    },
-    [randomQueue.clear, toggleTrack],
-  );
+  const handlePressTrack = useRowPress(controls, randomQueue.clear);
   const handlePressPlay = (): void => {
     if (isCurrentHere) {
       toggleCurrentTrack();
