@@ -40,8 +40,8 @@ fn panel_pill(state: &State, look: Look<'_>, panel: Panel) -> El {
     let (glyph, text, label) = match (panel, is_open) {
         (Panel::Lyrics, false) => (Glyph::Lyrics, "Lyrics", "Show lyrics"),
         (Panel::Lyrics, true) => (Glyph::Lyrics, "Lyrics", "Hide lyrics"),
-        (Panel::Queue, false) => (Glyph::QueueMusic, "Queue", "Open Up Next"),
-        (Panel::Queue, true) => (Glyph::QueueMusic, "Queue", "Hide Up Next"),
+        (Panel::Queue, false) => (Glyph::QueueMusic, "Queue", "Open queue"),
+        (Panel::Queue, true) => (Glyph::QueueMusic, "Queue", "Hide queue"),
     };
     let look_of_pill = if is_open {
         ButtonLook::Primary

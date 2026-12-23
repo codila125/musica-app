@@ -60,7 +60,7 @@ fn cover(address: &str) -> Vec<u8> {
     material.bytes(PaletteName::Dusk).to_vec()
 }
 
-fn play(state: &mut State, palette: PaletteName) {
+pub fn play(state: &mut State, palette: PaletteName) {
     state.appearance.preference = ThemePreference::Named(palette);
     state.covers = Covers::new(Arc::new(|address| Some(cover(address))));
     let origin = QueueOrigin::Songs(SourceKind::Jellyfin);

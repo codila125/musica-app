@@ -74,7 +74,12 @@ impl<'a> SettingsRow<'a> {
                     .grow(1.0)
                     .shrink()
                     .gap(1.0)
-                    .child(theme.paragraph(self.title, Lettering::Name, Ink::Text))
+                    .child(
+                        // A folder's path may have no space to break at.
+                        theme
+                            .paragraph(self.title, Lettering::Name, Ink::Text)
+                            .wrap_anywhere(),
+                    )
                     .children(detail),
             )
     }

@@ -7,13 +7,14 @@ use crate::library::long_list::{arriving, arrows_by_row, long_list};
 use crate::library::look::Look;
 use crate::library::{ARTIST_ROW_HEIGHT, BrowseRow};
 use crate::preferences::LibraryView;
+use crate::shell::layout::track_columns;
 use crate::shell::route::Route;
 use crate::state::State;
 
 const KEY: &str = super::list_key(LibraryView::Artists);
 
 pub fn artist_rows(state: &State, look: &Look) -> El {
-    let columns = look.class.track_columns();
+    let columns = track_columns(look.width);
     let look_of_rows = look.clone();
     let rows = col()
         .virtual_grid(

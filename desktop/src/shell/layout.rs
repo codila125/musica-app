@@ -10,6 +10,7 @@ pub const MINI_PLAYER_HEIGHT: f32 = 66.0;
 pub const MINI_PLAYER_GAP: f32 = 22.0;
 
 const LARGE_MIN_WIDTH: f32 = 1000.0;
+const TWO_TRACKS_MIN_WIDTH: f32 = 700.0;
 
 /// The strip along the top that macOS draws its window buttons in, and that moves the window.
 #[cfg(target_os = "macos")]
@@ -59,12 +60,15 @@ impl WindowClass {
             Self::Large => 4,
         }
     }
+}
 
-    pub const fn track_columns(self) -> usize {
-        match self {
-            Self::Medium => 1,
-            Self::Large => 2,
-        }
+/// How many songs or artists stand side by side. An open player may leave a wide window too little
+/// room for two: their names would be cut short.
+pub fn track_columns(page_width: f32) -> usize {
+    if page_width < TWO_TRACKS_MIN_WIDTH {
+        1
+    } else {
+        2
     }
 }
 
@@ -138,5 +142,19 @@ mod tests {
             [1200.0 - RAIL_WIDTH; 2]
         );
         assert_eq!(docks.map(|dock| dock.bottom), [0.0; 2]);
+    }
+
+    #[test]
+    fn puts_songs_side_by_side_only_where_their_names_fit() {
+        // Given a window of 1000 points, without and with an open player
+        let class = WindowClass::of_width(1000.0);
+        let pages = [PlayerPresence::Hidden, PlayerPresence::Shown]
+            .map(|player| Dock::new(class, player).page_width(1000.0));
+
+        // When the songs are laid out
+        let columns = pages.map(track_columns);
+
+        // Then there are two columns until the player takes the room
+        assert_eq!(columns, [2, 1]);
     }
 }

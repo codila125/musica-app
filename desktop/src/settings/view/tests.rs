@@ -7,13 +7,14 @@ use crate::settings::dialogs::Dialog;
 use crate::state::testing::{Bench, jellyfin};
 
 const WINDOW: (f32, f32) = (1280.0, 1400.0);
+/// What the smallest window with the player at its right leaves for the page.
+const BESIDE_PLAYER: (f32, f32) = (534.0, 2400.0);
 
 fn view(state: &State, cx: &mut Cx<State>) -> El {
     let theme = state.appearance.theme(cx);
     let layout = Layout {
-        width: WINDOW.0,
+        width: cx.window_size().0,
         bottom: 0.0,
-        has_two_columns: true,
     };
     el().w_full()
         .h_full()
@@ -25,7 +26,11 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
 }
 
 fn shown(bench: Bench) -> Runtime<State> {
-    let mut window = Runtime::new(bench.state, view, WINDOW, Env::new(false, 1.0));
+    shown_in(bench, WINDOW)
+}
+
+fn shown_in(bench: Bench, size: (f32, f32)) -> Runtime<State> {
+    let mut window = Runtime::new(bench.state, view, size, Env::new(false, 1.0));
     wait(&mut window);
     window
 }
@@ -130,4 +135,44 @@ fn skips_the_launch_animation_on_a_press() {
 
     // Then it is over
     assert_eq!(window.state.intro, Intro::Done);
+}
+
+fn left_of(window: &Runtime<State>, heading: &str) -> f32 {
+    window.find_by_role("heading", heading).expect("shown").rect[0]
+}
+
+#[test]
+fn stacks_its_cards_where_the_player_leaves_little_room() {
+    // Given the room beside the player's panel, and a wide window
+    let narrow = shown_in(Bench::new(), BESIDE_PLAYER);
+    let wide = shown(Bench::new());
+
+    // When the cards are laid out
+    let place = |window| (left_of(window, "Appearance"), left_of(window, "Playback"));
+    let (stacked, side_by_side) = (place(&narrow), place(&wide));
+
+    // Then they share one column in the first and stand side by side in the second
+    assert!((stacked.0 - stacked.1).abs() < 1.0);
+    assert!(side_by_side.1 > side_by_side.0 + 300.0);
+}
+
+#[test]
+fn keeps_a_long_folder_name_clear_of_its_button() {
+    // Given a folder whose name has no place to break
+    let folder = format!("/Volumes/{}", "LosslessCollection".repeat(8));
+    let mut bench = Bench::new();
+    bench.state.preferences.music_folders = vec![folder.clone().into()];
+
+    // When it is shown beside the player's panel
+    let window = shown_in(bench, BESIDE_PLAYER);
+
+    // Then the name ends before the button that removes it
+    let elements = window.elements();
+    let name = elements
+        .iter()
+        .find(|element| element.text.as_deref() == Some(&*folder));
+    let name = name.expect("shown");
+    let [width, _] = name.text_size.expect("measured");
+    let remove = window.find_by_role("button", &format!("Remove {folder}"));
+    assert!(name.rect[0] + width <= remove.expect("shown").rect[0]);
 }

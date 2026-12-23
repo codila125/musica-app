@@ -6,6 +6,7 @@ use super::dialogs::Dialog;
 use super::servers::ServerCheck;
 use crate::intro::Intro;
 use crate::music::SourceKind;
+use crate::now_playing::scenes::play;
 use crate::servers::{ConnectError, Connection};
 use crate::shell::tabs::Tab;
 use crate::sign_in::Step;
@@ -56,6 +57,12 @@ fn night(state: &mut State) {
     filled(state, PaletteName::Night);
 }
 
+/// The player's panel leaves the page less room.
+fn beside_player(state: &mut State) {
+    play(state, PaletteName::Sunset);
+    filled(state, PaletteName::Sunset);
+}
+
 fn empty(state: &mut State) {
     settings(state, PaletteName::Night);
 }
@@ -89,6 +96,7 @@ pub static SCENES: &[Scene] = &[
     ("page-settings-sunset", sunset),
     ("page-settings-dusk", dusk),
     ("page-settings-night", night),
+    ("page-settings-playing", beside_player),
     ("page-settings-empty", empty),
     ("page-settings-server", server),
     ("sign-in", |state| sign_in(state, Step::Editing)),

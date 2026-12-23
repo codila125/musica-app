@@ -18,6 +18,7 @@ use crate::ui::words::Lettering;
 const SECTION_GAP: f32 = 24.0;
 const COLUMN_GAP: f32 = 40.0;
 const WIDEST_COLUMNS: f32 = 1060.0;
+const NARROWEST_COLUMN: f32 = 380.0;
 /// What a card takes from its column before its rows.
 const CARD_SIDES: f32 = 32.0;
 const SWATCH_GAP: f32 = 14.0;
@@ -38,13 +39,21 @@ pub struct Layout {
     pub width: f32,
     /// Space kept free at the bottom for the mini player.
     pub bottom: f32,
-    pub has_two_columns: bool,
 }
 
 impl Layout {
+    fn inside(self) -> f32 {
+        (self.width - 2.0 * PAGE_MARGIN).min(WIDEST_COLUMNS)
+    }
+
+    /// The player's panel may leave a wide window too little room for two.
+    fn has_two_columns(self) -> bool {
+        self.inside() >= 2.0 * NARROWEST_COLUMN + COLUMN_GAP
+    }
+
     fn column_width(self) -> f32 {
-        let inside = (self.width - 2.0 * PAGE_MARGIN).min(WIDEST_COLUMNS);
-        if self.has_two_columns {
+        let inside = self.inside();
+        if self.has_two_columns() {
             (inside - COLUMN_GAP) / 2.0
         } else {
             inside
@@ -336,7 +345,7 @@ impl State {
             .child(self.system_card(theme))
             .child(self.storage_card(theme))
             .child(Self::about_card(theme));
-        let cards = if layout.has_two_columns {
+        let cards = if layout.has_two_columns() {
             row()
                 .items_start()
                 .gap(COLUMN_GAP)

@@ -7,6 +7,7 @@ use crate::library::look::Look;
 use crate::library::song_queue::SongReference;
 use crate::library::song_row::{RowStart, SONG_ROW_HEIGHT, SongRow, row_key};
 use crate::player::QueueOrigin;
+use crate::shell::layout::track_columns;
 use crate::state::State;
 
 /// `footer` follows the last song. `near_end` hears which song is last in sight, and answers
@@ -18,7 +19,7 @@ pub fn song_grid(
     near_end: fn(&mut State, usize) -> bool,
 ) -> El {
     let count = state.songs_of(origin).len();
-    let columns = look.class.track_columns();
+    let columns = track_columns(look.width);
     let (named, built) = (origin.clone(), origin.clone());
     let look_of_rows = look.clone();
     let rows = col()

@@ -157,7 +157,6 @@ fn page(state: &State, look: &Look) -> El {
             settings::view::Layout {
                 width: look.width,
                 bottom: look.bottom,
-                has_two_columns: look.class == WindowClass::Large,
             },
         ),
     }
