@@ -8,7 +8,7 @@ import {
   parsePlaylistsResponse,
 } from '@/features/jellyfin/jellyfin.service';
 import type { JellyfinConnection } from '@/features/jellyfin/jellyfin.types';
-import { RemoteSourceMessage } from '@/shared/remote-source/messages';
+import { failedResponseMessage, RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
 import {
@@ -76,7 +76,7 @@ async function fetchAllPages<T>(
           }),
         },
       });
-      if (!response.ok) return { ok: false, error: RemoteSourceMessage.invalidSession };
+      if (!response.ok) return { ok: false, error: failedResponseMessage(response) };
       const result = parse(await readJson(response));
       if (!result.ok) return result;
       items.push(...result.value);
@@ -111,7 +111,7 @@ async function mutateCollection(
     });
     return response.ok
       ? { ok: true, value: true }
-      : { ok: false, error: RemoteSourceMessage.invalidSession };
+      : { ok: false, error: failedResponseMessage(response) };
   } catch {
     return { ok: false, error: RemoteSourceMessage.unreachable };
   }
@@ -158,7 +158,7 @@ export async function fetchAudioCount(
       },
     });
     if (!response.ok) {
-      return { ok: false, error: RemoteSourceMessage.invalidSession };
+      return { ok: false, error: failedResponseMessage(response) };
     }
     return parseCountResponse(await readJson(response));
   } catch {

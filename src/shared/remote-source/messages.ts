@@ -15,3 +15,9 @@ export const RemoteSourceMessage = {
   },
   trackCountUnavailable: 'Could not read the track count.',
 } as const;
+
+/** What a refused request means: only these two are about the login, the rest pass by themselves. */
+export function failedResponseMessage({ status }: Pick<Response, 'status'>): string {
+  const isLoginRefused = status === 401 || status === 403;
+  return isLoginRefused ? RemoteSourceMessage.invalidSession : RemoteSourceMessage.unreachable;
+}
