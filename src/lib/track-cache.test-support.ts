@@ -4,6 +4,7 @@ let downloadCalls = 0;
 let holdDownload = false;
 let releaseDownload: (() => void) | undefined;
 let downloadError: Error | null = null;
+let downloadedText: string | null = null;
 const requestedUrls: string[] = [];
 const pendingDownloads = new Map<string, () => void>();
 let activeDownloads = 0;
@@ -61,13 +62,17 @@ export class FakeFile {
     this.exists = true;
   }
 
-  write(value: string): void {
+  writeSync(value: string): void {
     files.set(this.uri, this);
     contents.set(this.uri, value);
     this.exists = true;
   }
 
   textSync(): string {
+    return contents.get(this.uri) ?? '';
+  }
+
+  async text(): Promise<string> {
     return contents.get(this.uri) ?? '';
   }
 
@@ -79,6 +84,10 @@ export class FakeFile {
     files.set(destination.uri, destination);
     if (value !== undefined) contents.set(destination.uri, value);
     destination.exists = true;
+  }
+
+  moveSync(destination: FakeFile): void {
+    void this.move(destination);
   }
 
   async copy(destination: FakeFile): Promise<void> {
@@ -112,6 +121,7 @@ export class FakeFile {
         });
       }
       if (downloadError !== null) throw downloadError;
+      if (downloadedText !== null) contents.set(destination.uri, downloadedText);
       return new FakeFile(destination.uri);
     } finally {
       activeDownloads -= 1;
@@ -141,6 +151,8 @@ type TrackCacheTestState = {
   holdDownload: boolean;
   releaseDownload: (() => void) | undefined;
   downloadError: Error | null;
+  /** What the server sends in place of a song. */
+  downloadedText: string | null;
 };
 
 export const trackCacheTestState: TrackCacheTestState = {
@@ -170,6 +182,12 @@ export const trackCacheTestState: TrackCacheTestState = {
   set releaseDownload(value: (() => void) | undefined) {
     releaseDownload = value;
   },
+  get downloadedText(): string | null {
+    return downloadedText;
+  },
+  set downloadedText(value: string | null) {
+    downloadedText = value;
+  },
   get downloadError(): Error | null {
     return downloadError;
   },
@@ -186,6 +204,7 @@ export function resetFileSystem(): void {
   trackCacheTestState.holdDownload = false;
   trackCacheTestState.releaseDownload = undefined;
   trackCacheTestState.downloadError = null;
+  trackCacheTestState.downloadedText = null;
   trackCacheTestState.downloadCalls = 0;
   requestedUrls.length = 0;
   pendingDownloads.clear();
