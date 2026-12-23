@@ -30,7 +30,7 @@ describe('cover files', () => {
     const uri = await saveCover(TRACK);
 
     // Then a larger one was loaded, and its file does not name the login
-    expect(trackCacheTestState.requestedUrls[0]).toContain('size=480');
+    expect(trackCacheTestState.requestedUrls.at(-1)).toContain('size=480');
     expect(uri).toStartWith('file:///');
     expect(uri).not.toContain('secret');
     expect(savedCoverUri(TRACK)).toBe(uri);
