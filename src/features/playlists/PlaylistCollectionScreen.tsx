@@ -28,6 +28,7 @@ import { sampleRandom } from '@/shared/utils/sample-random';
 
 import { CollectionHero, HERO_OVERLAP } from './components/CollectionHero';
 import { useCollectionTracks } from './hooks/use-collection-tracks';
+import { useEntryRemoval } from './hooks/use-entry-removal';
 import type { PlaylistCollectionRoute } from './playlist.types';
 
 /** Narrower phones have no room for the song count beside the buttons. */
@@ -98,20 +99,23 @@ export function PlaylistCollectionScreen({
     if (firstTrack !== undefined) handlePressTrack(firstTrack);
   };
 
+  const removeEntry = useEntryRemoval(source === 'subsonic');
   const removeTrack = useCallback(
     (track: Track): void => {
       const removeFromServer = (): Promise<boolean> => {
         if (playlistId === null) return collections.setFavorite(track.id, false);
         return track.playlistEntryId === undefined
           ? Promise.resolve(false)
-          : collections.removeTrack(playlistId, track.playlistEntryId);
+          : removeEntry(track.playlistEntryId, (entryId) =>
+              collections.removeTrack(playlistId, entryId),
+            );
       };
       void removeFromServer().then((isRemoved) => {
         if (isRemoved) dropTrack(track);
         else showNotice({ glyph: 'error', title: 'Couldn’t remove this song' });
       });
     },
-    [collections.removeTrack, collections.setFavorite, dropTrack, playlistId],
+    [collections.removeTrack, collections.setFavorite, dropTrack, playlistId, removeEntry],
   );
   const removeActions = useMemo<readonly TrackMenuAction[]>(
     () => [
@@ -178,7 +182,7 @@ export function PlaylistCollectionScreen({
       onPressPlay={handlePressPlay}
     >
       <SortControl
-        selection={sortSelection}
+        selection={isFavorites || hasSelectedSort ? sortSelection : null}
         onSelect={(selection) => {
           setHasSelectedSort(true);
           setSortSelection(selection);
