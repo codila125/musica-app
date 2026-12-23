@@ -27,6 +27,9 @@ jobs:
     name: App changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # find the last run that deployed
     outputs:
       affects-app: ${{ steps.classify.outputs.affects-app }}
     steps:
@@ -45,8 +48,15 @@ jobs:
       - name: Did this merge change the shipped app?
         id: classify
         env:
-          BASE: ${{ github.event.before }}
-        run: bun scripts/deploy/check-app-changes.ts "$BASE" "$GITHUB_SHA"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Compared with the last run that succeeded, so what a cancelled or failed one left out still ships.
+          base="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-production.yml --branch main \
+            --status success --limit 1 --json headSha --jq '.[0].headSha // empty')"
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2> /dev/null; then
+            base=0000000000000000000000000000000000000000
+          fi
+          bun scripts/deploy/check-app-changes.ts "$base" "$GITHUB_SHA"
 
   production:
     name: Deploy to production
@@ -101,10 +111,11 @@ jobs:
           environment: production
           platform: android
 
-      - name: Download the new APK
-        if: steps.deploy.outputs.android-did-start-new-build == 'true'
+      - name: Get the APK this version runs on
         env:
           BUILD_ID: ${{ steps.deploy.outputs.android-build-id }}
+          IS_NEW: ${{ steps.deploy.outputs.android-did-start-new-build }}
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
           for _ in $(seq 1 120); do
             eas build:view "$BUILD_ID" --json > build.json
@@ -115,22 +126,23 @@ jobs:
             esac
             sleep 30
           done
-          url="$(bun -e 'console.log((await Bun.file("build.json").json()).artifacts.buildUrl)')"
-          curl --fail --location --silent --show-error --output musica.apk "$url"
+          url="$(bun -e 'console.log((await Bun.file("build.json").json()).artifacts?.buildUrl ?? "")')"
+          if [ -n "$url" ] && curl --fail --location --silent --show-error --output musica.apk "$url"; then
+            exit 0
+          fi
+          if [ "$IS_NEW" = "true" ]; then
+            echo "::error::The new APK could not be downloaded"
+            exit 1
+          fi
 
-      - name: Carry the installed APK forward
-        if: steps.deploy.outputs.android-did-start-new-build != 'true'
-        env:
-          TAG: ${{ steps.release.outputs.tag }}
-        run: |
-          # An over-the-air release still needs the APK it updates; reuse the newest one published.
-          for previous in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName'); do
-            [ "$previous" = "$TAG" ] && continue
-            if gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern musica.apk 2> /dev/null; then
+          # EAS deletes old builds. This release's own APK is the right one, then the newest published.
+          releases="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName')"
+          for release in "$TAG" $releases; do
+            if gh release download "$release" --repo "$GITHUB_REPOSITORY" --pattern musica.apk 2> /dev/null; then
               exit 0
             fi
           done
-          echo "::error::No earlier release carries musica.apk and no new build was needed"
+          echo "::error::No release carries musica.apk and its build is gone"
           exit 1
 
       - name: Attach the APK and publish the release

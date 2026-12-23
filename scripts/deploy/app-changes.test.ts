@@ -22,13 +22,15 @@ describe('affectsApp', () => {
       ['app.config.ts'],
       ['eas.json'],
       ['assets/a.png'],
+      ['scripts/native/with-lean-apk.ts'],
+      ['scripts/brand/with-night-icon.ts'],
     ];
 
     // When each is classified
     const decisions = changes.map(affectsApp);
 
     // Then every one is deployed
-    expect(decisions).toEqual([true, true, true, true, true]);
+    expect(decisions).toEqual(changes.map(() => true));
   });
 
   it('skips a merge that only touches CI, tooling, tests and docs', () => {
