@@ -15,8 +15,10 @@ use crate::sleep_timer::{SleepTimer, SleepTimerDescription};
 use crate::state::State;
 use crate::ui::motion::Motion;
 
-/// Twenty steps a second: slow turning needs no more, and each costs power.
+/// Steps of the record that fills the window: slow turning needs no more, and each costs power.
 const TURNING_STEP: f64 = 0.05;
+/// The rim of the small record in the panel moves by less than two pixels in this time.
+const PANEL_TURNING_STEP: f64 = 0.2;
 /// While no record turns, only the sun and the time move, and both are slow.
 const STILL_STEP: f64 = 0.5;
 /// Shorter waits for the song show no spinner, so skipping does not flicker.
@@ -200,7 +202,11 @@ impl State {
             } else {
                 self.now_playing.dial.rest();
             }
-            let step = if is_turning { TURNING_STEP } else { STILL_STEP };
+            let step = match self.now_playing.stage {
+                _ if !is_turning => STILL_STEP,
+                Stage::Docked => PANEL_TURNING_STEP,
+                Stage::Full(_) => TURNING_STEP,
+            };
             self.now_playing.pulse.next_step = now + step;
         }
         tx.wake_at_key(STEP_WAKE, self.now_playing.pulse.next_step);

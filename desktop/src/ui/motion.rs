@@ -10,7 +10,7 @@ pub const ARRIVE: Easing = Easing::cubic(0.16, 1.0, 0.3, 1.0);
 pub const TRAVEL: Easing = Easing::cubic(0.65, 0.0, 0.35, 1.0);
 
 /// Steps a second for decorations that never stop: slow movement needs few, and each costs power.
-const AMBIENT_STEPS_PER_SECOND: f32 = 20.0;
+const AMBIENT_STEPS_PER_SECOND: f32 = 12.0;
 
 pub const REDUCED_FADE: Duration = Duration::from_millis(150);
 
