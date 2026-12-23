@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use rune::Pixels;
 use rune::image::{ImageLimits, raster_rgba_cover};
 
+use super::card_picture::{Raster, give};
 use crate::music::cover_address::{LARGEST_COVER, sized_address};
 
 /// Gets the bytes behind a cover's address, or nothing when they cannot be had. Runs on a worker.
@@ -20,6 +21,8 @@ const BYTES_PER_PIXEL: u32 = 4;
 const MOST_BYTES: u64 = 16 * 1024 * 1024;
 /// Covers on screen may need more than that, but never more than this.
 const MOST_BYTES_ON_SCREEN: u64 = 96 * 1024 * 1024;
+/// A larger file takes too long to decode while a frame waits. Its picture stays in memory instead.
+const LARGEST_KEPT_FILE: usize = 96 * 1024;
 const MOST_WORKERS: usize = 4;
 
 /// The smallest prepared size that fills `pixels`.
@@ -108,14 +111,14 @@ impl Shelf {
         next
     }
 
-    fn put(&mut self, order: &Order, rgba: Option<Vec<u8>>) {
+    fn put(&mut self, order: &Order, art: Option<Art>) {
         // The shelf may have been cleared while the cover was on its way.
         let Some(cover) = self.covers.get_mut(order) else {
             return;
         };
         cover.progress = Progress::Missing;
-        if let Some(rgba) = rgba {
-            cover.pixels.set(order.size, order.size, rgba);
+        if let Some(art) = art {
+            art.show(&cover.pixels, order.size);
             cover.progress = Progress::Shown;
         }
         self.make_room(MOST_BYTES);
@@ -163,14 +166,43 @@ fn open(shelf: &Mutex<Shelf>) -> MutexGuard<'_, Shelf> {
     shelf.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// A cover that has arrived.
+struct Art {
+    rgba: Vec<u8>,
+    /// What it can be decoded from again, when that is quick.
+    file: Option<Vec<u8>>,
+}
+
+impl Art {
+    fn new(file: Vec<u8>, size: u32) -> Option<Self> {
+        let rgba = decode(&file, size)?;
+        let file = (file.len() <= LARGEST_KEPT_FILE).then_some(file);
+        Some(Self { rgba, file })
+    }
+
+    fn show(self, pixels: &Pixels, size: u32) {
+        let raster = move |rgba| Raster {
+            width: size,
+            height: size,
+            rgba,
+        };
+        if let Some(file) = self.file {
+            let make_again = move || decode(&file, size).map(raster);
+            give(pixels, raster(self.rgba), make_again);
+        } else {
+            pixels.set(size, size, self.rgba);
+        }
+    }
+}
+
 /// Gets covers until none is wanted any more.
 fn work(shelf: &Mutex<Shelf>, fetch: &Fetch) {
     loop {
         let Some(order) = open(shelf).next_wanted() else {
             return;
         };
-        let rgba = fetch(&order.address).and_then(|file| decode(&file, order.size));
-        open(shelf).put(&order, rgba);
+        let art = fetch(&order.address).and_then(|file| Art::new(file, order.size));
+        open(shelf).put(&order, art);
     }
 }
 

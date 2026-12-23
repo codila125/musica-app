@@ -6,18 +6,15 @@ use std::collections::HashMap;
 use rune::Pixels;
 use rune::image::{ImageError, ImageLimits, raster_rgba_contain};
 
+use super::card_picture::{Raster, give};
 use super::palette::PaletteName;
 use super::picture_files::{Glyph, Material};
 
-/// Larger than this no material needs to be, even across a 4K window.
-const LARGEST_SIDE: u32 = 2048;
-
-/// Decoded pixels, four bytes each.
-struct Raster {
-    width: u32,
-    height: u32,
-    rgba: Vec<u8>,
-}
+// Materials take four bytes a pixel, so none is kept larger than what still looks the same. They are
+// soft and stretched over what they line, and only fine lines show the difference.
+const LARGEST_SIDE: u32 = 1280;
+const LARGEST_DISC_SIDE: u32 = 512;
+const LARGEST_LINING_SIDE: u32 = 500;
 
 type Decoded = HashMap<(PaletteName, Picture), Pixels>;
 
@@ -28,6 +25,21 @@ enum Picture {
 }
 
 impl Picture {
+    const fn largest_side(self) -> u32 {
+        match self {
+            Self::Material(Material::Disc | Material::Sun) => LARGEST_DISC_SIDE,
+            Self::Material(
+                Material::Surface
+                | Material::Raised
+                | Material::Outline
+                | Material::Primary
+                | Material::Danger
+                | Material::Fleck,
+            ) => LARGEST_LINING_SIDE,
+            Self::Material(_) | Self::Glyph(_) => LARGEST_SIDE,
+        }
+    }
+
     const fn bytes(self, palette: PaletteName) -> &'static [u8] {
         match self {
             Self::Material(material) => material.bytes(palette),
@@ -100,16 +112,20 @@ fn load(pixels: &Pixels, picture: Picture, palette: PaletteName) {
 }
 
 fn fill(pixels: &Pixels, picture: Picture, palette: PaletteName) {
-    match decode(picture, palette) {
-        Ok(raster) => pixels.set(raster.width, raster.height, raster.rgba),
-        Err(error) => log::error!("a texture could not be decoded: {error}"),
+    let make = move || {
+        decode(picture, palette)
+            .inspect_err(|error| log::error!("a texture could not be decoded: {error}"))
+            .ok()
+    };
+    if let Some(raster) = make() {
+        give(pixels, raster, make);
     }
 }
 
 fn decode(picture: Picture, palette: PaletteName) -> Result<Raster, ImageError> {
     let limits = ImageLimits::new();
-    let (width, height, rgba) =
-        raster_rgba_contain(picture.bytes(palette), LARGEST_SIDE, LARGEST_SIDE, limits)?;
+    let side = picture.largest_side();
+    let (width, height, rgba) = raster_rgba_contain(picture.bytes(palette), side, side, limits)?;
     let raster = Raster {
         width,
         height,
@@ -204,6 +220,20 @@ mod tests {
 
         // Then the preview does not have to be decoded again
         assert_eq!(pictures.decoded.borrow().len(), 1);
+    }
+
+    #[test]
+    fn keeps_all_materials_of_a_palette_in_little_memory() {
+        // Given every texture of a palette
+        let materials = Material::ALL.iter().map(|one| Picture::Material(*one));
+
+        // When each is decoded
+        let bytes: usize = materials
+            .map(|material| decode(material, PaletteName::Dusk).unwrap().rgba.len())
+            .sum();
+
+        // Then together they stay small enough to keep
+        assert!(bytes < 24_000_000, "{bytes} bytes");
     }
 
     #[test]

@@ -15,7 +15,7 @@ allow-indexing-slicing-in-tests = true
 
 # Rune empties such a picture whenever it tidies up, so it flickers until it has loaded again.
 disallowed-methods = [
-    { path = "rune::Pixels::set_gpu_only", reason = "it flickers; use `set`" },
+    { path = "rune::Pixels::set_gpu_only", reason = "it flickers; use `ui::card_picture::give`" },
     { path = "rune::Pixels::set_shared_gpu_only", reason = "it flickers; use `set_shared`" },
     { path = "rune::Pixels::from_rgba_gpu_only", reason = "it flickers; use `from_rgba`" },
 ]

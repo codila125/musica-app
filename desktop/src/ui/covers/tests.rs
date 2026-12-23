@@ -179,7 +179,7 @@ fn keeps_only_the_covers_on_screen_while_the_window_is_hidden() {
     for address in ["gone", "here"] {
         shelf.start_round();
         shelf.ask(an_order(address));
-        shelf.put(&an_order(address), Some(vec![0; 192 * 192 * 4]));
+        shelf.put(&an_order(address), Art::new(a_picture(), 192));
     }
     let covers = Covers {
         shelf: Arc::new(Mutex::new(shelf)),
@@ -203,7 +203,7 @@ fn drops_a_cover_that_arrives_after_the_source_changed() {
     open(&shelf).clear();
 
     // When it arrives
-    open(&shelf).put(&order, decode(&a_picture(), order.size));
+    open(&shelf).put(&order, Art::new(a_picture(), order.size));
 
     // Then it is not kept
     assert!(open(&shelf).covers.is_empty());

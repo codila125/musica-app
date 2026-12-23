@@ -1,6 +1,7 @@
 //! The design system: everything the app is drawn with.
 
 pub mod button;
+pub mod card_picture;
 pub mod choice;
 pub mod covers;
 pub mod field;

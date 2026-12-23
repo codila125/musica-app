@@ -103,17 +103,15 @@ pub fn show(state: &State, look: Look<'_>, (track, panel): (&Arc<Track>, Option<
         .children(notice)
 }
 
-/// A layer over the whole player that arrives in its turn. Only what is on it takes presses.
+/// Lets a part of the player arrive in its turn. A fading element is drawn apart from the window
+/// first, so each part fades by itself: a layer over the whole player costs a window's memory.
 fn part(look: Look<'_>, order: u32, content: El) -> El {
     let rise = Rise {
         delay: FIRST_PART + PART_STAGGER * order,
         distance: PART_RISE,
         ..Rise::default()
     };
-    look.theme.motion.rise(
-        el().absolute(0.0, 0.0).w_full().h_full().child(content),
-        rise,
-    )
+    look.theme.motion.rise(content, rise)
 }
 
 fn placed(element: El, frame: Frame) -> El {
