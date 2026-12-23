@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-/** `value`, held still while the app is in the background so nothing is drawn that no one sees. */
-export function useWhileVisible<T>(value: T): T {
+export function useIsAppHidden(): boolean {
   const [isHidden, setIsHidden] = useState(AppState.currentState === 'background');
-  const shownRef = useRef(value);
-  if (!isHidden) shownRef.current = value;
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) =>
@@ -13,6 +10,15 @@ export function useWhileVisible<T>(value: T): T {
     );
     return () => subscription.remove();
   }, []);
+
+  return isHidden;
+}
+
+/** `value`, held still while the app is in the background so nothing is drawn that no one sees. */
+export function useWhileVisible<T>(value: T): T {
+  const isHidden = useIsAppHidden();
+  const shownRef = useRef(value);
+  if (!isHidden) shownRef.current = value;
 
   return shownRef.current;
 }
