@@ -111,9 +111,8 @@ fn keeps_no_password_and_prints_no_secret() {
     // Then stored logins read back, and prints hide secrets and addresses
     let read: [Connection; 2] = serde_json::from_str(&stored).unwrap();
     assert_eq!(read, connections);
-    for secret in ["secret", "token-1", "salt-1", "host"] {
-        assert!(!printed.contains(secret), "{secret} was printed");
-    }
+    let secrets = ["secret", "token-1", "salt-1", "host"];
+    assert!(!secrets.iter().any(|secret| printed.contains(secret)));
 }
 
 #[test]

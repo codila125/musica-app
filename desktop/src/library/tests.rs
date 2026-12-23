@@ -5,6 +5,7 @@ use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use super::demo::{self, SCENES};
 use crate::music::SourceKind;
 use crate::player::QueueOrigin;
+use crate::shell::layout::TITLE_STRIP;
 use crate::shell::route::Route;
 use crate::state::State;
 use crate::{WINDOW_SIZE, poll, view};
@@ -116,8 +117,9 @@ fn opens_the_menu_of_a_song_at_the_pointer() {
     let mut window = a_window_with("home-sunset");
 
     // When the first song is pressed with the other button
-    window.secondary_down(400.0, 190.0);
-    window.secondary_up(400.0, 190.0);
+    let height = TITLE_STRIP + 156.0;
+    window.secondary_down(400.0, height);
+    window.secondary_up(400.0, height);
     settle(&mut window);
 
     // Then its menu opens where the pointer is

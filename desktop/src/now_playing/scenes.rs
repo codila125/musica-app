@@ -26,7 +26,7 @@ const SONGS: [(&str, &str); 9] = [
     ("Undertow", "Mara Venn"),
     ("Salt and Cedar", "Northfield"),
     ("Two Lamps", "The Lantern Rooms"),
-    ("Glasshouse", "Ines Calder"),
+    ("Glasshouse", "Ida Calder"),
     ("Low Sun", "Ostrava Social"),
     ("Home by Water", "Northfield"),
 ];

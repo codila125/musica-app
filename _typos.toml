@@ -1,3 +1,7 @@
 [default.extend-words]
 # The HTMLMediaElement event is named "seeked".
 seeked = "seeked"
+# The name of a box in an MP4 file.
+trak = "trak"
+# How the names of Navidrome's settings start.
+ND = "ND"

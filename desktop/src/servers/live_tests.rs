@@ -48,7 +48,7 @@ fn titles(tracks: &[Track]) -> Vec<&str> {
 #[test]
 fn refuses_a_wrong_password() {
     // Given a password that is not the listener's
-    let password = "wrong".to_owned();
+    let password = variable("MUSICA_TEST_PASSWORD") + "?";
 
     // When they sign in
     let refused = sign_in(password);
