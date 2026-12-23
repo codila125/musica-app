@@ -24,7 +24,9 @@ export function useSleepTimerEnforcement({
   duration,
   pause,
 }: SleepTimerEnforcementOptions): number {
-  const { timer, nowMs } = useSleepTimer();
+  const { timer, nowMs: tickMs } = useSleepTimer();
+  // Android stops timers while the app is in the background, but playback still reports here.
+  const nowMs = Math.max(tickMs, Date.now());
 
   useEffect(() => {
     const action = sleepTimerAction(timer, {
@@ -34,7 +36,8 @@ export function useSleepTimerEnforcement({
       durationSeconds: duration,
     });
     if (action === 'continue') return;
-    if (action === 'pause') pause();
+    // Also when it ended during a call, or the music would start again by itself after it.
+    pause();
     setSleepTimer(SLEEP_TIMER_OFF);
   }, [currentTime, duration, isPlaying, nowMs, pause, timer]);
 

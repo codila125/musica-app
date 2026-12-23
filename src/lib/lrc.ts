@@ -21,7 +21,7 @@ function parseLrcLine(line: string): readonly LyricLine[] {
 /** Reads LRC lyrics, "[01:02.50] words" per line, or null when the text has no timings. */
 export function parseLrc(text: string): readonly LyricLine[] | null {
   const lines = text
-    .split('\n')
+    .split(/\r\n|\r|\n/)
     .flatMap(parseLrcLine)
     .sort((left, right) => left.startSeconds - right.startSeconds);
   return lines.length > 0 ? lines : null;

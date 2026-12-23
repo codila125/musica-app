@@ -13,6 +13,7 @@ import { reportPlay } from '@/features/play-reporting/play-report.service';
 import { useSleepTimerEnforcement } from '@/features/sleep-timer/hooks/use-sleep-timer-enforcement';
 import { useAudioPlaylistController } from '@/lib/audio-playlist';
 import { cachedUri, markCachedTrackActive } from '@/lib/track-cache';
+import { useWhileVisible } from '@/shared/hooks/use-while-visible';
 import type { Track } from '@/shared/types/track';
 import { useLockScreenResync } from './hooks/use-lock-screen-resync';
 import { usePlaybackModes } from './hooks/use-playback-modes';
@@ -54,6 +55,8 @@ type ChangeOrder = (order: readonly Track[]) => readonly Track[];
 
 /** How many drawn songs are lined up at once. */
 const DRAWN_AT_ONCE = 50;
+/** A song this close to its end has played, in seconds. */
+const END_MARGIN = 0.25;
 
 export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
   const { playlist, status } = useAudioPlaylistController();
@@ -230,6 +233,8 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
 
   // Null unless playback failed, so normal progress never rebuilds the controls.
   const failedAtSeconds = status.failure === null ? null : status.currentTime;
+  const hasEnded =
+    !status.isPlaying && status.duration > 0 && status.duration - status.currentTime < END_MARGIN;
   const toggleCurrentTrack = useCallback((): void => {
     const currentTrack = currentTrackRef.current;
     if (currentTrack === null) return;
@@ -242,8 +247,10 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
       return;
     }
 
+    // A song that still loads can be stopped too.
+    const isStarting = status.isBuffering && playlist.isPlayRequested();
     const action = nextPlaybackAction(
-      { currentTrackId: currentTrack.id, isPlaying: status.isPlaying },
+      { currentTrackId: currentTrack.id, isPlaying: status.isPlaying || isStarting },
       currentTrack.id,
     );
     if (action === 'pause') {
@@ -253,8 +260,17 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
 
     markCachedTrackActive(cachedUri(currentTrack) ? currentTrack : null);
     advancedFromRef.current = null;
+    if (hasEnded) seekTo(0);
     playlist.play();
-  }, [failedAtSeconds, loadTrack, playlist, seekTo, status.isPlaying]);
+  }, [
+    failedAtSeconds,
+    hasEnded,
+    loadTrack,
+    playlist,
+    seekTo,
+    status.isBuffering,
+    status.isPlaying,
+  ]);
 
   const toggleTrack = useCallback(
     (track: Track, sourceKey: PlayerSourceKey): void => {
@@ -418,6 +434,8 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
     [currentTrack, status.currentTime, status.duration],
   );
 
+  const shownProgress = useWhileVisible(progress);
+
   usePlayReporting({ currentTrack, ...progress, reportPlay });
 
   const sleepFadeFactor = useSleepTimerEnforcement({
@@ -433,7 +451,9 @@ export function PlayerProvider({ children }: PropsWithChildren): ReactElement {
 
   return (
     <PlayerContext.Provider value={controls}>
-      <PlayerProgressContext.Provider value={progress}>{children}</PlayerProgressContext.Provider>
+      <PlayerProgressContext.Provider value={shownProgress}>
+        {children}
+      </PlayerProgressContext.Provider>
     </PlayerContext.Provider>
   );
 }

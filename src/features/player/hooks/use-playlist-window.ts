@@ -10,6 +10,7 @@ import {
   type TrackNeighbours,
 } from '@/features/player/playlist-window.service';
 import type { AudioPlaylistController } from '@/lib/audio-playlist';
+import { saveCover, savedCoverUri } from '@/lib/cover-files';
 import { cachedUri, subscribeToTrackCache } from '@/lib/track-cache';
 import type { Track } from '@/shared/types/track';
 
@@ -50,6 +51,21 @@ export function usePlaylistWindow({
     [playlist],
   );
 
+  const showOnLockScreen = useCallback(
+    (track: Track): void => {
+      const coverUri = savedCoverUri(track);
+      playlist.showOnLockScreen(lockScreenMetadata(track, coverUri));
+      if (coverUri !== null) return;
+      void saveCover(track).then((savedUri) => {
+        const window = windowRef.current;
+        const isStillShown = window?.entries[window.currentIndex]?.track.id === track.id;
+        if (savedUri === null || !isStillShown) return;
+        playlist.showOnLockScreen(lockScreenMetadata(track, savedUri));
+      });
+    },
+    [playlist],
+  );
+
   const loadTrack = useCallback(
     (track: Track, { autoplay }: { readonly autoplay: boolean }): void => {
       const window = buildPlaylistWindow(track, neighbours(track), resolveUri);
@@ -58,10 +74,10 @@ export function usePlaylistWindow({
         window.entries.map((entry) => entry.uri),
         window.currentIndex,
       );
-      playlist.showOnLockScreen(lockScreenMetadata(track));
+      showOnLockScreen(track);
       if (autoplay) playlist.play();
     },
-    [neighbours, playlist],
+    [neighbours, playlist, showOnLockScreen],
   );
 
   const unload = useCallback((): void => {
@@ -120,7 +136,7 @@ export function usePlaylistWindow({
           }
           windowRef.current = move.window;
           onCurrentTrackChange(move.track, move.step);
-          playlist.showOnLockScreen(lockScreenMetadata(move.track));
+          showOnLockScreen(move.track);
           return;
         case 'correct':
           if (move.track === null) {
@@ -140,7 +156,7 @@ export function usePlaylistWindow({
       }
     };
     return playlist.subscribeToTrackChanges(handleTrackChanged);
-  }, [loadTrack, neighbours, onCurrentTrackChange, playlist]);
+  }, [loadTrack, neighbours, onCurrentTrackChange, playlist, showOnLockScreen]);
 
   return { loadTrack, unload, isAtEnd };
 }

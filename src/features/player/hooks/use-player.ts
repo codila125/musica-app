@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import { playbackScopeOf } from '@/features/player/playback-preferences.store';
-import type { PlaybackMode } from '@/features/player/player.service';
+import type {
+  PlayerProgress,
+  PlayerControls as SharedControls,
+} from '@/features/player/player-context';
 import {
   type PlayerSourceKey,
   useSharedPlayerControls,
   useSharedPlayerProgress,
 } from '@/features/player/player-provider';
-import type { PlaybackFailure } from '@/lib/playback-failure';
 import type { Track } from '@/shared/types/track';
 
 import { NO_SUPPLY, type QueueSupply } from './use-queue-supply';
@@ -25,31 +27,20 @@ export type PageQueue = {
   readonly supply?: QueueSupply;
 };
 
-export type Player = {
-  readonly currentTrack: Track | null;
-  readonly isPlaying: boolean;
-  readonly isBuffering: boolean;
-  readonly playbackFailure: PlaybackFailure | null;
-  readonly queueTracks: readonly Track[];
-  readonly currentTime: number;
-  readonly duration: number;
-  readonly hasNext: boolean;
-  readonly hasPrevious: boolean;
-  readonly playbackMode: PlaybackMode;
-  readonly seekTo: (seconds: number) => void;
-  readonly toggleCurrentTrack: () => void;
-  readonly cyclePlaybackMode: () => void;
-  readonly toggleTrack: (track: Track) => void;
-  readonly selectQueueTrack: (track: Track) => void;
-  readonly playTrackNext: (track: Track) => void;
-  readonly removeQueueTrack: (track: Track) => void;
-  readonly reorderQueueTrack: (track: Track, targetIndex: number) => void;
-  readonly playNext: () => void;
-  readonly playPrevious: () => void;
-};
+/** What only the player's own hooks use. */
+type Registration =
+  | 'registerQueue'
+  | 'releaseQueue'
+  | 'supplyQueue'
+  | 'activateQueue'
+  | 'playbackModes'
+  | 'changeSource';
 
-export type PlayerControls = Omit<Player, 'currentTime' | 'duration'>;
-export type PlayerProgress = Pick<Player, 'currentTime' | 'duration'>;
+export type PlayerControls = Omit<SharedControls, Registration | 'toggleTrack'> & {
+  /** Plays a song of this screen's list, or pauses it when it plays already. */
+  readonly toggleTrack: (track: Track) => void;
+};
+export type Player = PlayerControls & PlayerProgress;
 
 /** `tracks` is the visible list; playback follows it unless shuffle is on. */
 export function usePlayerControls(
@@ -63,70 +54,60 @@ export function usePlayerControls(
     supply = NO_SUPPLY,
   }: PageQueue = {},
 ): PlayerControls {
-  const player = useSharedPlayerControls();
-  const listMode = player.playbackModes[playbackScopeOf(sourceKey)];
+  const {
+    registerQueue,
+    releaseQueue,
+    supplyQueue,
+    activateQueue,
+    playbackModes,
+    changeSource,
+    toggleTrack: toggleSharedTrack,
+    ...controls
+  } = useSharedPlayerControls();
+  const listMode = playbackModes[playbackScopeOf(sourceKey)];
   const sourceKeyRef = useRef(sourceKey);
   const isFocusedRef = useRef(isFocused);
 
   useEffect(() => {
-    player.supplyQueue(sourceKey, supply);
-  }, [player.supplyQueue, sourceKey, supply]);
+    supplyQueue(sourceKey, supply);
+  }, [supplyQueue, sourceKey, supply]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: losing focus releases an idle queue, so refocus re-registers it
   useEffect(() => {
-    player.registerQueue(sourceKey, {
+    registerQueue(sourceKey, {
       tracks,
       playbackMode: listMode,
       isRandom,
       isPassing,
       hasMore,
     });
-  }, [hasMore, isFocused, isPassing, isRandom, listMode, player.registerQueue, sourceKey, tracks]);
+  }, [hasMore, isFocused, isPassing, isRandom, listMode, registerQueue, sourceKey, tracks]);
 
   useEffect(() => {
-    if (isFocusedRef.current && !isFocused) player.releaseQueue(sourceKey);
+    if (isFocusedRef.current && !isFocused) releaseQueue(sourceKey);
     isFocusedRef.current = isFocused;
-  }, [isFocused, player.releaseQueue, sourceKey]);
+  }, [isFocused, releaseQueue, sourceKey]);
 
   useEffect(() => {
-    return () => player.releaseQueue(sourceKey);
-  }, [player.releaseQueue, sourceKey]);
+    return () => releaseQueue(sourceKey);
+  }, [releaseQueue, sourceKey]);
 
   useEffect(() => {
-    if (isFocused) player.activateQueue(sourceKey);
-  }, [isFocused, player.activateQueue, sourceKey]);
+    if (isFocused) activateQueue(sourceKey);
+  }, [isFocused, activateQueue, sourceKey]);
 
   useEffect(() => {
     if (sourceKeyRef.current === sourceKey) return;
     sourceKeyRef.current = sourceKey;
-    if (isFocused) player.changeSource(sourceKey);
-  }, [isFocused, player.changeSource, sourceKey]);
+    if (isFocused) changeSource(sourceKey);
+  }, [isFocused, changeSource, sourceKey]);
 
   const toggleTrack = useCallback(
-    (track: Track): void => player.toggleTrack(track, sourceKey),
-    [player.toggleTrack, sourceKey],
+    (track: Track): void => toggleSharedTrack(track, sourceKey),
+    [toggleSharedTrack, sourceKey],
   );
 
-  return {
-    currentTrack: player.currentTrack,
-    isPlaying: player.isPlaying,
-    isBuffering: player.isBuffering,
-    playbackFailure: player.playbackFailure,
-    queueTracks: player.queueTracks,
-    hasNext: player.hasNext,
-    hasPrevious: player.hasPrevious,
-    playbackMode: player.playbackMode,
-    seekTo: player.seekTo,
-    toggleCurrentTrack: player.toggleCurrentTrack,
-    cyclePlaybackMode: player.cyclePlaybackMode,
-    toggleTrack,
-    selectQueueTrack: player.selectQueueTrack,
-    playTrackNext: player.playTrackNext,
-    removeQueueTrack: player.removeQueueTrack,
-    reorderQueueTrack: player.reorderQueueTrack,
-    playNext: player.playNext,
-    playPrevious: player.playPrevious,
-  };
+  return { ...controls, toggleTrack };
 }
 
 export function usePlayerProgress(): PlayerProgress {
