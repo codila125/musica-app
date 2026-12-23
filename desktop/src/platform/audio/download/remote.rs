@@ -1,17 +1,11 @@
 //! Asks a server for a track, from any byte on.
 
 use std::io::{self, Read};
-use std::time::Duration;
 
 use ureq::Body;
 use ureq::http::{HeaderMap, StatusCode, header};
 
-use crate::platform::network;
-
-/// A server may need a while before the first byte, when it has to convert the track.
-const ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long a connection may stay silent before it counts as dropped.
-const SILENCE_TIMEOUT: Duration = Duration::from_secs(15);
+use crate::platform::network::{self, ANSWER_TIMEOUT, SILENCE_TIMEOUT};
 
 pub struct Remote {
     address: String,

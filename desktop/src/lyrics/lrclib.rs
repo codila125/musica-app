@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::non_empty;
 use crate::music::Track;
-use crate::platform::fetch::{Fetch, HttpRequest, Unreachable, percent_encode};
+use crate::platform::fetch::{Fetch, HttpRequest, Timeout, Unreachable, percent_encode};
 
 const SEARCH_ENDPOINT: &str = "https://lrclib.net/api/search";
 const CLIENT: &str = concat!("Musica/", env!("CARGO_PKG_VERSION"));
@@ -94,7 +94,7 @@ pub fn search(fetch: &dyn Fetch, track: &Track) -> Result<Option<String>, Unreac
     let response = fetch.get(HttpRequest {
         url: &search_url(track),
         headers: &[("Lrclib-Client", CLIENT), ("User-Agent", CLIENT)],
-        timeout: TIMEOUT,
+        timeout: Timeout::Whole(TIMEOUT),
     })?;
     if response.status == NOT_FOUND_STATUS {
         return Ok(None);

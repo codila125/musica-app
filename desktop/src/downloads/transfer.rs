@@ -6,14 +6,13 @@ use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use super::{DownloadError, lock};
-use crate::platform::fetch::{Fetch, HttpRequest};
+use crate::platform::fetch::{Fetch, HttpRequest, Timeout};
 
 const MAX_TRANSFERS: usize = 2;
-const TRANSFER_TIMEOUT: Duration = Duration::from_mins(10);
 /// How often a waiting transfer looks whether it was cancelled.
 const WAIT_STEP: Duration = Duration::from_millis(20);
 const CHUNK_BYTES: usize = 64 * 1024;
@@ -104,22 +103,26 @@ impl Drop for Claim<'_> {
 }
 
 impl Transfers {
-    /// Waits until nothing else is writing `name`.
-    pub fn claim(&self, name: &str) -> Claim<'_> {
+    /// Waits until nothing else is writing `name`, or the wait is cancelled.
+    pub fn claim(&self, name: &str, control: &Control<'_>) -> Result<Claim<'_>, DownloadError> {
         let mut slots = lock(&self.slots);
         while slots.claimed.contains_key(name) {
-            slots = self
-                .changed
-                .wait(slots)
-                .unwrap_or_else(PoisonError::into_inner);
+            control.check()?;
+            slots = self.wait(slots);
         }
         let adopted = Arc::<AtomicBool>::default();
         slots.claimed.insert(name.to_owned(), Arc::clone(&adopted));
-        Claim {
+        Ok(Claim {
             transfers: self,
             name: name.to_owned(),
             adopted,
-        }
+        })
+    }
+
+    /// Waits for a change, but not long: a cancelled transfer has to notice.
+    fn wait<'slots>(&self, slots: MutexGuard<'slots, Slots>) -> MutexGuard<'slots, Slots> {
+        let waited = self.changed.wait_timeout(slots, WAIT_STEP);
+        waited.unwrap_or_else(PoisonError::into_inner).0
     }
 
     pub fn adopt(&self, name: &str) {
@@ -158,24 +161,39 @@ impl Transfers {
                 slots.running += 1;
                 break Ok(());
             }
-            slots = self
-                .changed
-                .wait_timeout(slots, WAIT_STEP)
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
+            slots = self.wait(slots);
         };
         slots.waiting_saves -= usize::from(is_save);
         entered
     }
 }
 
-/// Copies `body` to a new file at `partial`, stopping when cancelled.
-fn receive(
-    mut body: impl Read,
-    partial: &Path,
+/// What to put on this computer, and where.
+#[derive(Clone, Copy)]
+pub struct Order<'a> {
+    pub uri: &'a str,
+    pub destination: &'a Path,
+    /// A broken server could send forever and fill the disk.
+    pub most_bytes: u64,
+}
+
+struct Incoming<R> {
+    body: R,
     total: Option<u64>,
+    most_bytes: u64,
+}
+
+/// Copies what comes in to a new file at `partial`, stopping when cancelled.
+fn receive(
+    incoming: Incoming<impl Read>,
+    partial: &Path,
     control: &Control<'_>,
 ) -> Result<(), DownloadError> {
+    let Incoming {
+        mut body,
+        total,
+        most_bytes,
+    } = incoming;
     let mut file = File::create(partial)?;
     let mut chunk = vec![0; CHUNK_BYTES];
     let mut received = 0;
@@ -192,6 +210,10 @@ fn receive(
         };
         file.write_all(chunk.get(..count).unwrap_or_default())?;
         received += count as u64;
+        if received > most_bytes {
+            log::warn!("a transfer was larger than it may be");
+            return Err(DownloadError::Refused);
+        }
     }
     if total.is_some_and(|total| total != received) || received == 0 {
         return Err(DownloadError::Incomplete);
@@ -207,21 +229,25 @@ pub fn copy_file(
 ) -> Result<(), DownloadError> {
     let file = File::open(source)?;
     let total = file.metadata()?.len();
-    receive(file, partial, Some(total), control)
+    let incoming = Incoming {
+        body: file,
+        total: Some(total),
+        most_bytes: u64::MAX,
+    };
+    receive(incoming, partial, control)
 }
 
 pub fn fetch_file(
     fetch: &dyn Fetch,
-    url: &str,
-    partial: &Path,
+    order: Order<'_>,
     control: &Control<'_>,
 ) -> Result<(), DownloadError> {
     control.check()?;
     let response = fetch
         .get(HttpRequest {
-            url,
+            url: order.uri,
             headers: &[],
-            timeout: TRANSFER_TIMEOUT,
+            timeout: Timeout::Silence,
         })
         .map_err(|_unreachable| DownloadError::Unreachable)?;
     // Subsonic reports failures as a successful answer holding XML or JSON.
@@ -232,7 +258,12 @@ pub fn fetch_file(
         log::warn!("a download was refused with status {}", response.status);
         return Err(DownloadError::Refused);
     }
-    receive(response.body, partial, response.length, control)
+    let incoming = Incoming {
+        body: response.body,
+        total: response.length,
+        most_bytes: order.most_bytes,
+    };
+    receive(incoming, order.destination, control)
 }
 
 #[cfg(test)]

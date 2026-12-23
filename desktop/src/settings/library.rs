@@ -41,7 +41,7 @@ impl State {
         tx.show_file_dialog(
             FileDialogRequest::open_folders(options),
             |state: &mut Self, answer, tx| match answer {
-                Ok(Some(choice)) => state.add_folders(choice.paths),
+                Ok(Some(choice)) => state.add_folders(choice.paths, tx),
                 Ok(None) => {}
                 Err(error) => {
                     log::warn!("the folder chooser did not open: {error}");
@@ -51,7 +51,14 @@ impl State {
         );
     }
 
-    pub fn add_folders(&mut self, chosen: Vec<PathBuf>) {
+    pub fn add_folders(&mut self, mut chosen: Vec<PathBuf>, tx: &mut Tx) {
+        let count = chosen.len();
+        // Preferences are JSON, which holds only text: one such name would keep all of them from
+        // being saved.
+        chosen.retain(|folder| folder.to_str().is_some());
+        if chosen.len() < count {
+            self.notify_failure("Couldn’t add a folder with an unreadable name", tx);
+        }
         let mut folders = self.preferences.music_folders.clone();
         for folder in chosen {
             if !folders.contains(&folder) {
@@ -132,14 +139,36 @@ mod tests {
         bench.settle();
 
         // When it is chosen twice
-        bench.state.add_folders(vec![folder.path().to_owned()]);
-        bench.state.add_folders(vec![folder.path().to_owned()]);
+        bench
+            .state
+            .add_folders(vec![folder.path().to_owned()], &mut Tx::default());
+        bench
+            .state
+            .add_folders(vec![folder.path().to_owned()], &mut Tx::default());
         bench.settle();
 
         // Then it is listed once and can be played from
         assert_eq!(bench.state.preferences.music_folders.len(), 1);
         assert_eq!(bench.state.sources.active_kind(), Some(SourceKind::Local));
         assert_eq!(bench.state.settings.library.scans_running, 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn leaves_out_a_folder_whose_name_is_not_text() {
+        use std::os::unix::ffi::OsStringExt as _;
+
+        // Given a folder named in an old encoding
+        let folder = std::ffi::OsString::from_vec(b"/music/Musique\xE9".to_vec());
+        let mut bench = Bench::new();
+
+        // When it is chosen
+        let mut tx = Tx::default();
+        bench.state.add_folders(vec![folder.into()], &mut tx);
+
+        // Then it is not kept, and the listener is told
+        assert_eq!(bench.state.preferences.music_folders.len(), 0);
+        assert!(bench.state.notices.current().is_some());
     }
 
     #[test]
@@ -149,7 +178,9 @@ mod tests {
         let mut bench = Bench::new();
         bench.state.open_sources();
         bench.settle();
-        bench.state.add_folders(vec![folder.path().to_owned()]);
+        bench
+            .state
+            .add_folders(vec![folder.path().to_owned()], &mut Tx::default());
         bench.settle();
 
         // When it is removed

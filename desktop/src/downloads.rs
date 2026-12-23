@@ -20,12 +20,17 @@ pub use key::storage_key;
 pub use transfer::{CancelToken, Control};
 
 use crate::music::Track;
+use crate::music::cover_address::{LARGEST_COVER, sized_address};
 use crate::platform::fetch::Fetch;
 use crate::platform::keychain::SecretStore;
-use crate::platform::paths::{Paths, file_path, remove_if_present};
+use crate::platform::paths::{Paths, file_path, file_uri, remove_if_present, sibling};
 use key::file_name;
 use manifest::Manifest;
-use transfer::{Priority, Transfers};
+use transfer::{Order, Priority, Transfers};
+
+/// Far more than any song: hours of the largest sound there is.
+const MOST_AUDIO_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+const MOST_COVER_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DownloadError {
@@ -105,11 +110,23 @@ impl Downloads {
         if saved.is_file() {
             return Some(saved);
         }
+        if let Some(saved) = self.saved_in_another_format(track) {
+            return Some(saved);
+        }
         let cached = self.cache_path(track);
         cached.is_file().then(|| {
             cache::touch(&cached);
             cached
         })
+    }
+
+    /// A server may have converted a song since it was saved: the copy is named after the format
+    /// it had. Never waits, as the window asks this too.
+    fn saved_in_another_format(&self, track: &Track) -> Option<PathBuf> {
+        let manifest = self.manifest.try_lock().ok()?;
+        let path = self.saved_path(manifest.known(&storage_key(track))?);
+        drop(manifest);
+        path.is_file().then_some(path)
     }
 
     /// The saved cover picture of a downloaded track.
@@ -135,14 +152,14 @@ impl Downloads {
         if let Some(path) = self.local_file(track) {
             return Ok(path);
         }
-        let claim = self.transfers.claim(&file_name(track));
+        let claim = self.transfers.claim(&file_name(track), control)?;
         if let Some(path) = self.local_file(track) {
             return Ok(path);
         }
         let destination = self.cache_path(track);
         let guarded = control.unless_adopted(&claim);
         self.transfers.run(Priority::Prefetch, &guarded, || {
-            self.publish(&track.uri, &destination, &guarded)
+            self.publish(audio(&track.uri, &destination), &guarded)
         })?;
         Ok(destination)
     }
@@ -157,16 +174,13 @@ impl Downloads {
         let name = file_name(track);
         // A prefetch of this track now serves the listener, so it must not be cancelled.
         self.transfers.adopt(&name);
-        let _claim = self.transfers.claim(&name);
+        let _claim = self.transfers.claim(&name, control)?;
         let destination = self.saved_path(track);
         if !destination.is_file() {
             let source = self.local_file(track);
-            let uri = source.map_or_else(
-                || track.uri.clone(),
-                |path| crate::platform::paths::file_uri(&path),
-            );
+            let uri = source.map_or_else(|| track.uri.clone(), |path| file_uri(&path));
             self.transfers.run(Priority::Save, control, || {
-                self.publish(&uri, &destination, control)
+                self.publish(audio(&uri, &destination), control)
             })?;
         }
         self.remember(track, lyrics)?;
@@ -187,12 +201,18 @@ impl Downloads {
             return Ok(());
         }
         let mut saved = track.clone();
-        saved.lyrics = track.lyrics.clone().or_else(|| lyrics(track));
         saved.downloaded_at = known
             .and_then(|saved| saved.downloaded_at)
             .or(track.downloaded_at)
             .or_else(now_seconds);
-        lock(&self.manifest).put(saved)?;
+        // Looking for lyrics can take a while, and the song has to be listed if the app quits.
+        lock(&self.manifest).put(saved.clone())?;
+        if track.lyrics.is_none()
+            && let Some(found) = lyrics(track)
+        {
+            saved.lyrics = Some(found);
+            lock(&self.manifest).put(saved)?;
+        }
         Ok(())
     }
 
@@ -206,27 +226,32 @@ impl Downloads {
             return;
         }
         let quiet = CancelToken::default();
-        if let Err(error) = self.publish(address, &destination, &Control::new(&quiet)) {
+        // Lists show it small, but the full player as large as it gets.
+        let order = Order {
+            uri: &sized_address(address, LARGEST_COVER),
+            destination: &destination,
+            most_bytes: MOST_COVER_BYTES,
+        };
+        if let Err(error) = self.publish(order, &Control::new(&quiet)) {
             log::warn!("a cover could not be saved: {error}");
         }
     }
 
-    /// Copies or fetches `uri` beside `destination` and moves it there only when complete.
-    fn publish(
-        &self,
-        uri: &str,
-        destination: &Path,
-        control: &Control<'_>,
-    ) -> Result<(), DownloadError> {
-        if let Some(folder) = destination.parent() {
+    /// Copies or fetches a file beside its destination and moves it there only when complete.
+    fn publish(&self, order: Order<'_>, control: &Control<'_>) -> Result<(), DownloadError> {
+        if let Some(folder) = order.destination.parent() {
             fs::create_dir_all(folder)?;
         }
-        let partial = crate::platform::paths::sibling(destination, "part");
-        let received = match file_path(uri) {
-            Some(source) => transfer::copy_file(&source, &partial, control),
-            None => transfer::fetch_file(self.fetch.as_ref(), uri, &partial, control),
+        let partial = sibling(order.destination, "part");
+        let beside = Order {
+            destination: &partial,
+            ..order
         };
-        let published = received.and_then(|()| Ok(fs::rename(&partial, destination)?));
+        let received = match file_path(order.uri) {
+            Some(source) => transfer::copy_file(&source, &partial, control),
+            None => transfer::fetch_file(self.fetch.as_ref(), beside, control),
+        };
+        let published = received.and_then(|()| Ok(fs::rename(&partial, order.destination)?));
         if published.is_err() {
             remove_if_present(&partial)?;
         }
@@ -235,10 +260,25 @@ impl Downloads {
 
     /// Takes `track` out of offline storage.
     pub fn remove(&self, track: &Track) -> Result<(), DownloadError> {
-        remove_if_present(&self.saved_path(track))?;
+        let key = storage_key(track);
+        let recorded = lock(&self.manifest).find(&key);
+        let formats = recorded.iter().chain(std::iter::once(track));
+        for copy in formats {
+            remove_if_present(&self.saved_path(copy))?;
+        }
         remove_if_present(&self.cover_path(track))?;
-        lock(&self.manifest).remove(&storage_key(track))?;
+        lock(&self.manifest).remove(&key)?;
         Ok(())
+    }
+
+    /// Deletes what saves left half done when the app was closed.
+    pub fn remove_unfinished(&self) {
+        cache::remove_partial(&self.saved_folder, &self.protected());
+    }
+
+    /// Forgets the logins of the saved songs `is_theirs` picks. They still play from their files.
+    pub fn forget_logins(&self, is_theirs: impl Fn(&Track) -> bool) -> Result<(), DownloadError> {
+        Ok(lock(&self.manifest).forget_logins(is_theirs)?)
     }
 
     /// The bytes used by everything saved for offline listening.
@@ -274,6 +314,14 @@ impl Downloads {
         names.extend(partial);
         names.extend(lock(&self.active).clone());
         names
+    }
+}
+
+const fn audio<'a>(uri: &'a str, destination: &'a Path) -> Order<'a> {
+    Order {
+        uri,
+        destination,
+        most_bytes: MOST_AUDIO_BYTES,
     }
 }
 

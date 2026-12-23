@@ -12,6 +12,10 @@ use ureq::config::RedirectAuthHeaders;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// A server may need a while before the first byte, when it has to convert a track.
+pub const ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long a connection may stay silent before it counts as dropped.
+pub const SILENCE_TIMEOUT: Duration = Duration::from_secs(15);
 
 static AGENT: LazyLock<Agent> = LazyLock::new(|| {
     let tls = TlsConfig::builder()

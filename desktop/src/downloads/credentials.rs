@@ -148,10 +148,27 @@ fn needed(tracks: &[Track], stored: &DownloadCredentials) -> DownloadCredentials
 
 /// Keeps the logins `tracks` need in the keychain and drops those no download uses.
 pub fn save(tracks: &[Track], secrets: &dyn SecretStore) {
+    change(secrets, |credentials| needed(tracks, &credentials));
+}
+
+/// Drops the logins of the accounts `tracks` belong to.
+pub fn forget(tracks: &[Track], secrets: &dyn SecretStore) {
+    change(secrets, |mut credentials| {
+        for account in tracks.iter().filter_map(|track| account_key(&track.uri)) {
+            credentials.remove(&account);
+        }
+        credentials
+    });
+}
+
+fn change(
+    secrets: &dyn SecretStore,
+    change: impl FnOnce(DownloadCredentials) -> DownloadCredentials,
+) {
     let Some((text, credentials)) = stored(secrets) else {
         return;
     };
-    let next = serde_json::json!(needed(tracks, &credentials)).to_string();
+    let next = serde_json::json!(change(credentials)).to_string();
     if next == text.as_deref().unwrap_or("{}") {
         return;
     }

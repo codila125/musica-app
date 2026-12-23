@@ -83,14 +83,19 @@ pub fn clear(folder: &Path, protected: &[String]) {
         .for_each(delete);
 }
 
+/// Removes the files of transfers that were abandoned.
+pub fn remove_partial(folder: &Path, protected: &[String]) {
+    files(folder)
+        .iter()
+        .filter(|entry| entry.is_partial() && !protected.contains(&entry.name))
+        .for_each(delete);
+}
+
 /// Removes abandoned partial files, then the least recently used songs above the limit.
 pub fn prune(folder: &Path, limit_bytes: u64, protected: &[String]) {
-    let (partial, mut complete): (Vec<Entry>, Vec<Entry>) =
-        files(folder).into_iter().partition(Entry::is_partial);
-    partial
-        .iter()
-        .filter(|entry| !protected.contains(&entry.name))
-        .for_each(delete);
+    remove_partial(folder, protected);
+    let mut complete = files(folder);
+    complete.retain(|entry| !entry.is_partial());
     let mut total: u64 = complete.iter().map(|entry| entry.size).sum();
     complete.sort_by_key(|entry| entry.used);
     for entry in complete {

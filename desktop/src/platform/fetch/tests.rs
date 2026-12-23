@@ -25,7 +25,7 @@ fn request(url: &str) -> HttpRequest<'_> {
     HttpRequest {
         url,
         headers: &[("Lrclib-Client", "Musica")],
-        timeout: Duration::from_secs(5),
+        timeout: Timeout::Whole(Duration::from_secs(5)),
     }
 }
 

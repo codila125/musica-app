@@ -223,7 +223,7 @@ fn copies_a_local_file_into_offline_storage() {
     let source = setup.folder.path().join("a song.mp3");
     fs::write(&source, "sound").expect("written");
     let track = Track {
-        uri: crate::platform::paths::file_uri(&source),
+        uri: file_uri(&source),
         ..make_track("local")
     };
 
@@ -270,4 +270,114 @@ fn keeps_the_playing_track_when_the_cache_is_cleared_or_full() {
     // Then only the playing one is left
     assert!(setup.downloads.local_file(&playing).is_some());
     assert_eq!(setup.downloads.cache_stats().track_count, 1);
+}
+
+#[test]
+fn saves_a_cover_large_enough_for_the_full_player() {
+    // Given a song whose cover is listed small
+    let setup = Setup::new([audio(), Answer::audio(b"picture")]);
+
+    // When it is saved
+    save(&setup.downloads, &jellyfin_track()).expect("saved");
+
+    // Then the large one is fetched
+    let asked = setup.fetch.urls();
+    assert!(asked[1].contains("fillHeight=960"), "{asked:?}");
+}
+
+#[test]
+fn refuses_a_cover_that_never_ends() {
+    // Given a server that sends far more than a picture
+    let endless = Answer {
+        length: None,
+        ..Answer::audio(&vec![0; 17 * 1024 * 1024])
+    };
+    let setup = Setup::new([audio(), endless]);
+
+    // When a song is saved with it
+    save(&setup.downloads, &jellyfin_track()).expect("saved");
+
+    // Then the song is there without it
+    assert_eq!(setup.downloads.cover_file(&jellyfin_track()), None);
+    assert_eq!(setup.downloads.saved().len(), 1);
+}
+
+#[test]
+fn lists_a_song_before_its_lyrics_are_found() {
+    // Given a song that is saved
+    let setup = Setup::new([audio()]);
+    let token = CancelToken::default();
+    let mut listed = 0;
+
+    // When the app would quit while lyrics are looked up
+    setup
+        .downloads
+        .save(&make_track("one"), &Control::new(&token), |_| {
+            listed = setup.relaunched().saved().len();
+            None
+        })
+        .expect("saved");
+
+    // Then the song is there after a relaunch
+    assert_eq!(listed, 1);
+}
+
+#[test]
+fn deletes_what_a_save_left_half_done() {
+    // Given a saved song, and half of another from before the app was closed
+    let setup = Setup::new([audio()]);
+    let saved = save(&setup.downloads, &make_track("one")).expect("saved");
+    let half = saved.with_file_name("two.flac.part");
+    fs::write(&half, "half").expect("written");
+
+    // When the app starts
+    setup.relaunched().remove_unfinished();
+
+    // Then only the whole one is left
+    assert!(saved.exists());
+    assert!(!half.exists());
+}
+
+#[test]
+fn knows_a_saved_song_after_its_server_converted_it() {
+    // Given a song saved as FLAC that its server now has as MP3
+    let setup = Setup::new([audio()]);
+    let as_saved = Track {
+        format: Some("FLAC".to_owned()),
+        ..make_track("one")
+    };
+    let path = save(&setup.downloads, &as_saved).expect("saved");
+    let now = Track {
+        format: Some("MP3".to_owned()),
+        ..make_track("one")
+    };
+    let played = setup.downloads.local_file(&now);
+
+    // When it is removed from the server's page
+    setup.downloads.remove(&now).expect("removed");
+
+    // Then it played from the copy until then, and the copy is gone
+    assert_eq!(played.as_ref(), Some(&path));
+    assert!(!path.exists());
+}
+
+#[test]
+fn forgets_the_login_of_one_server() {
+    // Given songs saved from two servers
+    let setup = Setup::new([audio(), audio(), audio()]);
+    save(&setup.downloads, &jellyfin_track()).expect("saved");
+    save(&setup.downloads, &subsonic_track()).expect("saved");
+
+    // When one server's login is forgotten
+    setup
+        .downloads
+        .forget_logins(|track| track.uri.contains("jelly"))
+        .expect("written");
+
+    // Then its token is gone for good, and the other one stays
+    for downloads in [&setup.downloads, &setup.relaunched()] {
+        let saved = downloads.saved();
+        assert!(!saved[0].uri.contains("jellyfin-secret"));
+        assert_eq!(saved[1].uri, subsonic_track().uri);
+    }
 }

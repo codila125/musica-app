@@ -1,6 +1,7 @@
 //! The words the whole app shares: tracks, albums, artists, and where they come from.
 
 pub mod browse;
+pub mod cover_address;
 pub mod source;
 pub mod track;
 

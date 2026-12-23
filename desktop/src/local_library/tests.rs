@@ -339,3 +339,38 @@ fn has_no_playlists_and_reads_lyrics_from_the_file() {
     assert_eq!(playlists, Err(SourceError::Unsupported));
     assert_eq!(lyrics, Ok(Some("Line".to_owned())));
 }
+
+#[test]
+fn reports_a_song_that_can_no_longer_be_read_as_gone() {
+    // Given a library with a song
+    let setup = Setup::new(&[("song.wav", tags("Song", "", ""))]);
+
+    // When its file is damaged and the folder scanned again
+    fs::write(setup.path("song.wav"), "damaged").expect("written");
+    let report = setup.scan();
+
+    // Then the pages know that they have to change
+    assert_eq!((report.failed, report.removed), (1, 1));
+    assert_eq!(setup.titles("").len(), 0);
+}
+
+#[test]
+fn deletes_covers_that_no_song_has_any_more() {
+    // Given an old cover and a new one, neither of them of a song in the library
+    let setup = three_songs();
+    let covers = Paths::under(setup.folder.path()).cache.join("covers");
+    fs::create_dir_all(&covers).expect("created");
+    let (old, new) = (covers.join("old"), covers.join("new"));
+    fs::write(&new, "picture").expect("written");
+    let file = fs::File::create(&old).expect("created");
+    let two_days = std::time::Duration::from_hours(48);
+    file.set_modified(std::time::SystemTime::now() - two_days)
+        .expect("set");
+
+    // When the folders are scanned
+    setup.scan();
+
+    // Then only the old one is gone
+    assert!(!old.exists());
+    assert!(new.exists());
+}

@@ -1,6 +1,6 @@
 //! Lyrics already looked up, kept on disk, including that there were none.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::OnlineLyrics;
 use crate::downloads::storage_key;
 use crate::music::Track;
-use crate::platform::paths::{Stored, digest, read_json, write_json};
+use crate::platform::paths::{Stored, digest, read_json, remove_if_present, write_json};
 
 const DAY: Duration = Duration::from_hours(24);
 const FOUND_LASTS: Duration = Duration::from_hours(30 * 24);
@@ -35,6 +35,12 @@ fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs())
+}
+
+fn delete(path: &Path) {
+    if let Err(error) = remove_if_present(path) {
+        log::warn!("old lyrics could not be deleted: {error}");
+    }
 }
 
 #[derive(Debug)]
@@ -73,6 +79,7 @@ impl LyricsCache {
             MISSING_LASTS
         };
         if now().saturating_sub(entry.saved_at) >= lasts.as_secs() {
+            delete(&self.path(track));
             return None;
         }
         let asked = if entry.asked_online {
@@ -85,6 +92,13 @@ impl LyricsCache {
                 .lyrics
                 .map_or(Cached::Missing { asked }, Cached::Found),
         )
+    }
+
+    pub fn clear(&self) {
+        let entries = std::fs::read_dir(&self.folder).into_iter().flatten();
+        for entry in entries.filter_map(Result::ok) {
+            delete(&entry.path());
+        }
     }
 
     pub fn write(&self, track: &Track, cached: &Cached) {
@@ -133,5 +147,21 @@ mod tests {
 
         // Then only the words remain
         assert_eq!(read, (Some(Cached::Found("words".to_owned())), None));
+        assert!(cache.path(&found).exists());
+        assert!(!cache.path(&missing).exists());
+    }
+
+    #[test]
+    fn keeps_nothing_once_it_is_cleared() {
+        // Given lyrics that were looked up
+        let folder = TestFolder::new();
+        let cache = LyricsCache::new(folder.path().join("lyrics"));
+        cache.write(&Track::default(), &Cached::Found("words".to_owned()));
+
+        // When the cache is cleared
+        cache.clear();
+
+        // Then they are gone
+        assert_eq!(cache.read(&Track::default()), None);
     }
 }

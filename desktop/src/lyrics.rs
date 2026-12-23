@@ -47,6 +47,11 @@ impl LyricsFinder {
         }
     }
 
+    /// Forgets the words of songs that were looked up. Saved songs keep theirs.
+    pub fn clear_cache(&self) {
+        self.cache.clear();
+    }
+
     /// Plain or LRC lyrics for `track`, or `None`. `source` is the one the track came from.
     pub fn find(
         &self,

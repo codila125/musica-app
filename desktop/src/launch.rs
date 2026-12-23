@@ -28,6 +28,9 @@ pub fn state(handle: AppHandle<State>) -> State {
     state.covers = Covers::new(Arc::new(fetch_cover));
     state.intro = Intro::Pending;
     state.open_sources();
+    let downloads = Arc::clone(&state.services.downloads);
+    let tidy = move || downloads.remove_unfinished();
+    state.executor.run(tidy, |_, (), _| {});
     state.refresh_saved();
     state.load_crash_report();
     if !state.preferences.music_folders.is_empty() {

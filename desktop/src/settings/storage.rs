@@ -68,9 +68,12 @@ impl State {
     pub fn clear_cache(&mut self) {
         self.settings.dialog = None;
         self.settings.storage.is_clearing = true;
-        let downloads = Arc::clone(&self.services.downloads);
+        let services = self.services.clone();
         self.executor.run(
-            move || downloads.clear_cache(),
+            move || {
+                services.downloads.clear_cache();
+                services.lyrics.clear_cache();
+            },
             |state, (), _| {
                 state.settings.storage.is_clearing = false;
                 state.refresh_storage();

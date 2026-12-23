@@ -4,15 +4,22 @@ use std::fmt;
 use std::io::Read;
 use std::time::Duration;
 
-use super::network;
+use super::network::{self, ANSWER_TIMEOUT, SILENCE_TIMEOUT};
 
 /// One `GET`. The address may carry a login: never log it.
 #[derive(Clone, Copy)]
 pub struct HttpRequest<'a> {
     pub url: &'a str,
     pub headers: &'a [(&'a str, &'a str)],
-    /// How long the whole exchange may take, body included.
-    pub timeout: Duration,
+    pub timeout: Timeout,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Timeout {
+    /// For the whole exchange, body included.
+    Whole(Duration),
+    /// However long it takes, as long as the server does not fall silent: for large files.
+    Silence,
 }
 
 impl fmt::Debug for HttpRequest<'_> {
@@ -65,9 +72,14 @@ impl Fetch for UreqFetch {
         for (name, value) in request.headers {
             builder = builder.header(*name, *value);
         }
-        let response = builder
-            .config()
-            .timeout_global(Some(request.timeout))
+        let config = builder.config();
+        let config = match request.timeout {
+            Timeout::Whole(time) => config.timeout_global(Some(time)),
+            Timeout::Silence => config
+                .timeout_recv_response(Some(ANSWER_TIMEOUT))
+                .timeout_per_read(Some(SILENCE_TIMEOUT)),
+        };
+        let response = config
             .build()
             .call()
             // The error can quote the address, so it is dropped on purpose.

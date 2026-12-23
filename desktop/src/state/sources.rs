@@ -181,8 +181,30 @@ impl State {
             move || secret_key(kind).map(|key| secrets.delete(key)),
             Self::check_login_change,
         );
+        self.forget_saved_logins(kind);
         self.sources.take_away(kind);
         self.settle_source();
+    }
+
+    /// Songs saved from a server carry its login in their addresses.
+    fn forget_saved_logins(&mut self, kind: SourceKind) {
+        let mut servers = self.sources.servers();
+        let Some(server) = servers.find(|server| server.source.kind() == kind) else {
+            return;
+        };
+        let connection = server.connection.clone();
+        drop(servers);
+        let downloads = Arc::clone(&self.services.downloads);
+        self.executor.run(
+            move || downloads.forget_logins(|track| connection.serves(track)),
+            |state, forgotten, tx| {
+                if let Err(error) = forgotten {
+                    log::error!("the logins of saved songs were not forgotten: {error}");
+                    state.notify_failure("Couldn’t update your saved login", tx);
+                }
+                state.refresh_saved();
+            },
+        );
     }
 
     fn check_login_change(&mut self, changed: Option<Result<(), SecretError>>, tx: &mut Tx) {

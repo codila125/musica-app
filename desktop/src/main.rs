@@ -74,7 +74,7 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         &state.navigation,
         |state: &mut State, tab, _| state.select_tab(tab),
     );
-    shell.on_drop_files(|state: &mut State, files, _| state.open_files(files))
+    shell.on_drop_files(|state: &mut State, files, tx| state.open_files(files, tx))
 }
 
 /// The look of what Rune draws by itself.
@@ -241,7 +241,7 @@ fn main() {
                 state.save_session_now();
                 musica_live_activity::end();
             })
-            .on_open_files(|state, paths, _| state.open_files(paths))
+            .on_open_files(State::open_files)
             .on_spotlight_open(|state, id, _| state.open_from_spotlight(&id))
     };
     // macOS draws its window buttons over the record; Linux keeps its own window frame, and quits

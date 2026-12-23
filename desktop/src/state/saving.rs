@@ -1,6 +1,6 @@
 //! Saving songs for offline listening, as the listener sees it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use rune::Tx;
@@ -27,6 +27,8 @@ pub enum SaveStatus {
 pub struct Saving {
     /// The saved songs, in the order they were saved.
     saved: Vec<Track>,
+    /// Their storage keys: every view of the player asks whether its song is saved.
+    keys: HashSet<String>,
     running: HashMap<String, CancelToken>,
 }
 
@@ -40,11 +42,16 @@ fn with_saved_covers(mut saved: Vec<Track>, downloads: &Downloads) -> Vec<Track>
     saved
 }
 
+fn keys_of(saved: &[Track]) -> HashSet<String> {
+    saved.iter().map(storage_key).collect()
+}
+
 impl Saving {
     /// Songs that are already saved, for pictures of the app.
     #[cfg(debug_assertions)]
     pub fn of(saved: Vec<Track>) -> Self {
         Self {
+            keys: keys_of(&saved),
             saved,
             ..Self::default()
         }
@@ -58,7 +65,7 @@ impl Saving {
         let key = storage_key(track);
         if self.running.contains_key(&key) {
             SaveStatus::Saving
-        } else if self.saved.iter().any(|saved| storage_key(saved) == key) {
+        } else if self.keys.contains(&key) {
             SaveStatus::Saved
         } else if track.uri.starts_with("file://") {
             SaveStatus::NotNeeded
@@ -73,8 +80,12 @@ impl State {
     pub fn refresh_saved(&mut self) {
         let downloads = Arc::clone(&self.services.downloads);
         self.executor.run(
-            move || with_saved_covers(downloads.saved(), &downloads),
-            |state, saved, _| {
+            move || {
+                let saved = with_saved_covers(downloads.saved(), &downloads);
+                (keys_of(&saved), saved)
+            },
+            |state, (keys, saved), _| {
+                state.saving.keys = keys;
                 state.saving.saved = saved;
                 state.arrange_offline();
                 state.playback.act(crate::player::Player::refresh_next);

@@ -65,7 +65,9 @@ fn lets_an_adopted_transfer_ignore_its_cancel() {
     // Given a prefetch that a save has taken over
     let transfers = Transfers::default();
     let token = CancelToken::default();
-    let claim = transfers.claim("song.mp3");
+    let claim = transfers
+        .claim("song.mp3", &Control::new(&token))
+        .expect("free");
     transfers.adopt("song.mp3");
 
     // When the prefetch is cancelled
@@ -79,11 +81,38 @@ fn lets_an_adopted_transfer_ignore_its_cancel() {
 fn frees_a_file_name_when_its_claim_ends() {
     // Given a claimed name
     let transfers = Transfers::default();
-    let claim = transfers.claim("song.mp3");
+    let token = CancelToken::default();
+    let claim = transfers
+        .claim("song.mp3", &Control::new(&token))
+        .expect("free");
 
     // When the claim is dropped
     drop(claim);
 
     // Then nothing is claimed
     assert_eq!(transfers.names().len(), 0);
+}
+
+#[test]
+fn stops_waiting_for_a_file_when_cancelled() {
+    // Given a file that another transfer is writing
+    let transfers = Transfers::default();
+    let token = CancelToken::default();
+    let _writing = transfers
+        .claim("song.mp3", &Control::new(&token))
+        .expect("free");
+
+    // When a second transfer waits for it and is cancelled
+    let second = CancelToken::default();
+    let waited = thread::scope(|scope| {
+        let waiting = scope.spawn(|| {
+            let claim = transfers.claim("song.mp3", &Control::new(&second));
+            claim.map(drop)
+        });
+        second.cancel();
+        waiting.join().expect("no panic")
+    });
+
+    // Then it gives up although the first goes on
+    assert_eq!(waited, Err(DownloadError::Cancelled));
 }

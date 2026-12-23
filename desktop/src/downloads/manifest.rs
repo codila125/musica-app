@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use super::credentials::{has_credentials, restore, save, without_credentials};
+use super::credentials::{forget, has_credentials, restore, save, without_credentials};
 use super::key::storage_key;
 use crate::music::Track;
 use crate::platform::keychain::SecretStore;
@@ -17,7 +17,23 @@ pub struct Manifest {
     path: PathBuf,
     secrets: Arc<dyn SecretStore>,
     /// Read once, then shared by every listing.
-    tracks: Option<Vec<Track>>,
+    entries: Option<Vec<Entry>>,
+}
+
+/// A saved song, and the key its files are named after.
+#[derive(Clone, Debug)]
+struct Entry {
+    key: String,
+    track: Track,
+}
+
+impl Entry {
+    fn new(track: Track) -> Self {
+        Self {
+            key: storage_key(&track),
+            track,
+        }
+    }
 }
 
 /// A record without these cannot be listed or played.
@@ -36,7 +52,7 @@ impl Manifest {
         Self {
             path,
             secrets,
-            tracks: None,
+            entries: None,
         }
     }
 
@@ -54,13 +70,12 @@ impl Manifest {
         Ok(restore(&tracks, self.secrets.as_ref()))
     }
 
-    fn read(&mut self) -> io::Result<Vec<Track>> {
-        if let Some(tracks) = &self.tracks {
-            return Ok(tracks.clone());
-        }
-        let tracks = self.load()?;
-        self.tracks = Some(tracks.clone());
-        Ok(tracks)
+    fn read(&mut self) -> io::Result<&mut Vec<Entry>> {
+        let entries = match self.entries.take() {
+            Some(entries) => entries,
+            None => self.load()?.into_iter().map(Entry::new).collect(),
+        };
+        Ok(self.entries.insert(entries))
     }
 
     fn write(&self, tracks: &[Track]) -> io::Result<()> {
@@ -69,41 +84,73 @@ impl Manifest {
         write_json(&self.path, &safe)
     }
 
+    /// Writes the changed list, and only then takes it over.
+    fn replace(&mut self, entries: Vec<Entry>) -> io::Result<()> {
+        let tracks: Vec<Track> = entries.iter().map(|entry| entry.track.clone()).collect();
+        self.write(&tracks)?;
+        self.entries = Some(entries);
+        Ok(())
+    }
+
     pub fn tracks(&mut self) -> Vec<Track> {
-        self.read().unwrap_or_else(|error| {
-            log::warn!("the downloads file could not be read: {error}");
-            Vec::new()
-        })
+        match self.read() {
+            Ok(entries) => entries.iter().map(|entry| entry.track.clone()).collect(),
+            Err(error) => {
+                log::warn!("the downloads file could not be read: {error}");
+                Vec::new()
+            }
+        }
     }
 
     pub fn find(&mut self, key: &str) -> Option<Track> {
-        self.tracks()
-            .into_iter()
-            .find(|track| storage_key(track) == key)
+        if let Err(error) = self.read() {
+            log::warn!("the downloads file could not be read: {error}");
+        }
+        self.known(key).cloned()
+    }
+
+    /// Like [`Self::find`], but only among what was read already.
+    pub fn known(&self, key: &str) -> Option<&Track> {
+        let mut entries = self.entries.iter().flatten();
+        entries
+            .find(|entry| entry.key == key)
+            .map(|entry| &entry.track)
     }
 
     /// Adds `track`, or replaces the record of the same audio.
     pub fn put(&mut self, track: Track) -> io::Result<()> {
-        let mut tracks = self.read()?;
-        let key = storage_key(&track);
-        match tracks.iter_mut().find(|saved| storage_key(saved) == key) {
-            Some(saved) if *saved == track => return Ok(()),
-            Some(saved) => *saved = track,
-            None => tracks.push(track),
+        let mut entries = self.read()?.clone();
+        let added = Entry::new(track);
+        match entries.iter_mut().find(|saved| saved.key == added.key) {
+            Some(saved) if saved.track == added.track => return Ok(()),
+            Some(saved) => *saved = added,
+            None => entries.push(added),
         }
-        self.write(&tracks)?;
-        self.tracks = Some(tracks);
-        Ok(())
+        self.replace(entries)
     }
 
     pub fn remove(&mut self, key: &str) -> io::Result<()> {
-        let mut tracks = self.read()?;
-        let before = tracks.len();
-        tracks.retain(|track| storage_key(track) != key);
-        if tracks.len() != before {
-            self.write(&tracks)?;
-            self.tracks = Some(tracks);
+        let mut entries = self.read()?.clone();
+        let before = entries.len();
+        entries.retain(|entry| entry.key != key);
+        if entries.len() == before {
+            return Ok(());
         }
-        Ok(())
+        self.replace(entries)
+    }
+
+    pub fn forget_logins(&mut self, is_theirs: impl Fn(&Track) -> bool) -> io::Result<()> {
+        let mut entries = self.read()?.clone();
+        let theirs = entries.iter_mut().filter(|entry| is_theirs(&entry.track));
+        let mut forgotten = Vec::new();
+        for entry in theirs {
+            entry.track = without_credentials(&entry.track);
+            forgotten.push(entry.track.clone());
+        }
+        if forgotten.is_empty() {
+            return Ok(());
+        }
+        forget(&forgotten, self.secrets.as_ref());
+        self.replace(entries)
     }
 }

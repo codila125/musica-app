@@ -8,14 +8,13 @@ use rune::Pixels;
 use rune::image::{ImageLimits, raster_rgba_cover};
 
 use super::graphics_memory::{GraphicsMemory, Raster};
+use crate::music::cover_address::{LARGEST_COVER, sized_address};
 
 /// Gets the bytes behind a cover's address, or nothing when they cannot be had. Runs on a worker.
 pub type Fetch = dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync;
 
 /// Few sizes on purpose, so covers of nearly the same size share one picture.
 const PICTURE_SIZES: [u32; 3] = [192, 480, 640];
-const LARGEST_SIZE: u32 = 960;
-const SIZE_PARAMETERS: [&str; 3] = ["size", "fillWidth", "fillHeight"];
 const BYTES_PER_PIXEL: u32 = 4;
 /// Room for over two hundred covers in rows, or for eight as large as they come.
 const MOST_BYTES: u64 = 32 * 1024 * 1024;
@@ -30,22 +29,7 @@ fn picture_size(pixels: f32) -> u32 {
     PICTURE_SIZES
         .into_iter()
         .find(|size| f64::from(*size) >= f64::from(pixels))
-        .unwrap_or(LARGEST_SIZE)
-}
-
-/// Asks the server for a cover of a size; addresses that name no size stay as they are.
-fn sized_address(address: &str, size: u32) -> String {
-    let Some((path, query)) = address.split_once('?') else {
-        return address.to_owned();
-    };
-    let parameters: Vec<String> = query
-        .split('&')
-        .map(|parameter| match parameter.split_once('=') {
-            Some((name, _)) if SIZE_PARAMETERS.contains(&name) => format!("{name}={size}"),
-            _ => parameter.to_owned(),
-        })
-        .collect();
-    format!("{path}?{}", parameters.join("&"))
+        .unwrap_or(LARGEST_COVER)
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]

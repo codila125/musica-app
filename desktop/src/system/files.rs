@@ -3,17 +3,19 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use rune::Tx;
+
 use crate::music::Track;
 use crate::player::{Player, QueueOrigin};
 use crate::state::State;
 
 impl State {
     /// Plays the files, and adds the folders to the listener's own music.
-    pub fn open_files(&mut self, paths: &[PathBuf]) {
+    pub fn open_files(&mut self, paths: &[PathBuf], tx: &mut Tx) {
         let (folders, files): (Vec<_>, Vec<_>) =
             paths.iter().cloned().partition(|path| path.is_dir());
         if !folders.is_empty() {
-            self.add_folders(folders);
+            self.add_folders(folders, tx);
         }
         if files.is_empty() {
             return;
@@ -50,6 +52,8 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
+    use rune::Tx;
+
     use crate::platform::paths::TestFolder;
     use crate::player::QueueOrigin;
     use crate::state::testing::Bench;
@@ -64,9 +68,11 @@ mod tests {
         let mut bench = Bench::new();
 
         // When it is opened, and opened again
-        bench.state.open_files(std::slice::from_ref(&song));
+        bench
+            .state
+            .open_files(std::slice::from_ref(&song), &mut Tx::default());
         bench.settle();
-        bench.state.open_files(&[song]);
+        bench.state.open_files(&[song], &mut Tx::default());
         bench.settle();
 
         // Then it plays on
@@ -83,7 +89,9 @@ mod tests {
         let mut bench = Bench::new();
 
         // When it is dropped on the window
-        bench.state.open_files(&[folder.path().to_owned()]);
+        bench
+            .state
+            .open_files(&[folder.path().to_owned()], &mut Tx::default());
         bench.settle();
 
         // Then it is one of the music folders
@@ -99,7 +107,7 @@ mod tests {
         let mut bench = Bench::new();
 
         // When it is opened
-        bench.state.open_files(&[file]);
+        bench.state.open_files(&[file], &mut Tx::default());
         bench.settle();
 
         // Then the listener is told and nothing plays

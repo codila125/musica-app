@@ -3,15 +3,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use super::index::Song;
-use crate::platform::paths::{digest, write_atomic};
+use crate::platform::paths::{digest, remove_if_present, write_atomic};
 use crate::platform::tags::{FileTags, read_tags};
 
 const AUDIO_EXTENSIONS: [&str; 9] = [
     "mp3", "flac", "m4a", "aac", "alac", "ogg", "opus", "wav", "aiff",
 ];
+
+/// How long a cover that no song in the library has is kept.
+const COVER_REST: Duration = Duration::from_hours(24);
 
 /// What a scan did.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -20,6 +23,7 @@ pub struct ScanReport {
     pub read: usize,
     /// Audio files that could not be read.
     pub failed: usize,
+    /// Songs that are no longer listed.
     pub removed: usize,
     /// Folders that could not be opened; their songs are kept.
     pub unreadable_folders: usize,
@@ -120,6 +124,26 @@ fn keep_cover(picture: &[u8], covers: &Path) -> Option<String> {
     Some(name)
 }
 
+/// Deletes covers no song has any more. Newer ones may belong to files opened one by one.
+pub fn remove_unused_covers(songs: &[Song], covers: &Path) {
+    let used: BTreeSet<&str> = songs
+        .iter()
+        .filter_map(|song| song.cover.as_deref())
+        .collect();
+    let entries = fs::read_dir(covers).into_iter().flatten();
+    for entry in entries.filter_map(Result::ok) {
+        let is_used = (entry.file_name().to_str()).is_some_and(|name| used.contains(name));
+        let written = entry.metadata().and_then(|metadata| metadata.modified());
+        let is_old = written.is_ok_and(|time| time.elapsed().is_ok_and(|age| age > COVER_REST));
+        if !is_used
+            && is_old
+            && let Err(error) = remove_if_present(&entry.path())
+        {
+            log::warn!("an unused cover could not be deleted: {error}");
+        }
+    }
+}
+
 fn title_from_name(path: &Path) -> String {
     path.file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
@@ -183,7 +207,8 @@ pub fn scan(folders: &[PathBuf], known: &[Song], covers: &Path) -> (Vec<Song>, S
     };
     let mut songs = Vec::with_capacity(walk.files.len());
     for file in walk.files {
-        match previous.remove(file.path.as_path()) {
+        let known = previous.remove(file.path.as_path());
+        match known {
             Some(old) if is_unchanged(old, &file, covers) => songs.push(old.clone()),
             _ => match read_tags(&file.path) {
                 Ok(tags) => {
@@ -193,6 +218,7 @@ pub fn scan(folders: &[PathBuf], known: &[Song], covers: &Path) -> (Vec<Song>, S
                 Err(error) => {
                     log::warn!("a music file could not be read: {error}");
                     report.failed += 1;
+                    report.removed += usize::from(known.is_some());
                 }
             },
         }

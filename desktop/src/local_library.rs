@@ -23,7 +23,8 @@ pub struct LocalLibrary {
     index: Index,
     covers_folder: PathBuf,
     favorites: Favorites,
-    songs: Mutex<Arc<[Song]>>,
+    /// Read from disk when they are first asked for, which is never by the window.
+    songs: Mutex<Option<Arc<[Song]>>>,
     /// Held for a whole scan, so two never write at once.
     scanning: Mutex<()>,
 }
@@ -32,12 +33,11 @@ impl LocalLibrary {
     /// Lists what the last scan found.
     pub fn open(paths: &Paths) -> Self {
         let index = Index::new(paths.data.join("library.json"));
-        let songs = Mutex::new(Arc::from(index.load()));
         Self {
             index,
             covers_folder: paths.cache.join("covers"),
             favorites: Favorites::new(paths.data.join("device-music-collections.json")),
-            songs,
+            songs: Mutex::default(),
             scanning: Mutex::default(),
         }
     }
@@ -47,7 +47,8 @@ impl LocalLibrary {
     }
 
     fn songs(&self) -> Arc<[Song]> {
-        Arc::clone(&self.songs.lock().unwrap_or_else(PoisonError::into_inner))
+        let mut songs = self.songs.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(songs.get_or_insert_with(|| Arc::from(self.index.load())))
     }
 
     /// The songs in files that need not be in any folder, in the order given.
@@ -61,7 +62,8 @@ impl LocalLibrary {
         let _guard = self.scanning.lock().unwrap_or_else(PoisonError::into_inner);
         let (songs, report) = scan::scan(folders, &self.songs(), &self.covers_folder);
         self.index.save(&songs)?;
-        *self.songs.lock().unwrap_or_else(PoisonError::into_inner) = Arc::from(songs);
+        scan::remove_unused_covers(&songs, &self.covers_folder);
+        *self.songs.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::from(songs));
         Ok(report)
     }
 }
