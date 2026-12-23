@@ -2,6 +2,17 @@ import { describe, expect, it } from 'bun:test';
 import { appPropertyList, widgetPropertyList } from './property-list';
 
 describe('appPropertyList', () => {
+  it('asks macOS not to hold on to freed memory', () => {
+    // Given any version of the app
+    const version = '1.2.3';
+
+    // When macOS is told about it
+    const list = appPropertyList(version);
+
+    // Then its memory is given back while it runs
+    expect(list).toContain('<key>MallocSpaceEfficient</key><string>1</string>');
+  });
+
   it('names the version and allows Live Activities', () => {
     // Given a version
     const version = '1.2.3';

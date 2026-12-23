@@ -64,6 +64,9 @@ export function appPropertyList(version: string): string {
     CFBundleIdentifier: APPLICATION_ID,
     CFBundleName: 'Musica',
     CFBundlePackageType: 'APPL',
+    // Apple does not document this one. Without it macOS keeps what decoding pictures took, some
+    // 40 MB, for as long as music plays. An allocator that ignores it still works.
+    LSEnvironment: { MallocSpaceEfficient: '1' },
     LSApplicationCategoryType: 'public.app-category.music',
     LSMinimumSystemVersion: OLDEST_MACOS,
     NSHighResolutionCapable: true,
