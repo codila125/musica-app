@@ -243,7 +243,7 @@ fn lets_the_sound_card_sleep_during_a_pause() {
     stage.engine.set_playing(false);
 
     // When some seconds pass, and it plays again
-    while stage.engine.is_busy() {
+    while stage.engine.next_look() != Some(PAUSED_INTERVAL) {
         stage.step();
     }
     let was_awake = stage.is_awake();
@@ -254,6 +254,41 @@ fn lets_the_sound_card_sleep_during_a_pause() {
     assert!(!was_awake);
     assert!(stage.is_awake());
     assert_eq!(stage.heard().len(), 48_000);
+}
+
+#[test]
+fn looks_seldom_while_enough_sound_is_on_its_way() {
+    // Given a long track that has just begun
+    let mut stage = Stage::new(8_000);
+    let track = file("a", &wav(8_000, 0..80_000));
+    stage.engine.load(track.item(), 0.0, PlaybackStart::Playing);
+    let at_first = stage.engine.next_look();
+
+    // When some of it was heard
+    stage.play_seconds(0.5);
+
+    // Then the engine is in no hurry any more
+    assert_eq!(at_first, Some(HURRIED_INTERVAL));
+    assert_eq!(stage.engine.next_look(), Some(STEADY_INTERVAL));
+}
+
+#[test]
+fn looks_in_time_for_the_next_track() {
+    // Given a short track with another after it
+    let mut stage = Stage::new(8_000);
+    let (first, second) = (
+        file("a", &wav(8_000, 0..4_000)),
+        file("b", &wav(8_000, 0..80_000)),
+    );
+    stage.engine.load(first.item(), 0.0, PlaybackStart::Playing);
+    stage.engine.set_next(Some(second.item()));
+
+    // When the first is about to end
+    stage.play_seconds(0.4);
+
+    // Then the engine wakes when the next one begins, not later
+    let next_look = stage.engine.next_look().unwrap();
+    assert!(next_look < Duration::from_millis(110), "{next_look:?}");
 }
 
 #[test]

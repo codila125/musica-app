@@ -5,12 +5,18 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{Device, ErrorKind, FromSample, I24, SampleFormat, SizedSample, Stream, StreamConfig};
+use cpal::{
+    BufferSize, Device, ErrorKind, FromSample, I24, SampleFormat, SizedSample, Stream,
+    StreamConfig, SupportedBufferSize,
+};
 
 use rtrb::Producer;
 
 use super::renderer::{Link, Renderer, new_ring};
 use super::units::Frame;
+
+/// Frames the sound card asks for at a time, about 85 ms: each time wakes the processor.
+const FRAMES_AT_ONCE: u32 = 4096;
 
 /// Opens the current sound card. Tests have one that plays into memory.
 pub trait Speaker {
@@ -54,7 +60,11 @@ impl Speaker for SystemSpeaker {
             .default_output_device()
             .ok_or_else(|| NoOutput("there is no sound card".to_owned()))?;
         let format = device.default_output_config()?;
-        let config = format.config();
+        let mut config = format.config();
+        // Linux sound servers choose for themselves.
+        if cfg!(target_os = "macos") {
+            config.buffer_size = large_buffer(*format.buffer_size());
+        }
         let rate = config.sample_rate;
         let (ring, renderer) = new_ring(link, rate);
         let stream = Opening {
@@ -78,6 +88,16 @@ impl Speaker for SystemSpeaker {
             ring,
             rate,
         })
+    }
+}
+
+/// As close to `FRAMES_AT_ONCE` as the sound card allows.
+fn large_buffer(supported: SupportedBufferSize) -> BufferSize {
+    match supported {
+        SupportedBufferSize::Range { min, max } => {
+            BufferSize::Fixed(FRAMES_AT_ONCE.min(max).max(min))
+        }
+        SupportedBufferSize::Unknown => BufferSize::Default,
     }
 }
 
@@ -122,5 +142,31 @@ impl Opening {
         )?;
         stream.play()?;
         Ok(stream)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asks_for_no_more_than_the_sound_card_takes() {
+        // Given sound cards with room for much, for little, and that do not say
+        let cards = [
+            SupportedBufferSize::Range { min: 15, max: 8192 },
+            SupportedBufferSize::Range { min: 15, max: 512 },
+            SupportedBufferSize::Unknown,
+        ];
+
+        // When a buffer is chosen for each
+        let sizes = cards.map(large_buffer);
+
+        // Then it is large where it can be
+        let expected = [
+            BufferSize::Fixed(FRAMES_AT_ONCE),
+            BufferSize::Fixed(512),
+            BufferSize::Default,
+        ];
+        assert_eq!(sizes, expected);
     }
 }

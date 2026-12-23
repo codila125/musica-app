@@ -2,8 +2,8 @@
 
 use std::time::{Duration, Instant};
 
-/// Longest time the position runs on by itself; the engine reports about four times a second.
-const MAX_RUN_ON: Duration = Duration::from_secs(1);
+/// Longest time the position runs on by itself; the engine reports about once a second.
+const MAX_RUN_ON: Duration = Duration::from_secs(2);
 /// How long after a load or seek a report may still be about the old position.
 const JUMP_SETTLES_WITHIN: Duration = Duration::from_secs(1);
 /// A report this far from where playback jumped to is about the old position.
@@ -111,8 +111,8 @@ mod tests {
         // When a minute passes without another
         let seconds = playhead.at(now + Duration::from_mins(1));
 
-        // Then the position ran on for a second only
-        assert_close(seconds, 11.0);
+        // Then the position ran on for two seconds only
+        assert_close(seconds, 12.0);
     }
 
     #[test]

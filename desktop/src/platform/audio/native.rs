@@ -5,16 +5,10 @@ use std::io;
 use std::ops::ControlFlow;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::Duration;
 
 use super::engine::Engine;
 use super::output::SystemSpeaker;
 use super::{AudioEngine, AudioEvent, AudioItem, PlaybackStart};
-
-/// How often the engine looks after itself while something plays: well within its 0.4 s of sound.
-const BUSY_INTERVAL: Duration = Duration::from_millis(15);
-/// While a track is paused, only a lost sound card or a failed track can happen.
-const PAUSED_INTERVAL: Duration = Duration::from_secs(1);
 
 enum Command {
     Load {
@@ -62,12 +56,9 @@ impl NativeAudio {
 }
 
 fn next_step(engine: &mut Engine, commands: &Receiver<Command>) -> ControlFlow<()> {
-    let command = if engine.is_busy() {
-        commands.recv_timeout(BUSY_INTERVAL)
-    } else if engine.is_loaded() {
-        commands.recv_timeout(PAUSED_INTERVAL)
-    } else {
-        commands.recv().map_err(RecvTimeoutError::from)
+    let command = match engine.next_look() {
+        Some(wait) => commands.recv_timeout(wait),
+        None => commands.recv().map_err(RecvTimeoutError::from),
     };
     match command {
         Ok(command) => {

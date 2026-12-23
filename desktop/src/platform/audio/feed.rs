@@ -14,6 +14,8 @@ use super::units::{count, locked, seconds_in};
 use super::{AudioItem, PlaybackFailure};
 
 const SECONDS_AHEAD: f64 = 5.0;
+/// Decoding goes on when only this much is left: seldom, and then for longer, costs less power.
+const SECONDS_LEFT: f64 = 2.5;
 
 /// How a track stopped giving sound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,8 +73,11 @@ impl Feed {
         let mut state = self.shared.lock();
         let chunk = state.chunks.pop_front();
         let end = state.end;
+        let is_low = state.seconds_ready() < SECONDS_LEFT;
         drop(state);
-        self.shared.changed.notify_all();
+        if is_low {
+            self.shared.changed.notify_all();
+        }
         match (chunk, end) {
             (Some(chunk), _) => Supply::Sound(chunk),
             (None, Some(end)) => Supply::Over(end),

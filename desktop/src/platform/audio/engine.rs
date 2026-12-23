@@ -18,7 +18,8 @@ use super::output::{NoOutput, Opened, Output, Speaker};
 use super::renderer::{Link, write};
 use super::units::{Frame, seconds_in};
 
-const POSITION_INTERVAL: Duration = Duration::from_millis(250);
+/// The player moves the position on by itself in between.
+const POSITION_INTERVAL: Duration = Duration::from_secs(1);
 /// Shorter gaps are not worth a spinner.
 const BUFFERING_DELAY: Duration = Duration::from_millis(200);
 /// Sound to collect after the network was too slow, so that it does not stop again at once.
@@ -28,6 +29,12 @@ const REST_DELAY: Duration = Duration::from_secs(3);
 /// A sound card that has not asked for sound in this time is gone, whatever it says.
 const SILENT_CARD: Duration = Duration::from_secs(3);
 const RETRY_INTERVAL: Duration = Duration::from_secs(1);
+/// While sound is on its way to the listener, the engine waits for it.
+const HURRIED_INTERVAL: Duration = Duration::from_millis(15);
+/// With the ring buffer full: well within the second of sound it holds. Each look costs power.
+const STEADY_INTERVAL: Duration = Duration::from_millis(250);
+/// While a track is paused, only a lost sound card or a failed track can happen.
+const PAUSED_INTERVAL: Duration = Duration::from_secs(1);
 
 pub type OnEvent = Box<dyn Fn(AudioEvent)>;
 
@@ -81,7 +88,7 @@ impl Engine {
         }
     }
 
-    /// Moves everything along. Called every few milliseconds while `is_busy`.
+    /// Moves everything along. Called again after `next_look`.
     pub fn tick(&mut self) {
         self.keep_line_open();
         self.fill();
@@ -91,14 +98,40 @@ impl Engine {
         self.rest();
     }
 
-    /// Whether time matters: something is heard, about to be, or still winding down.
-    pub fn is_busy(&self) -> bool {
-        let is_awake = self.line.as_ref().is_some_and(|line| line.is_awake);
-        is_awake || (self.is_playing && self.current.is_some())
+    /// How long the engine can be left alone, or `None` while only the listener can change
+    /// anything.
+    pub fn next_look(&self) -> Option<Duration> {
+        if !self.is_busy() {
+            return self.current.is_some().then_some(PAUSED_INTERVAL);
+        }
+        if !self.is_steady() {
+            return Some(HURRIED_INTERVAL);
+        }
+        let until_change = self.until_change().unwrap_or(STEADY_INTERVAL);
+        Some(until_change.clamp(HURRIED_INTERVAL, STEADY_INTERVAL))
     }
 
-    pub const fn is_loaded(&self) -> bool {
-        self.current.is_some()
+    /// Whether all the sound there is room for is on its way, or none is wanted.
+    fn is_steady(&self) -> bool {
+        let is_filled = !self.pending.is_empty() || self.link.is_complete.load(Ordering::Acquire);
+        let is_heard = is_filled && !self.link.is_starved();
+        !self.link.is_clearing() && (is_heard || !self.is_playing)
+    }
+
+    /// Time until the next track begins or the last sound ends, once that is known.
+    fn until_change(&self) -> Option<Duration> {
+        let rate = self.line.as_ref()?.rate;
+        let is_complete = self.link.is_complete.load(Ordering::Acquire);
+        let next_start = self.next.as_ref().and_then(|next| next.start);
+        let change = next_start.or_else(|| is_complete.then(|| self.converter.end()))?;
+        let frames = change.saturating_sub(self.link.played());
+        Some(Duration::from_secs_f64(seconds_in(frames, rate)))
+    }
+
+    /// Whether time matters: something is heard, about to be, or still winding down.
+    fn is_busy(&self) -> bool {
+        let is_awake = self.line.as_ref().is_some_and(|line| line.is_awake);
+        is_awake || (self.is_playing && self.current.is_some())
     }
 
     fn keep_line_open(&mut self) {

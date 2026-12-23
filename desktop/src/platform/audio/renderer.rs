@@ -17,8 +17,8 @@ const GLIDES_PER_SECOND: f32 = 50.0;
 const CLOSE_ENOUGH: f32 = 1e-4;
 /// The largest number below one. Decoders overshoot, and one itself overflows 24-bit sound cards.
 const LOUDEST: f32 = 1.0 - f32::EPSILON / 2.0;
-/// Sound kept ready between the engine and the sound card.
-const BUFFERS_PER_SECOND: f32 = 2.5;
+/// Sound kept ready between the engine and the sound card: enough for the engine to sleep.
+const BUFFERS_PER_SECOND: f32 = 1.0;
 
 /// What the engine asks of the callback, and what it hears back.
 #[derive(Debug)]

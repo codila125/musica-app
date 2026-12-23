@@ -6,10 +6,10 @@ use std::sync::{Condvar, Mutex, MutexGuard};
 
 use super::super::units::{count, index, locked};
 
-/// How far a download runs ahead of what is played: minutes of MP3, about one of FLAC.
-const MOST_AHEAD: u64 = 8 * 1024 * 1024;
-/// Kept for small jumps back.
-const MOST_BEHIND: u64 = 1024 * 1024;
+/// How far a download runs ahead of what is played: over a minute of MP3, half of one of FLAC.
+const MOST_AHEAD: u64 = 3 * 1024 * 1024;
+/// Kept for small jumps back. Together with what is ahead it fits into four megabytes.
+const MOST_BEHIND: u64 = 512 * 1024;
 /// A jump this far past the last byte waits for it; a new request would take longer.
 const WORTH_WAITING: u64 = 256 * 1024;
 
@@ -158,8 +158,8 @@ mod tests {
         // When more arrives
         window.append(&[2; 1024]);
 
-        // Then only one megabyte before the reading position stays
-        assert_eq!(window.start, 2 * 1024 * 1024);
+        // Then only a little before the reading position stays
+        assert_eq!(window.start, 3 * 1024 * 1024 - MOST_BEHIND);
         assert_eq!(count(window.bytes.len()), MOST_BEHIND + 1024);
     }
 
@@ -168,7 +168,7 @@ mod tests {
         // Given a window at the start of a track
         let mut window = Window::new();
 
-        // When eight megabytes have arrived unread
+        // When all that may be ahead has arrived unread
         window.append(&vec![1; index(MOST_AHEAD)]);
 
         // Then the download has to wait until some of it is played
