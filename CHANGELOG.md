@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.3.0](https://github.com/codila125/musica-app/compare/v1.2.0...v1.3.0) (2026-12-23)
+
+
+### Features
+
+* add Musica for macOS and Linux ([#34](https://github.com/codila125/musica-app/issues/34)) ([1474d11](https://github.com/codila125/musica-app/commit/1474d11ff8df453ed976ff0702883cd462dbf155))
+
+
+### Fixes
+
+* **release:** keep new versions hidden until their APK is attached ([#32](https://github.com/codila125/musica-app/issues/32)) ([5a0ed76](https://github.com/codila125/musica-app/commit/5a0ed766a34793cdcdeee64492af298b0229735d))
+* stop shuffle repeating songs and fix what the phone review found ([#35](https://github.com/codila125/musica-app/issues/35)) ([b623374](https://github.com/codila125/musica-app/commit/b623374de30d93e6d22de04b8c7e59e4bbdc6f73))
+
+
+### Performance
+
+* redraw less while music plays ([#36](https://github.com/codila125/musica-app/issues/36)) ([58ca71a](https://github.com/codila125/musica-app/commit/58ca71a43be0216c3364b9f54a0cf8f002c76e8b))
+
 ## [1.2.0](https://github.com/codila125/musica-app/compare/v1.1.0...v1.2.0) (2026-12-22)
 
 
