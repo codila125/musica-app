@@ -6,3 +6,8 @@ bun run lint
 bun run check:format
 bun run check:rules
 bun test
+# Rust takes longer to check, so only commits that touch the desktop app pay for it.
+if ! git diff --cached --quiet -- desktop; then
+  bun run desktop:lint
+  bun run desktop:test
+fi

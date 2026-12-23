@@ -120,7 +120,7 @@ jobs:
       - name: Semgrep
         run: >
           pipx run --spec semgrep==1.189.0 semgrep scan --metrics=off --error
-          --config p/typescript --config p/react --config p/secrets --config p/github-actions
+          --config p/typescript --config p/react --config p/rust --config p/secrets --config p/github-actions
 
       - name: Spelling
         uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0

@@ -38,6 +38,7 @@ describe('affectsApp', () => {
     const paths = [
       '.github/workflows/ci.yml',
       '.githooks/pre-commit',
+      'desktop/src/main.rs',
       'scripts/repo-rules/file-rules.ts',
       'test/app/layout.test.tsx',
       'src/lib/usage-monitoring.test.ts',

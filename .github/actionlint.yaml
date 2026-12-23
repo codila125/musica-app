@@ -1,0 +1,3 @@
+# A GitHub-hosted runner that actionlint does not know yet: the one with the macOS 27.3 SDK.
+self-hosted-runner:
+  labels: [xcode-27]

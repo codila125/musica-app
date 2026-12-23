@@ -10,7 +10,7 @@ export type Violation = {
   readonly message: string;
 };
 
-const LINE_CAP_EXEMPT = new Set(['bun.lock']);
+const LINE_CAP_EXEMPT = new Set(['bun.lock', 'desktop/Cargo.lock']);
 // The rule sources have to spell out the comments and imports they ban.
 const RULE_SOURCES = 'scripts/repo-rules/';
 const JAVASCRIPT_SOURCE = /\.(js|jsx|mjs|cjs)$/;
@@ -23,11 +23,15 @@ const FOREIGN_LOCKFILES = new Set([
 const FOREIGN_PACKAGE_MANAGER = /(?:^|[\s;&|(])(npx|npm|yarn|pnpm)(?=\s|$)/;
 const CODE_FILE = /\.(ts|tsx)$/;
 const TEST_FILE = /\.test\.(ts|tsx)$/;
+const RUST_FILE = /\.rs$/;
 const TYPESCRIPT_SUPPRESSION = /@ts-(ignore|expect-error|nocheck)/;
 const ISSUE_LINK = /https:\/\/\S+/;
 const UNOWNED_TODO = /\b(TODO|FIXME)\b(?!\([^)]+\))/;
 const FOREIGN_TEST_FRAMEWORK = /from '(vitest|jest|@jest\/[^']+)'/;
 const TEST_START = /^\s*it(?:\.each\(.*\))?\(/;
+const RUST_TEST_START = /^\s*#\[test\]/;
+const RUST_FILE_WIDE_EXCEPTION = /^\s*#!\[(allow|expect|warn)\(/;
+const RUST_IGNORED_TEST = /^\s*#\[ignore\b/;
 const GWT_PHASES = ['Given', 'When', 'Then'] as const;
 
 function lineViolations(
@@ -88,6 +92,12 @@ function isCheckedCode(file: RepoFile): boolean {
   return CODE_FILE.test(file.path) && !file.path.startsWith(RULE_SOURCES);
 }
 
+function checkTodoOwners(file: RepoFile): readonly Violation[] {
+  return lineViolations(file, UNOWNED_TODO, (_match, line) =>
+    ISSUE_LINK.test(line) ? undefined : 'TODO needs an owner, e.g. TODO(name), or an issue link',
+  );
+}
+
 function checkCodeComments(file: RepoFile): readonly Violation[] {
   if (!isCheckedCode(file)) {
     return [];
@@ -96,9 +106,22 @@ function checkCodeComments(file: RepoFile): readonly Violation[] {
     ...lineViolations(file, TYPESCRIPT_SUPPRESSION, (_match, line) =>
       ISSUE_LINK.test(line) ? undefined : 'TypeScript suppression needs a reason and an issue link',
     ),
-    ...lineViolations(file, UNOWNED_TODO, (_match, line) =>
-      ISSUE_LINK.test(line) ? undefined : 'TODO needs an owner, e.g. TODO(name), or an issue link',
+    ...checkTodoOwners(file),
+  ];
+}
+
+function checkRust(file: RepoFile): readonly Violation[] {
+  if (!RUST_FILE.test(file.path)) {
+    return [];
+  }
+  return [
+    ...checkTodoOwners(file),
+    ...lineViolations(
+      file,
+      RUST_FILE_WIDE_EXCEPTION,
+      () => 'silences a lint for a whole file; put it on one item',
     ),
+    ...lineViolations(file, RUST_IGNORED_TEST, () => 'skips a test; fix it or delete it'),
   ];
 }
 
@@ -114,12 +137,18 @@ function phaseViolation(testBody: readonly string[]): string | undefined {
   return undefined;
 }
 
+function testStartPattern(path: string): RegExp | undefined {
+  if (RUST_FILE.test(path)) return RUST_TEST_START;
+  return TEST_FILE.test(path) ? TEST_START : undefined;
+}
+
 function checkGivenWhenThen(file: RepoFile): readonly Violation[] {
-  if (!TEST_FILE.test(file.path)) {
+  const testStart = testStartPattern(file.path);
+  if (testStart === undefined) {
     return [];
   }
   const lines = file.content.split('\n');
-  const testStarts = lines.flatMap((line, index) => (TEST_START.test(line) ? [index] : []));
+  const testStarts = lines.flatMap((line, index) => (testStart.test(line) ? [index] : []));
   return testStarts.flatMap((start, position) => {
     const violation = phaseViolation(lines.slice(start, testStarts[position + 1] ?? lines.length));
     return violation ? [{ path: `${file.path}:${start + 1}`, message: violation }] : [];
@@ -155,6 +184,7 @@ const RULES = [
   checkPackageScripts,
   checkWorkflowCommands,
   checkCodeComments,
+  checkRust,
   checkTestFramework,
   checkGivenWhenThen,
   checkStrictTypeScript,

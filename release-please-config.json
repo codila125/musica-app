@@ -53,6 +53,7 @@
   ],
   "packages": {
     ".": {
+      "exclude-paths": ["desktop"],
       "draft": true,
       "force-tag-creation": true
     }
