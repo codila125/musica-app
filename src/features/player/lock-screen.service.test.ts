@@ -13,7 +13,7 @@ describe('lockScreenMetadata', () => {
     const track = makeTrack({ artist: 'Band' });
 
     // When its lock screen metadata is built
-    const metadata = lockScreenMetadata(track);
+    const metadata = lockScreenMetadata(track, null);
 
     // Then the title and artist are both sent
     expect(metadata).toEqual({ title: 'Song', artist: 'Band' });
@@ -24,7 +24,7 @@ describe('lockScreenMetadata', () => {
     const track = makeTrack();
 
     // When its lock screen metadata is built
-    const metadata = lockScreenMetadata(track);
+    const metadata = lockScreenMetadata(track, null);
 
     // Then no artist field is sent
     expect(metadata).toEqual({ title: 'Song' });
@@ -35,24 +35,26 @@ describe('lockScreenMetadata', () => {
     const track = makeTrack({ artist: '   ' });
 
     // When its lock screen metadata is built
-    const metadata = lockScreenMetadata(track);
+    const metadata = lockScreenMetadata(track, null);
 
     // Then the blank artist is treated as absent
     expect(metadata).toEqual({ title: 'Song' });
   });
 
-  it('includes the artwork only when present', () => {
-    // Given one track with artwork and one with an empty artwork url
-    const withArtwork = makeTrack({ artworkUrl: 'https://art/song.jpg' });
-    const withoutArtwork = makeTrack({ artworkUrl: '' });
+  it('sends the cover file and never the server address', () => {
+    // Given a track whose cover address holds a login
+    const track = makeTrack({ artworkUrl: 'https://server/cover?ApiKey=secret' });
 
-    // When their lock screen metadata is built
-    const metadata = [lockScreenMetadata(withArtwork), lockScreenMetadata(withoutArtwork)];
+    // When its metadata is built before and after the cover is on the phone
+    const metadata = [
+      lockScreenMetadata(track, null),
+      lockScreenMetadata(track, 'file:///covers/song.jpg'),
+    ];
 
-    // Then only the real artwork url is sent
+    // Then only the file is ever sent
     expect(metadata).toEqual([
-      { title: 'Song', artworkUrl: 'https://art/song.jpg' },
       { title: 'Song' },
+      { title: 'Song', artworkUrl: 'file:///covers/song.jpg' },
     ]);
   });
 });

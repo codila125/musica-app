@@ -54,7 +54,8 @@ function orderLabel({ sort, direction }: SortSelection): string {
 }
 
 type SortControlProps = {
-  readonly selection: SortSelection;
+  /** Null while the songs keep the order their playlist gives them. */
+  readonly selection: SortSelection | null;
   readonly onSelect: (selection: SortSelection) => void;
 };
 
@@ -62,7 +63,7 @@ type SortControlProps = {
 export function SortControl({ selection, onSelect }: SortControlProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const [anchor, setAnchor] = useState<SheetAnchor>();
-  const currentOrder = orderLabel(selection);
+  const currentOrder = selection === null ? 'Playlist order' : orderLabel(selection);
 
   const handleOpen = ({ nativeEvent }: GestureResponderEvent): void => {
     // A card opens to the left of its anchor, but this control is on the left edge.
@@ -94,7 +95,7 @@ export function SortControl({ selection, onSelect }: SortControlProps): ReactEle
             </ThemedText>
             <SegmentedChoice
               segments={orders}
-              selection={sort === selection.sort ? selection.direction : null}
+              selection={sort === selection?.sort ? selection.direction : null}
               label={label}
               onSelect={(direction) => {
                 onSelect({ sort, direction });

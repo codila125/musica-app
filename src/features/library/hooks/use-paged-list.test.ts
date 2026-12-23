@@ -57,6 +57,29 @@ describe('usePagedList', () => {
     expect(result.current.hasMore).toBe(false);
   });
 
+  it('keeps the loaded items when the next page fails, and can ask for it again', async () => {
+    // Given one page loaded, and a server that then fails once
+    const items = ['a', 'b', 'c'];
+    let requests = 0;
+    const { result } = renderList(async ({ offset, limit }) => {
+      requests += 1;
+      if (requests === 2) throw new Error('offline');
+      return items.slice(offset, offset + limit);
+    });
+    await waitFor(() => expect(result.current.items).toEqual(['a', 'b']));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.hasLoadMoreFailed).toBe(true));
+    const kept = result.current;
+
+    // When the page is asked for again
+    act(() => result.current.loadMore());
+
+    // Then nothing was lost and the list goes on
+    expect(kept.items).toEqual(['a', 'b']);
+    expect(kept.error).toBeNull();
+    await waitFor(() => expect(result.current.items).toEqual(['a', 'b', 'c']));
+  });
+
   it('stays idle without a loader', () => {
     // Given no loader
 

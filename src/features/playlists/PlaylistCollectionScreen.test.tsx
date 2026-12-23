@@ -306,6 +306,23 @@ describe('PlaylistCollectionScreen', () => {
     expect(favoriteChanges.latest()).toBe(true);
   });
 
+  it('opens a playlist in its own order', async () => {
+    // Given a playlist whose order is not alphabetical
+    fetchPlaylistTracksSpy.mockResolvedValue([SECOND_TRACK, FIRST_TRACK]);
+
+    // When it is opened
+    await renderCollection(PLAYLIST);
+
+    // Then its songs keep that order
+    await waitFor(() =>
+      expect(screen.getAllByText(/Track$/).map((item) => item.textContent)).toEqual([
+        'Second Track',
+        'First Track',
+      ]),
+    );
+    expect(screen.getByLabelText('Sort songs, currently Playlist order')).toBeTruthy();
+  });
+
   it('sorts playlist tracks from the sort sheet', async () => {
     // Given a playlist with tracks in alphabetical order
     fetchPlaylistTracksSpy.mockResolvedValue([FIRST_TRACK, SECOND_TRACK]);

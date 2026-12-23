@@ -44,6 +44,20 @@ describe('useSleepTimerEnforcement', () => {
     expect(getSleepTimer()).toEqual(SLEEP_TIMER_OFF);
   });
 
+  it('pauses on the next progress report when timers are stopped in the background', () => {
+    // Given a one-minute sleep timer whose ticks stop, as they do with the screen off
+    const { rerender, pause } = renderEnforcement(PLAYING);
+    act(() => setSleepTimer(startTimedSleep(1, START)));
+    jest.setSystemTime(START + 60_000);
+
+    // When playback reports its position after the minute
+    rerender({ ...PLAYING, currentTime: 90 });
+
+    // Then playback pauses
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(getSleepTimer()).toEqual(SLEEP_TIMER_OFF);
+  });
+
   it('fades the volume out as a timed sleep ends', () => {
     // Given music playing with a one-minute sleep timer
     const { result } = renderEnforcement(PLAYING);
@@ -69,17 +83,17 @@ describe('useSleepTimerEnforcement', () => {
     expect(result.current).toBe(1);
   });
 
-  it('turns off a timed sleep that ends while paused without pausing again', () => {
-    // Given paused playback with a one-minute sleep timer
+  it('keeps music paused when a timed sleep ends during an interruption', () => {
+    // Given playback paused by a phone call, with a one-minute sleep timer
     const { pause } = renderEnforcement({ ...PLAYING, isPlaying: false });
     act(() => setSleepTimer(startTimedSleep(1, START)));
 
     // When a minute passes
     act(() => jest.advanceTimersByTime(60_000));
 
-    // Then the timer is off and pause was not needed
+    // Then the timer is off and the music does not resume after the call
     expect(getSleepTimer()).toEqual(SLEEP_TIMER_OFF);
-    expect(pause).not.toHaveBeenCalled();
+    expect(pause).toHaveBeenCalledTimes(1);
   });
 
   it('pauses at the end of the current track', () => {

@@ -30,6 +30,16 @@ export function readResponse(payload: unknown): Record<string, unknown> | null {
   return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : null;
 }
 
+/** Why the server refused; Subsonic answers with HTTP 200 even then. Null when it did not refuse. */
+export function refusalIn(payload: unknown): string | null {
+  const body = readResponse(payload);
+  if (body?.status !== 'failed') return null;
+  const error = body.error as Record<string, unknown> | undefined;
+  return typeof error?.message === 'string'
+    ? error.message
+    : RemoteSourceMessage.unexpectedResponse;
+}
+
 export function parsePingResponse(payload: unknown): ParseResult<true> {
   const body = readResponse(payload);
   if (body === null) {

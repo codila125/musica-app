@@ -49,6 +49,29 @@ describe('createAuth', () => {
   });
 });
 
+describe('a refused request', () => {
+  it('fails instead of looking like an empty library', async () => {
+    // Given a server that refuses the login, which Subsonic reports with HTTP 200
+    respondWith(
+      new Response(
+        JSON.stringify({
+          'subsonic-response': {
+            status: 'failed',
+            error: { code: 40, message: 'Wrong username or password' },
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    // When random songs are asked for
+    const result = await fetchRandomSongs(makeConnection(), 50);
+
+    // Then the listener can be told why there are none
+    expect(result).toEqual({ ok: false, error: 'Wrong username or password' });
+  });
+});
+
 describe('ping', () => {
   it('returns success when the server reports ok', async () => {
     // Given a successful ping response

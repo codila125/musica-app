@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'bun:test';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { RemoteMusicSource } from '@/features/library/remote-connection';
+import { mockSecureStore } from '@/lib/secure-store.test-support';
 import type { TrackPage } from '@/shared/remote-source/remote-source.contract';
-import { type BrowsePageFetcher, useBrowsePages } from './use-browse-pages';
+import type { BrowsePageFetcher } from './use-browse-pages';
+
+await mockSecureStore();
+
+const { saveConnection } = await import('@/lib/secure-credentials');
+const { useBrowsePages } = await import('./use-browse-pages');
 
 type Request = { readonly source: RemoteMusicSource; readonly page: TrackPage };
 
@@ -55,5 +61,22 @@ describe('useBrowsePages', () => {
 
     // Then nothing is requested
     expect(requests).toEqual([]);
+  });
+
+  it('loads anew when another server of the same kind is connected', async () => {
+    // Given albums loaded from one server
+    const requests: Request[] = [];
+    const fetchPage = makeFetcher(requests);
+    const { result } = renderHook(() =>
+      useBrowsePages(fetchPage, { source: 'subsonic', query: '' }),
+    );
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+    // When another server takes its place
+    await act(() => saveConnection('browse-pages-test', {}));
+
+    // Then the first page is asked for again
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[1]?.page.offset).toBe(0);
   });
 });

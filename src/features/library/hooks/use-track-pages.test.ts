@@ -257,24 +257,23 @@ describe('useTrackPages', () => {
     await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
   });
 
-  it('clears a pagination error and reloads the first page after retry', async () => {
+  it('keeps the songs when the next page fails and goes on from there', async () => {
     // Given the first local page is full and the next page request fails
     audioAssets = makeAssets(51);
     const { result } = renderHook(() => useTrackPages('local'));
     await waitFor(() => expect(result.current.hasMore).toBe(true));
     audioAssetsError = new Error('second page failed');
 
-    // When the next page fails and the user retries
+    // When the next page fails and is asked for again
     act(() => result.current.loadMore());
-    await waitFor(() => expect(result.current.error).toBe('Could not load tracks. Try again.'));
-    expect(result.current.isLoadingMore).toBe(false);
-    audioAssetsError = null;
-    act(() => result.current.retry());
-    await waitFor(() => expect(result.current.hasMore).toBe(true));
-
-    // Then the initial page is loaded again without the old error
+    await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
     expect(result.current.tracks).toHaveLength(50);
     expect(result.current.error).toBeNull();
+    audioAssetsError = null;
+    act(() => result.current.loadMore());
+
+    // Then the last page follows the songs that were there
+    await waitFor(() => expect(result.current.tracks).toHaveLength(51));
   });
 
   it('ignores a local page that resolves after the source changes', async () => {

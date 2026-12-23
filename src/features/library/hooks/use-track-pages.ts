@@ -13,6 +13,7 @@ import { fetchAudioAssets } from '@/lib/media-library';
 import { TRACK_PAGE_SIZE, type TrackPage } from '@/shared/remote-source/remote-source.contract';
 import type { Track } from '@/shared/types/track';
 import type { SortSelection } from '@/shared/types/track-sort';
+import { useConnectionRevision } from './use-connection-revision';
 import { type PageLoader, usePagedList } from './use-paged-list';
 
 const PAGE_LOAD_ERROR = 'Could not load tracks. Try again.';
@@ -53,11 +54,13 @@ export function useTrackPages(
   sortSelection?: SortSelection,
   query = '',
 ): UseTrackPages {
+  const revision = useConnectionRevision();
   const serverSort = activeSource === 'jellyfin' ? sortSelection : undefined;
   const serverSortType = serverSort?.sort;
   const serverSortDirection = serverSort?.direction;
   const normalizedQuery = query.trim();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another server of the same kind has other songs
   const load = useMemo((): PageLoader<Track> | null => {
     if (activeSource === null) return null;
     if (activeSource === 'local') return createLocalLoader(normalizedQuery.toLowerCase());
@@ -73,12 +76,12 @@ export function useTrackPages(
         ...(normalizedQuery ? { query: normalizedQuery } : {}),
         ...(sort ? { sort } : {}),
       });
-  }, [activeSource, normalizedQuery, serverSortDirection, serverSortType]);
+  }, [activeSource, normalizedQuery, revision, serverSortDirection, serverSortType]);
 
   const { items, ...pages } = usePagedList(load, {
     pageSize: TRACK_PAGE_SIZE,
     errorMessage: PAGE_LOAD_ERROR,
-    listKey: [activeSource, serverSortType, serverSortDirection].join(':'),
+    listKey: [activeSource, revision, serverSortType, serverSortDirection].join(':'),
   });
   return { tracks: items, ...pages };
 }

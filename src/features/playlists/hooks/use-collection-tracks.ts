@@ -4,6 +4,7 @@ import { sortTracks } from '@/features/home/sort.service';
 import { toTracks } from '@/features/library/library.service';
 import { getLocalFavoriteIds } from '@/features/playlists/device-collections.store';
 import type { PlaylistCollectionRoute } from '@/features/playlists/playlist.types';
+import { withoutPlaylistEntry } from '@/features/playlists/playlist-entries.service';
 import {
   fetchFavoriteTracks,
   fetchPlaylistTracks,
@@ -86,15 +87,19 @@ export function useCollectionTracks(
     query,
     sortSelection,
   });
+  // A playlist has an order of its own, until the listener asks for another.
+  const isSorted = kind === 'favorites' || hasSelectedSort;
+  const inOrder = useCallback(
+    (songs: readonly Track[]): readonly Track[] =>
+      isSorted ? sortTracks(songs, sortSelection) : songs,
+    [isSorted, sortSelection],
+  );
   const tracks = useMemo(
     () =>
       isSortedByServer
         ? pages.tracks
-        : sortTracks(
-            filterTracksByQuery(isPagedPlaylist ? pages.tracks : allTracks, query),
-            sortSelection,
-          ),
-    [allTracks, isPagedPlaylist, isSortedByServer, pages.tracks, query, sortSelection],
+        : inOrder(filterTracksByQuery(isPagedPlaylist ? pages.tracks : allTracks, query)),
+    [allTracks, inOrder, isPagedPlaylist, isSortedByServer, pages.tracks, query],
   );
 
   const load = useCallback((): void => {
@@ -131,6 +136,7 @@ export function useCollectionTracks(
     if (
       !pages.isLoadingMore &&
       !pages.error &&
+      !pages.hasLoadMoreFailed &&
       isPagedPlaylist &&
       (query.trim() || hasSelectedSort) &&
       pages.hasMore
@@ -140,6 +146,7 @@ export function useCollectionTracks(
     hasSelectedSort,
     isPagedPlaylist,
     pages.error,
+    pages.hasLoadMoreFailed,
     pages.hasMore,
     pages.isLoadingMore,
     pages.loadMore,
@@ -154,9 +161,9 @@ export function useCollectionTracks(
         return;
       }
       setAllTracks((current) =>
-        current.filter((track) =>
-          entryId === undefined ? track.id !== removed.id : track.playlistEntryId !== entryId,
-        ),
+        entryId === undefined
+          ? current.filter((track) => track.id !== removed.id)
+          : withoutPlaylistEntry(current, entryId),
       );
     },
     [isPaged, kind, pages.removeTrack],
