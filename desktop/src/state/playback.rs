@@ -137,6 +137,7 @@ impl State {
                 preferences.playback_mode_online = mode;
             }
         });
+        self.library.random.leave_mode();
         self.play(|player, _| player.set_mode(&origin, mode));
     }
 
@@ -175,6 +176,7 @@ impl State {
         for track in self.playback.player.take_heard_tracks() {
             self.report_play(&track);
         }
+        self.keep_shuffling();
         self.prepare_next();
         self.follow_system();
     }

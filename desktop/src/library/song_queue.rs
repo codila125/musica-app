@@ -9,8 +9,10 @@ use crate::state::State;
 use crate::ui::notice::Notice;
 use crate::ui::picture_files::Glyph;
 
-/// How many songs of a whole library play in a random order.
-const RANDOM_COUNT: usize = 50;
+/// How many songs of a whole library are lined up in a random order at once.
+pub const RANDOM_COUNT: usize = 50;
+/// How many are asked for, so enough of them were not heard lately.
+pub const RANDOM_CHOICE: usize = 200;
 
 /// Names a song on a page, so a press finds it even after the list has changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -124,8 +126,7 @@ impl State {
         }
         let origin = origin.clone();
         self.ask(
-            // One more, as the current song may be among them.
-            move || source.random_tracks(RANDOM_COUNT + 1),
+            move || source.random_tracks(RANDOM_CHOICE),
             move |state, loaded, tx| {
                 let loaded = loaded.map(|songs| state.without_current(songs));
                 state.play_randomly(&origin, loaded, tx);
@@ -138,8 +139,7 @@ impl State {
         if let Some(current) = self.playback.player().current_track() {
             songs.retain(|song| song.id != current.id);
         }
-        songs.truncate(RANDOM_COUNT);
-        songs
+        self.library.random.freshest(songs, RANDOM_COUNT)
     }
 
     /// The song that plays comes last, so another one starts.
@@ -215,7 +215,7 @@ mod tests {
     }
 
     #[test]
-    fn shuffles_every_song_but_the_one_that_plays() {
+    fn shuffles_every_song_and_keeps_the_one_that_plays_for_last() {
         // Given a song that plays
         let mut bench = a_bench(&["a", "b", "c"]);
         let song = SongReference::new(&SONGS, &track("a"));
@@ -225,11 +225,10 @@ mod tests {
         bench.state.press_shuffle(&SONGS, &mut Tx::default());
         bench.settle();
 
-        // Then another song plays, from a queue of the other ones
+        // Then another song plays, and the one that was heard comes after all the others
         assert_ne!(playing(&bench), Some("a"));
-        let mut queue = ids(bench.state.library.random.tracks(&SONGS).unwrap());
-        queue.sort_unstable();
-        assert_eq!(queue, ["b", "c"]);
+        let queue = ids(bench.state.library.random.tracks(&SONGS).unwrap());
+        assert_eq!((queue.len(), queue.last()), (3, Some(&"a")));
     }
 
     #[test]

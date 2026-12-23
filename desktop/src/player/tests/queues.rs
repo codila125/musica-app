@@ -51,13 +51,13 @@ fn plays_a_shuffled_round_after_the_last_song() {
     let offered = stage.next_uri();
 
     // When the engine moves on
-    stage.advanced("b");
+    stage.advanced("a");
 
     // Then the new round is under way and the last song can be stepped back to
-    assert_eq!(offered, stream("b"));
-    assert_eq!(ids(stage.player.queue()), ["c", "b", "a"]);
+    assert_eq!(offered, stream("a"));
+    assert_eq!(ids(stage.player.queue()), ["c", "a", "b"]);
     assert!(stage.player.has_previous());
-    assert_eq!(stage.next_uri(), stream("a"));
+    assert_eq!(stage.next_uri(), stream("b"));
 }
 
 #[test]

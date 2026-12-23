@@ -1,5 +1,6 @@
 //! "Shuffle play": a random batch of songs that stands in for the list a page shows.
 
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use super::QueueOrigin;
@@ -9,8 +10,29 @@ use crate::music::{SourceError, Track};
 /// [`Self::finish`], then registers and plays it like any other list.
 #[derive(Debug, Default)]
 pub struct RandomQueue {
-    batch: Option<(QueueOrigin, Vec<Track>)>,
+    batch: Option<Batch>,
     is_loading: bool,
+    /// The song that played when more songs were last asked for, so each asks only once.
+    asked_during: Option<String>,
+    /// When each song was last heard, counted in songs.
+    heard: HashMap<String, usize>,
+    last_heard: Option<String>,
+}
+
+/// What made songs of a whole library play in a random order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RandomReason {
+    /// The shuffle button of a page.
+    Button,
+    /// The shuffle mode, which ends when the listener leaves it.
+    Mode,
+}
+
+#[derive(Debug)]
+struct Batch {
+    origin: QueueOrigin,
+    tracks: Vec<Track>,
+    reason: RandomReason,
 }
 
 /// Why no random song started, in the words of the notice to show.
@@ -52,16 +74,68 @@ impl RandomQueue {
             .first()
             .cloned()
             .ok_or(RandomQueueFailure::NoOtherSongs)?;
-        self.batch = Some((origin, tracks));
+        self.replace(origin, tracks, RandomReason::Button);
         Ok(first)
+    }
+
+    /// Plays `tracks` in place of the page's own from here on.
+    pub fn replace(&mut self, origin: QueueOrigin, tracks: Vec<Track>, reason: RandomReason) {
+        self.batch = Some(Batch {
+            origin,
+            tracks,
+            reason,
+        });
+        self.asked_during = None;
+    }
+
+    /// Adds the songs the batch does not have yet.
+    pub fn extend(&mut self, tracks: Vec<Track>) {
+        if let Some(batch) = &mut self.batch {
+            batch.tracks.extend(tracks);
+        }
+    }
+
+    /// Remembers that a song plays, so shuffling again starts with others.
+    pub fn hear(&mut self, id: &str) {
+        if self.last_heard.as_deref() == Some(id) {
+            return;
+        }
+        self.last_heard = Some(id.to_owned());
+        let latest = self.heard.values().max().copied().unwrap_or_default();
+        self.heard.insert(id.to_owned(), latest + 1);
+    }
+
+    /// Picks up to `count` songs the batch does not hold: first those not heard yet, then those
+    /// heard longest ago.
+    pub fn choose(&self, mut found: Vec<Track>, count: usize) -> Vec<Track> {
+        let batch = self.batch.iter().flat_map(|batch| &batch.tracks);
+        let held: HashSet<&str> = batch.map(|track| track.id.as_str()).collect();
+        found.retain(|track| !held.contains(track.id.as_str()));
+        self.freshest(found, count)
+    }
+
+    /// Like [`Self::choose`], for a batch that starts over.
+    pub fn freshest(&self, mut found: Vec<Track>, count: usize) -> Vec<Track> {
+        found.sort_by_key(|track| self.heard.get(&track.id).copied().unwrap_or_default());
+        found.truncate(count);
+        found
+    }
+
+    /// Whether to ask for more songs while `playing_id` plays. True once for each song.
+    pub fn should_ask(&mut self, playing_id: &str) -> bool {
+        let is_new = self.asked_during.as_deref() != Some(playing_id);
+        if is_new {
+            self.asked_during = Some(playing_id.to_owned());
+        }
+        is_new
     }
 
     /// The songs to register instead of the page's own, while random play is on for `origin`.
     pub fn tracks(&self, origin: &QueueOrigin) -> Option<&[Track]> {
         self.batch
             .as_ref()
-            .filter(|(loaded_for, _)| loaded_for == origin)
-            .map(|(_, tracks)| tracks.as_slice())
+            .filter(|batch| batch.origin == *origin)
+            .map(|batch| batch.tracks.as_slice())
     }
 
     /// The batch on its way will not arrive, as another source is open.
@@ -76,6 +150,14 @@ impl RandomQueue {
     /// Ends random play, for when the listener picks a song from the list.
     pub fn clear(&mut self) {
         self.batch = None;
+        self.asked_during = None;
+    }
+
+    /// The listener changed the mode: ends random play that only the shuffle mode asked for.
+    pub fn leave_mode(&mut self) {
+        self.batch
+            .take_if(|batch| batch.reason == RandomReason::Mode);
+        self.asked_during = None;
     }
 }
 
@@ -176,5 +258,64 @@ mod tests {
 
         // Then the listener is told
         assert_eq!(failure.to_string(), "Couldn’t shuffle your songs");
+    }
+
+    #[test]
+    fn chooses_songs_that_were_not_heard_yet() {
+        // Given two songs that were heard, b after a
+        let mut random = RandomQueue::default();
+        random.hear("a");
+        random.hear("b");
+
+        // When three of four songs are chosen
+        let chosen = random.freshest(tracks(&["b", "a", "c", "d"]), 3);
+
+        // Then the new ones come first, and then the one heard longest ago
+        assert_eq!(ids(&chosen), ["c", "d", "a"]);
+    }
+
+    #[test]
+    fn moves_a_song_that_is_heard_again_to_the_end() {
+        // Given a song that was heard before and after another
+        let mut random = RandomQueue::default();
+        random.hear("a");
+        random.hear("b");
+        random.hear("a");
+
+        // When both are found again
+        let chosen = random.freshest(tracks(&["a", "b"]), 2);
+
+        // Then the one heard longest ago comes first
+        assert_eq!(ids(&chosen), ["b", "a"]);
+    }
+
+    #[test]
+    fn adds_only_songs_the_batch_does_not_hold() {
+        // Given a batch of two songs
+        let mut random = playing_randomly();
+
+        // When one of them is found again with a new one
+        let chosen = random.choose(tracks(&["second", "third"]), 50);
+        random.extend(chosen);
+
+        // Then only the new one joins
+        let batch = random.tracks(&JELLYFIN).unwrap();
+        assert_eq!(ids(batch), ["first", "second", "third"]);
+    }
+
+    #[test]
+    fn leaves_a_batch_of_the_shuffle_button_alone_when_the_mode_changes() {
+        // Given one batch from the button and one from the mode
+        let mut by_button = playing_randomly();
+        let mut by_mode = RandomQueue::default();
+        by_mode.replace(JELLYFIN, tracks(&["a"]), RandomReason::Mode);
+
+        // When the mode changes
+        by_button.leave_mode();
+        by_mode.leave_mode();
+
+        // Then only the one from the mode ends
+        assert!(by_button.tracks(&JELLYFIN).is_some());
+        assert_eq!(by_mode.tracks(&JELLYFIN), None);
     }
 }

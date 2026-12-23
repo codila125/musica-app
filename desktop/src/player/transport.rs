@@ -78,7 +78,12 @@ impl Player {
             return;
         }
         if let Some(queue) = self.queues.get_mut(origin) {
-            queue.take_waiting(&mut self.parts.pick_index);
+            let playing = self
+                .current
+                .as_ref()
+                .filter(|current| current.origin == *origin);
+            let playing_id = playing.map(|current| current.track.id.as_str());
+            queue.start_from(&track.id, playing_id, &mut self.parts.pick_index);
         }
         self.current = Some(Current::new(Arc::new(track.clone()), origin.clone()));
         self.load(0.0, PlaybackStart::Playing, now);

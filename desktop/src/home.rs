@@ -35,6 +35,11 @@ impl Home {
     pub fn songs(&self) -> &[Track] {
         self.songs.items()
     }
+
+    /// Whether the songs that are loaded are only some of those there are.
+    pub const fn has_more_songs(&self) -> bool {
+        self.songs.has_more()
+    }
 }
 
 pub const fn list_key(view: LibraryView) -> &'static str {

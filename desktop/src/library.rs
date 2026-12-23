@@ -5,6 +5,7 @@ mod browse_row;
 mod collection_hero;
 #[cfg(debug_assertions)]
 pub mod demo;
+mod endless_shuffle;
 mod finding;
 mod hero;
 mod hero_words;

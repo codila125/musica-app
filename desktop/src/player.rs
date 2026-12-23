@@ -417,11 +417,13 @@ impl Player {
             self.session.waiting = None;
             return;
         };
-        let queue = self.queues.get(&session.origin);
-        let Some(track) = queue.and_then(|queue| queue.find(&session.track_id)) else {
+        let queue = self.queues.get_mut(&session.origin);
+        let found = queue.and_then(|queue| Some((queue.find(&session.track_id)?, queue)));
+        let Some((track, queue)) = found else {
             self.session.waiting = Some(session);
             return;
         };
+        queue.start_from(&track.id, None, &mut self.parts.pick_index);
         let origin = session.origin.clone();
         let seconds = session.position_seconds;
         self.session.restored(session);

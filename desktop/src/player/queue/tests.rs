@@ -93,9 +93,9 @@ fn follows_the_last_track_with_a_shuffled_round_of_the_others() {
     // When playback steps off it
     let next = queue.advance("c", &mut pick_first());
 
-    // Then the others follow in the shuffled order, and the last track can be stepped back to
-    assert_eq!(id_of(next).as_deref(), Some("b"));
-    assert_eq!(ids(queue.order()), ["c", "b", "a"]);
+    // Then the others follow, the one heard longest ago first, and the last one is still behind
+    assert_eq!(id_of(next).as_deref(), Some("a"));
+    assert_eq!(ids(queue.order()), ["c", "a", "b"]);
 }
 
 #[test]
@@ -318,9 +318,78 @@ fn keeps_playing_the_old_list_when_a_search_hides_the_song() {
     // When a search leaves only c on the page
     queue.update(shared(&["c"]), Some("a"), &mut pick_last());
     let during_search = ids(queue.upcoming("a")).join("");
-    queue.take_waiting(&mut pick_last());
+    queue.start_from("c", Some("a"), &mut pick_last());
 
     // Then the old list plays on until a found song is picked
     assert_eq!(during_search, "bc");
     assert_eq!(ids(queue.order()), ["c"]);
+}
+
+#[test]
+fn keeps_songs_that_were_just_heard_for_the_end_of_a_new_round() {
+    // Given a queue of six songs on its last one
+    let mut queue = queue(&["a", "b", "c", "d", "e", "f"]);
+
+    // When a new round follows with luck that reorders it
+    queue.advance("f", &mut pick_first());
+
+    // Then the first songs of the last round come before its later ones
+    assert_eq!(ids(queue.order()), ["f", "b", "c", "a", "e", "d"]);
+}
+
+#[test]
+fn plays_every_song_after_the_one_that_plays_when_shuffle_turns_on() {
+    // Given a queue with its last song playing
+    let mut queue = queue(&["a", "b", "c", "d"]);
+
+    // When shuffle turns on, with luck that keeps the order
+    queue.set_mode(PlaybackMode::Shuffle, Some("d"), &mut pick_last());
+
+    // Then all the others are still to come
+    assert_eq!(ids(queue.upcoming("d")), ["a", "b", "c"]);
+}
+
+#[test]
+fn plays_every_other_song_after_the_one_picked_in_a_shuffled_queue() {
+    // Given a shuffled queue nothing plays from yet
+    let mut queue = Queue::new(
+        shared(&["a", "b", "c", "d"]),
+        PlaybackMode::Shuffle,
+        &mut pick_last(),
+    );
+
+    // When its last song is picked
+    queue.start_from("d", None, &mut pick_last());
+
+    // Then all the others are still to come
+    assert_eq!(ids(queue.upcoming("d")), ["a", "b", "c"]);
+}
+
+#[test]
+fn skips_no_song_when_another_is_picked_in_a_shuffled_queue() {
+    // Given a shuffled queue on its second song
+    let mut queue = Queue::new(
+        shared(&["a", "b", "c", "d"]),
+        PlaybackMode::Shuffle,
+        &mut pick_last(),
+    );
+
+    // When its last song is picked
+    queue.start_from("d", Some("b"), &mut pick_last());
+
+    // Then the song between them still follows, and those heard stay behind
+    assert_eq!(ids(queue.order()), ["a", "b", "d", "c"]);
+}
+
+#[test]
+fn keeps_songs_of_other_pages_when_the_page_has_a_new_list() {
+    // Given a queue with a song from another page lined up
+    let mut queue = queue(&["a", "b", "c"]);
+    queue.play_next("a", song("x"));
+
+    // When the page sorts its songs the other way
+    queue.update(shared(&["c", "a", "b"]), Some("a"), &mut pick_last());
+
+    // Then that song still follows the playing one
+    assert_eq!(ids(queue.order()), ["c", "a", "x", "b"]);
 }

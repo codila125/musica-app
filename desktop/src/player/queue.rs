@@ -84,7 +84,12 @@ impl Queue {
             self.append_page(tracks, pick);
             return;
         }
-        *self = Self::new(tracks, self.mode, pick);
+        let mut fresh = Self::new(tracks, self.mode, pick);
+        if let Some(playing) = playing_id.and_then(|id| find(&self.order, id)) {
+            fresh.lead_with(&playing);
+            self.keep_guests(&mut fresh.order, &playing.id);
+        }
+        *self = fresh;
     }
 
     /// Another page of the same list was loaded: what is lined up already stays as it is.
@@ -103,10 +108,27 @@ impl Queue {
         self.round = None;
     }
 
-    /// The listener picked a song from the page, so the page's newest list plays from here on.
-    pub fn take_waiting(&mut self, pick: &mut PickIndex) {
+    /// The listener picked `id` from the page, so the page's newest list plays from here on. In a
+    /// shuffled order it comes right after `playing_id`, so no other song is skipped.
+    pub fn start_from(&mut self, id: &str, playing_id: Option<&str>, pick: &mut PickIndex) {
         if let Some(tracks) = self.waiting.take() {
             *self = Self::new(tracks, self.mode, pick);
+        }
+        let Some(track) = self.find(id) else {
+            return;
+        };
+        match playing_id.filter(|playing| self.position(playing).is_some()) {
+            Some(playing) if self.mode == PlaybackMode::Shuffle => self.play_next(playing, track),
+            _ => self.lead_with(&track),
+        }
+    }
+
+    /// Starts a shuffled order with `track`, so every other song plays before one comes again.
+    fn lead_with(&mut self, track: &Arc<Track>) {
+        if self.mode == PlaybackMode::Shuffle {
+            let mut order = without(&self.order, &track.id);
+            order.insert(0, Arc::clone(track));
+            self.set_order(order);
         }
     }
 
@@ -115,19 +137,25 @@ impl Queue {
         if mode == self.mode {
             return;
         }
-        self.mode = mode;
-        let mut order = ordered(&self.tracks, mode, pick);
-        if let Some(playing) = playing_id.and_then(|id| self.position(id)) {
-            self.keep_guests(&mut order, playing);
+        let waiting = self.waiting.take();
+        let mut fresh = Self::new(self.tracks.clone(), mode, pick);
+        if let Some(playing) = playing_id.and_then(|id| find(&self.order, id)) {
+            fresh.lead_with(&playing);
+            self.keep_guests(&mut fresh.order, &playing.id);
         }
-        self.set_order(order);
+        *self = Self { waiting, ..fresh };
     }
 
     /// Puts the songs that are not the page's own into `order`: the playing one behind the song
     /// it followed, and those still to come right behind the playing one.
-    fn keep_guests(&self, order: &mut Tracks, playing: usize) {
+    fn keep_guests(&self, order: &mut Tracks, playing_id: &str) {
         let place = |order: &Tracks, id: &str| order.iter().position(|track| track.id == id);
-        let is_guest = |track: &&Arc<Track>| !has(&self.tracks, &track.id);
+        let known: HashSet<String> = order.iter().map(|track| track.id.clone()).collect();
+        let is_guest =
+            |track: &&Arc<Track>| !has(&self.tracks, &track.id) && !known.contains(&track.id);
+        let Some(playing) = self.position(playing_id) else {
+            return;
+        };
         let Some(current) = self.order.get(playing) else {
             return;
         };
@@ -176,13 +204,24 @@ impl Queue {
         if !self.is_last(current_id) {
             return self.upcoming(current_id).first().map(Arc::clone);
         }
-        let tracks = &self.tracks;
-        let round = self.round.get_or_insert_with(|| {
-            let mut round = without(tracks, current_id);
-            shuffle(&mut round, pick);
-            round
-        });
-        round.first().map(Arc::clone)
+        if self.round.is_none() {
+            self.round = Some(self.draw_round(current_id, pick));
+        }
+        self.round.as_ref()?.first().map(Arc::clone)
+    }
+
+    /// Every song but the current one. Those of the later half were heard just now, so they wait
+    /// until the others have played.
+    fn draw_round(&self, current_id: &str, pick: &mut PickIndex) -> Tracks {
+        let later = self.order.iter().skip(self.order.len() / 2);
+        let just_heard: HashSet<&str> = later.map(|track| track.id.as_str()).collect();
+        let others = without(&self.tracks, current_id).into_iter();
+        let (mut last, mut round): (Tracks, Tracks) =
+            others.partition(|track| just_heard.contains(track.id.as_str()));
+        shuffle(&mut round, pick);
+        shuffle(&mut last, pick);
+        round.append(&mut last);
+        round
     }
 
     /// Playback steps forward off `current_id`: off the last track, the new round takes over.
