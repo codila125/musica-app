@@ -1,34 +1,75 @@
-import { describe, expect, it } from 'bun:test';
-import { render, screen } from '@testing-library/react';
+import { afterAll, afterEach, beforeEach, describe, expect, it, jest } from 'bun:test';
+import { act, render, renderHook, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
+import type { Animated } from 'react-native';
 
-import { AmbientMotionScope, inSteps, useIsAmbientMotionSeen } from './ambient-motion';
+import { spyOnAppState } from '@/shared/hooks/app-state.test-support';
+
+import { AmbientMotionScope, useAmbientLoop, useIsAmbientMotionSeen } from './ambient-motion';
+
+const { changeState, restore } = spyOnAppState();
+afterAll(restore);
 
 function Probe(): ReactElement {
   return <span>{useIsAmbientMotionSeen() ? 'moving' : 'still'}</span>;
 }
 
-describe('inSteps', () => {
-  it('moves a third as often as the screen could, so fewer frames are drawn', () => {
-    // Given a second of steady movement
+/** Where a loop has moved to after each of these waits, or null while it has not moved. */
+function placesAfter(
+  loop: { readonly current: Animated.Value },
+  waitsMs: readonly number[],
+): readonly (number | null)[] {
+  let place: number | null = null;
+  const listener = loop.current.addListener(({ value }) => {
+    place = value;
+  });
+  const places = waitsMs.map((waitMs) => {
+    act(() => jest.advanceTimersByTime(waitMs));
+    return place;
+  });
+  loop.current.removeListener(listener);
+  return places;
+}
 
-    // When it is looked at before and after three frames have passed
-    const move = inSteps(1000);
-    const places = [500, 540, 551].map((elapsedMs) => move(elapsedMs / 1000));
+describe('useAmbientLoop', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
 
-    // Then the first two are the same picture and the third has moved on
-    expect(places[0]).toBe(places[1]);
-    expect(places[2]).toBeGreaterThan(places[1] ?? 1);
+  it('moves ten times a second, so most frames draw nothing', () => {
+    // Given a loop of one second
+    const { result } = renderHook(() => useAmbientLoop(true, 1000));
+
+    // When it is looked at within a step, after it, and after a whole second
+    const places = placesAfter(result, [90, 20, 800]);
+
+    // Then it only moved at the steps
+    expect(places).toEqual([null, expect.closeTo(0.1), expect.closeTo(0.9)]);
   });
 
-  it('starts at the start and ends at the end', () => {
-    // Given a second of steady movement
+  it('starts over at the end', () => {
+    // Given a loop of one second
+    const { result } = renderHook(() => useAmbientLoop(true, 1000));
 
-    // When its first and last moments are looked at
-    const move = inSteps(1000);
+    // When a little more than a second passes
+    const [place] = placesAfter(result, [1110]);
 
-    // Then nothing is left out
-    expect([move(0), move(1)]).toEqual([0, 1]);
+    // Then it is near its start again
+    expect(place).toBeCloseTo(0.1);
+  });
+
+  it('stays where it is while the app is in the background', () => {
+    // Given a loop that has moved
+    const { result } = renderHook(() => useAmbientLoop(true, 1000));
+    const [before] = placesAfter(result, [110]);
+
+    // When the app goes to the background for a while
+    act(() => changeState('background'));
+    const [hidden] = placesAfter(result, [500]);
+
+    // Then it has not moved, and does again once the app is back
+    act(() => changeState('active'));
+    const [after] = placesAfter(result, [110]);
+    expect([before, hidden, after]).toEqual([expect.closeTo(0.1), null, expect.closeTo(0.2)]);
   });
 });
 

@@ -8,6 +8,8 @@ import { useLibraryTrackActions } from '@/features/library/hooks/use-library-tra
 import type { TrackMenuAction } from '@/features/offline/components/track-menu-entries';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
+import type { QueueSupply } from '@/features/player/hooks/use-queue-supply';
+import { useRowPress } from '@/features/player/hooks/use-row-press';
 import { IconButton } from '@/shared/components/IconButton';
 import { ListMessage } from '@/shared/components/ListMessage';
 import { LoadingRows } from '@/shared/components/LoadingRows';
@@ -26,6 +28,7 @@ import { sampleRandom } from '@/shared/utils/sample-random';
 
 import { CollectionHero, HERO_OVERLAP } from './components/CollectionHero';
 import { useCollectionTracks } from './hooks/use-collection-tracks';
+import { useEntryRemoval } from './hooks/use-entry-removal';
 import type { PlaylistCollectionRoute } from './playlist.types';
 
 /** Narrower phones have no room for the song count beside the buttons. */
@@ -70,16 +73,23 @@ export function PlaylistCollectionScreen({
   const sourceKey =
     playlistId === null ? `favorites:${source ?? 'none'}` : `playlist:${source}:${playlistId}`;
   const randomQueue = useRandomQueue(sourceKey, loadRandomTracks);
-  const controls = usePlayerControls(randomQueue.tracks ?? songs.tracks, sourceKey, isFocused);
+  const supply = useMemo<QueueSupply>(
+    () => ({
+      loadMore: songs.hasMore ? songs.loadMore : null,
+      drawRandom: songs.hasMore ? () => loadRandomTracks(null) : null,
+    }),
+    [loadRandomTracks, songs.hasMore, songs.loadMore],
+  );
+  const controls = usePlayerControls(randomQueue.tracks ?? songs.tracks, sourceKey, {
+    isFocused,
+    isRandom: randomQueue.tracks !== null,
+    isPassing: search.query.length > 0 || songs.isLoading,
+    hasMore: songs.hasMore,
+    supply,
+  });
   const { currentTrack, isPlaying, toggleCurrentTrack, toggleTrack } = controls;
   const isCurrentHere = songs.tracks.some(({ id }) => id === currentTrack?.id);
-  const handlePressTrack = useCallback(
-    (track: Track): void => {
-      randomQueue.clear();
-      toggleTrack(track);
-    },
-    [randomQueue.clear, toggleTrack],
-  );
+  const handlePressTrack = useRowPress(controls, randomQueue.clear);
   const handlePressPlay = (): void => {
     if (isCurrentHere) {
       toggleCurrentTrack();
@@ -89,20 +99,23 @@ export function PlaylistCollectionScreen({
     if (firstTrack !== undefined) handlePressTrack(firstTrack);
   };
 
+  const removeEntry = useEntryRemoval(source === 'subsonic');
   const removeTrack = useCallback(
     (track: Track): void => {
       const removeFromServer = (): Promise<boolean> => {
         if (playlistId === null) return collections.setFavorite(track.id, false);
         return track.playlistEntryId === undefined
           ? Promise.resolve(false)
-          : collections.removeTrack(playlistId, track.playlistEntryId);
+          : removeEntry(track.playlistEntryId, (entryId) =>
+              collections.removeTrack(playlistId, entryId),
+            );
       };
       void removeFromServer().then((isRemoved) => {
         if (isRemoved) dropTrack(track);
         else showNotice({ glyph: 'error', title: 'Couldn’t remove this song' });
       });
     },
-    [collections.removeTrack, collections.setFavorite, dropTrack, playlistId],
+    [collections.removeTrack, collections.setFavorite, dropTrack, playlistId, removeEntry],
   );
   const removeActions = useMemo<readonly TrackMenuAction[]>(
     () => [
@@ -169,7 +182,7 @@ export function PlaylistCollectionScreen({
       onPressPlay={handlePressPlay}
     >
       <SortControl
-        selection={sortSelection}
+        selection={isFavorites || hasSelectedSort ? sortSelection : null}
         onSelect={(selection) => {
           setHasSelectedSort(true);
           setSortSelection(selection);

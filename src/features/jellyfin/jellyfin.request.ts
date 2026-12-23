@@ -1,4 +1,4 @@
-import { RemoteSourceMessage } from '@/shared/remote-source/messages';
+import { failedResponseMessage, RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
 
@@ -31,7 +31,7 @@ export async function requestJellyfin<T>(
       },
     );
     if (!response.ok) {
-      return { ok: false, error: RemoteSourceMessage.invalidSession };
+      return { ok: false, error: failedResponseMessage(response) };
     }
     return request.parse(await readJson(response));
   } catch {

@@ -115,4 +115,18 @@ describe('useBrowsePlayer', () => {
     // Then the queue follows the list again
     expect(queue).toBe(TRACKS);
   });
+
+  it('keeps the shuffled queue when the playing song is pressed to pause it', async () => {
+    // Given the shuffled songs of the page with b playing
+    playing = { currentTrack: makeTrack({ id: 'b' }), isPlaying: true };
+    const player = await renderPlayer();
+    await actAsync(() => player.current.playShuffled());
+    const shuffled = queue;
+
+    // When its row is pressed
+    await actAsync(() => player.current.rowHandlers.onTrackPress(makeTrack({ id: 'b' })));
+
+    // Then the queue stays as it was shuffled
+    expect(queue).toBe(shuffled);
+  });
 });

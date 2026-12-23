@@ -2,10 +2,8 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   continueQueue,
-  createRoundDrawer,
-  extendWithRounds,
   hasNextTrack,
-  moveTrackNext,
+  insertTrackNext,
   moveTrackToIndex,
   moveUpcomingTrack,
   nextRoundTracks,
@@ -98,13 +96,13 @@ describe('splitQueueAt', () => {
   });
 });
 
-describe('moveTrackNext', () => {
+describe('insertTrackNext', () => {
   it('moves a selected track directly after the current track', () => {
     // Given a queue with the first track playing
     const queue = makeQueue(['a', 'b', 'c', 'd']);
 
     // When track d is marked to play next
-    const nextQueue = moveTrackNext(queue, 'a', 'd');
+    const nextQueue = insertTrackNext(queue, 'a', makeTrack('d'));
 
     // Then the selected track follows the current track and the rest keep their order
     expect(nextQueue.map((track) => track.id)).toEqual(['a', 'd', 'b', 'c']);
@@ -115,7 +113,7 @@ describe('moveTrackNext', () => {
     const queue = makeQueue(['a', 'b', 'c']);
 
     // When another track is marked to play next
-    const nextQueue = moveTrackNext(queue, 'gone', 'c');
+    const nextQueue = insertTrackNext(queue, 'gone', makeTrack('c'));
 
     // Then the queue remains unchanged
     expect(nextQueue).toBe(queue);
@@ -126,7 +124,7 @@ describe('moveTrackNext', () => {
     const queue = makeQueue(['a', 'b', 'c']);
 
     // When the selected track is marked to play next
-    const nextQueue = moveTrackNext(queue, 'a', 'b');
+    const nextQueue = insertTrackNext(queue, 'a', makeTrack('b'));
 
     // Then the original queue is reused
     expect(nextQueue).toBe(queue);
@@ -137,10 +135,23 @@ describe('moveTrackNext', () => {
     const queue = makeQueue(['a', 'b', 'c', 'd']);
 
     // When track a is marked to play next
-    const nextQueue = moveTrackNext(queue, 'c', 'a');
+    const nextQueue = insertTrackNext(queue, 'c', makeTrack('a'));
 
     // Then track a follows the current track and b and d retain their order
     expect(nextQueue.map((track) => track.id)).toEqual(['b', 'c', 'a', 'd']);
+  });
+});
+
+describe('insertTrackNext with a song from elsewhere', () => {
+  it('lines up a song that is not in the queue', () => {
+    // Given a queue with its first song playing
+    const queue = makeQueue(['a', 'b']);
+
+    // When a song from another list is to play next
+    const nextQueue = insertTrackNext(queue, 'a', makeTrack('guest'));
+
+    // Then it comes right after the current one
+    expect(nextQueue.map((track) => track.id)).toEqual(['a', 'guest', 'b']);
   });
 });
 
@@ -252,6 +263,29 @@ describe('continueQueue', () => {
 
     // Then the new round follows the shuffled order
     expect(nextQueue.map((track) => track.id)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('starts the new round with the songs heard longest ago', () => {
+    // Given a queue of five songs with its last one playing
+    const queue = makeQueue(['a', 'b', 'c', 'd', 'e']);
+
+    // When the queue is continued with a random source that swaps tracks
+    const nextQueue = continueQueue(queue, queue, { currentTrackId: 'e', random: () => 0 });
+
+    // Then the songs heard just now come last, though mixed
+    expect(nextQueue.map((track) => track.id)).toEqual(['e', 'b', 'a', 'd', 'c']);
+  });
+
+  it('keeps songs that were added to the queue from elsewhere in the next round', () => {
+    // Given a queue with more songs than its page listed
+    const queue = makeQueue(['a', 'drawn', 'b']);
+    const tracks = makeQueue(['a', 'b']);
+
+    // When the queue is continued
+    const nextQueue = continueQueue(queue, tracks, { currentTrackId: 'b', random: keepOrder });
+
+    // Then they play again too
+    expect(nextQueue.map((track) => track.id)).toEqual(['b', 'a', 'drawn']);
   });
 
   it('keeps the queue while upcoming tracks remain', () => {
@@ -382,87 +416,5 @@ describe('tracksMatch', () => {
 
     // Then they do not match
     expect(isMatch).toBe(false);
-  });
-});
-
-describe('createRoundDrawer', () => {
-  // A random source that makes the Fisher-Yates shuffle keep the original order.
-  const keepOrder = (): number => 0.99;
-
-  it('continues a queue with a round of the other source tracks from its last track', () => {
-    // Given a queue of three source tracks
-    const tracks = makeQueue(['a', 'b', 'c']);
-    const drawRound = createRoundDrawer(keepOrder);
-
-    // When the round after it is drawn
-    const round = drawRound(tracks, tracks);
-
-    // Then it starts at the last track and plays every other source track
-    expect(round.map((track) => track.id)).toEqual(['c', 'a', 'b']);
-  });
-
-  it('draws each round once per queue order', () => {
-    // Given a round already drawn after a queue
-    const tracks = makeQueue(['a', 'b', 'c']);
-    const drawRound = createRoundDrawer();
-    const drawn = drawRound(tracks, tracks);
-
-    // When the round after the same queue is asked for again
-    const again = drawRound(tracks, tracks);
-
-    // Then the same round is returned
-    expect(again).toBe(drawn);
-  });
-
-  it('returns the queue itself when no other source track can follow', () => {
-    // Given a single-track source
-    const tracks = makeQueue(['a']);
-    const drawRound = createRoundDrawer(keepOrder);
-
-    // When the round after it is drawn
-    const round = drawRound(tracks, tracks);
-
-    // Then no round follows
-    expect(round).toBe(tracks);
-  });
-});
-
-describe('extendWithRounds', () => {
-  const keepOrder = (): number => 0.99;
-
-  it('appends rounds drawn one after another until the queue reaches the length', () => {
-    // Given a two-track queue
-    const tracks = makeQueue(['a', 'b']);
-    const drawRound = createRoundDrawer(keepOrder);
-
-    // When it is extended to five tracks
-    const extended = extendWithRounds(tracks, 5, (basis) => drawRound(basis, tracks));
-
-    // Then each following round continues from the end of the one before
-    expect(extended.map((track) => track.id)).toEqual(['a', 'b', 'a', 'b', 'a']);
-  });
-
-  it('stops when no round follows', () => {
-    // Given a single-track queue
-    const tracks = makeQueue(['a']);
-    const drawRound = createRoundDrawer(keepOrder);
-
-    // When it is extended to five tracks
-    const extended = extendWithRounds(tracks, 5, (basis) => drawRound(basis, tracks));
-
-    // Then only the queue itself remains
-    expect(extended).toBe(tracks);
-  });
-
-  it('keeps a queue that already reaches the length', () => {
-    // Given a three-track queue
-    const tracks = makeQueue(['a', 'b', 'c']);
-    const drawRound = createRoundDrawer(keepOrder);
-
-    // When it is extended to two tracks
-    const extended = extendWithRounds(tracks, 2, (basis) => drawRound(basis, tracks));
-
-    // Then the queue is reused
-    expect(extended).toBe(tracks);
   });
 });

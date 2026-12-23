@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { showNotice } from '@/shared/overlays/notice.store';
+
 type PageRequest = {
   readonly offset: number;
   readonly limit: number;
@@ -22,7 +24,10 @@ export type PagedList<T> = {
   readonly isLoading: boolean;
   readonly isLoadingMore: boolean;
   readonly hasMore: boolean;
+  /** Why the first page is missing. */
   readonly error: string | null;
+  /** Whether the last `loadMore` failed. The songs before it stay, and it can be asked again. */
+  readonly hasLoadMoreFailed: boolean;
   readonly retry: () => void;
   readonly loadMore: () => void;
   /** Drops the loaded items that match, keeping the next page aligned with the server. */
@@ -42,6 +47,7 @@ export function usePagedList<T>(
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasLoadMoreFailed, setHasLoadMoreFailed] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
   const controllerRef = useRef<AbortController | null>(null);
@@ -77,8 +83,13 @@ export function usePagedList<T>(
         (loadError: unknown) => {
           if (loadSequenceRef.current !== sequence || controller.signal.aborted) return;
           console.warn('Page load failed', loadError);
-          if (offsetRef.current === 0) commitItems([]);
-          setError(typeof errorMessage === 'function' ? errorMessage(loadError) : errorMessage);
+          if (offsetRef.current === 0) {
+            commitItems([]);
+            setError(typeof errorMessage === 'function' ? errorMessage(loadError) : errorMessage);
+          } else {
+            setHasLoadMoreFailed(true);
+            showNotice({ glyph: 'error', title: 'Couldn’t load more. Scroll to try again.' });
+          }
           finish();
         },
       );
@@ -97,6 +108,7 @@ export function usePagedList<T>(
     shownKeyRef.current = load === null ? undefined : listKey;
     if (!isSameList) commitItems([]);
     setError(null);
+    setHasLoadMoreFailed(false);
     setHasMore(false);
     setIsLoadingMore(false);
     setIsLoading(load !== null);
@@ -110,6 +122,7 @@ export function usePagedList<T>(
   const loadMore = useCallback((): void => {
     if (loadingRef.current || !hasMore || load === null) return;
     setIsLoadingMore(true);
+    setHasLoadMoreFailed(false);
     fetchPage(loadSequenceRef.current, (page) => commitItems([...itemsRef.current, ...page]));
   }, [commitItems, fetchPage, hasMore, load]);
 
@@ -126,5 +139,15 @@ export function usePagedList<T>(
     [commitItems],
   );
 
-  return { items, isLoading, isLoadingMore, hasMore, error, retry, loadMore, removeItems };
+  return {
+    items,
+    isLoading,
+    isLoadingMore,
+    hasMore,
+    error,
+    hasLoadMoreFailed,
+    retry,
+    loadMore,
+    removeItems,
+  };
 }

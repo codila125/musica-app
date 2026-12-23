@@ -60,6 +60,14 @@ async function loadCollectionData(
   return { playlists, favoriteIds };
 }
 
+function withFavorite(
+  ids: readonly string[],
+  trackId: string,
+  isFavorite: boolean,
+): readonly string[] {
+  return isFavorite ? [...new Set([...ids, trackId])] : ids.filter((id) => id !== trackId);
+}
+
 export function usePlaylistCollections(
   source: MusicSource | null,
   isFocused = true,
@@ -73,6 +81,8 @@ export function usePlaylistCollections(
   const [error, setError] = useState<string | null>(null);
   const loadTokenRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
+  // Hearts pressed while the ids load, which the answer may not know about yet.
+  const changedFavoritesRef = useRef<ReadonlyMap<string, boolean>>(new Map());
 
   const refresh = useCallback(
     (refreshOptions: UsePlaylistCollectionsOptions = {}): void => {
@@ -85,6 +95,7 @@ export function usePlaylistCollections(
       const loadFavoriteIds = refreshOptions.includeFavoriteIds ?? includeFavoriteIds;
       if (loadPlaylists) setPlaylists([]);
       if (loadFavoriteIds) {
+        changedFavoritesRef.current = new Map();
         setFavoriteIds(source === 'local' ? getLocalFavoriteIds() : []);
       }
       setError(null);
@@ -100,7 +111,13 @@ export function usePlaylistCollections(
         .then((data) => {
           if (loadTokenRef.current !== loadToken) return;
           if (loadPlaylists) setPlaylists(data.playlists);
-          if (loadFavoriteIds) setFavoriteIds(data.favoriteIds);
+          if (!loadFavoriteIds) return;
+          setFavoriteIds(
+            [...changedFavoritesRef.current].reduce(
+              (ids, [trackId, isFavorite]) => withFavorite(ids, trackId, isFavorite),
+              data.favoriteIds,
+            ),
+          );
         })
         .catch((loadError: unknown) => {
           if (loadTokenRef.current === loadToken) setError(errorMessage(loadError));
@@ -206,9 +223,8 @@ export function usePlaylistCollections(
         } else {
           return false;
         }
-        setFavoriteIds((current) =>
-          isFavorite ? [...new Set([...current, trackId])] : current.filter((id) => id !== trackId),
-        );
+        changedFavoritesRef.current = new Map(changedFavoritesRef.current).set(trackId, isFavorite);
+        setFavoriteIds((current) => withFavorite(current, trackId, isFavorite));
         setError(null);
         return true;
       } catch (mutationError) {

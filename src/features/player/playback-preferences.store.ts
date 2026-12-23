@@ -5,6 +5,10 @@ import type { PlaybackMode } from './player.service';
 
 export type PlaybackPreferenceScope = 'online' | 'offline';
 
+export function playbackScopeOf(sourceKey: string | null): PlaybackPreferenceScope {
+  return sourceKey === 'offline' ? 'offline' : 'online';
+}
+
 export const DEFAULT_SORT_SELECTION: SortSelection = {
   sort: TrackSort.Alphabetical,
   direction: SortDirection.Ascending,

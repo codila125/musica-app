@@ -82,6 +82,19 @@ describe('cacheTrack', () => {
     expect(partialWasKept).toBe(true);
   });
 
+  it('does not keep an error the server sent in place of the song', async () => {
+    // Given a Subsonic server that refuses the song with HTTP 200
+    trackCacheTestState.downloadedText = '{"subsonic-response":{"status":"failed"}}';
+    const track: Track = { ...TRACK, id: 'refused' };
+
+    // When the song is cached
+    const uri = await cacheTrack(track);
+
+    // Then it counts as failed, so it is streamed and tried again
+    expect(uri).toBeNull();
+    expect(cachedUri(track)).toBeNull();
+  });
+
   it('returns null and removes the partial file when a download fails', async () => {
     // Given a network download that fails after creating its partial file
     resetFileSystem();
@@ -260,7 +273,7 @@ describe('track cache management', () => {
   it('ignores malformed entries in the downloaded-track manifest', () => {
     // Given a manifest containing entries that are not valid track records
     resetFileSystem();
-    new FakeFile('file:///documents/downloads.json').write(
+    new FakeFile('file:///documents/downloads.json').writeSync(
       JSON.stringify([null, {}, { ...TRACK, durationMs: 'unknown' }]),
     );
 
@@ -275,7 +288,7 @@ describe('track cache management', () => {
     // Given a downloaded track whose manifest entry carries a malformed gain
     resetFileSystem();
     await downloadTrack(TRACK);
-    new FakeFile('file:///documents/downloads.json').write(
+    new FakeFile('file:///documents/downloads.json').writeSync(
       JSON.stringify([{ ...getDownloadedTracks()[0], gainDb: 'loud' }]),
     );
 
@@ -290,7 +303,7 @@ describe('track cache management', () => {
   it('recovers with an empty list when the downloaded-track manifest is corrupt', () => {
     // Given the manifest contains invalid JSON
     resetFileSystem();
-    new FakeFile('file:///documents/downloads.json').write('{invalid');
+    new FakeFile('file:///documents/downloads.json').writeSync('{invalid');
     const warning = spyOn(console, 'warn').mockImplementation(() => {});
 
     // When the saved downloads are read

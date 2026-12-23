@@ -7,6 +7,7 @@ import { useActiveMusicSource } from '@/features/library/hooks/use-active-music-
 import { PlayerBarController } from '@/features/player/components/PlayerBarController';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
+import { useRowPress } from '@/features/player/hooks/use-row-press';
 import { usePlaylistCollections } from '@/features/playlists/hooks/use-playlist-collections';
 import { setFavoriteWithNotice } from '@/features/playlists/set-favorite-with-notice';
 import { IconButton } from '@/shared/components/IconButton';
@@ -57,15 +58,13 @@ export function OfflineScreen({
     [downloadedTracks],
   );
   const randomQueue = useRandomQueue('offline', loadRandomTracks);
-  const controls = usePlayerControls(randomQueue.tracks ?? tracks, 'offline', isFocused);
+  const controls = usePlayerControls(randomQueue.tracks ?? tracks, 'offline', {
+    isFocused,
+    isRandom: randomQueue.tracks !== null,
+    isPassing: search.query.length > 0,
+  });
   const { currentTrack, toggleTrack } = controls;
-  const handlePressTrack = useCallback(
-    (track: Track): void => {
-      randomQueue.clear();
-      toggleTrack(track);
-    },
-    [randomQueue.clear, toggleTrack],
-  );
+  const handlePressTrack = useRowPress(controls, randomQueue.clear);
 
   const downloadActions = useMemo<TrackDownloadActions>(
     () => ({
@@ -101,7 +100,7 @@ export function OfflineScreen({
       }
       onPressPlaybackMode={controls.cyclePlaybackMode}
       queueTracks={controls.queueTracks}
-      onSelectQueueTrack={toggleTrack}
+      onSelectQueueTrack={controls.selectQueueTrack}
       onRemoveQueueTrack={controls.removeQueueTrack}
       onReorderQueueTrack={controls.reorderQueueTrack}
       downloadAction={{

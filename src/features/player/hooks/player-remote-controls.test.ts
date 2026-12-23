@@ -94,7 +94,7 @@ describe('player remote controls', () => {
   });
 
   it('keeps one media session through native moves after a mode change lengthens the upcoming order', async () => {
-    // Given shuffle mode, which orders [a..f] as [f, e, d, c, b, a], with c playing
+    // Given shuffle mode with c playing, which the other five follow as [f, e, d, b, a]
     const { result, track } = await renderPlayer(['a', 'b', 'c', 'd', 'e', 'f']);
     await cycleModeTo({ result }, 'shuffle');
     act(() => result.current.toggleTrack(track('c')));
@@ -106,11 +106,11 @@ describe('player remote controls', () => {
     await waitFor(() => expect(result.current.playbackMode).toBe('normal'));
     const sourcesAfterModeChange = [...harness.fake.sources];
     const buildsAfterModeChange = harness.fake.sessionBuildCount();
-    act(() => harness.fake.moveNatively(4));
-    act(() => harness.fake.moveNatively(5));
+    act(() => harness.fake.moveNatively(1));
+    act(() => harness.fake.moveNatively(2));
 
     // Then every upcoming track was queued at the mode change and neither move rebuilt the session
-    expect(sourcesAfterModeChange.slice(4, 7)).toEqual([
+    expect(sourcesAfterModeChange.slice(1, 4)).toEqual([
       'file:///d.mp3',
       'file:///e.mp3',
       'file:///f.mp3',
@@ -161,17 +161,20 @@ describe('player remote controls', () => {
   });
 
   it('reloads the in-app previous track on a backward move onto stale history', async () => {
-    // Given b playing after a, then shuffle reorders the queue to [c, b, a]
+    // Given b playing after c in the shuffled order, then normal mode restores [a, b, c]
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
-    act(() => result.current.toggleTrack(track('b')));
     await cycleModeTo({ result }, 'shuffle');
+    act(() => result.current.toggleTrack(track('c')));
+    act(() => result.current.playNext());
+    await cycleModeTo({ result }, 'repeat');
+    await cycleModeTo({ result }, 'normal');
     harness.fake.calls.length = 0;
 
-    // When native moves back onto the stale history entry a
+    // When native moves back onto the stale history entry c
     act(() => harness.fake.moveNatively(0));
 
-    // Then the in-app previous track c is loaded and played
-    expect(result.current.currentTrack?.id).toBe('c');
+    // Then the in-app previous track a is loaded and played
+    expect(result.current.currentTrack?.id).toBe('a');
     expect(harness.callMethods()).toContain('clear');
     expect(harness.callMethods().at(-1)).toBe('play');
   });
@@ -280,20 +283,20 @@ describe('player remote controls', () => {
     expect(harness.callMethods()).not.toContain('clear');
   });
 
-  it('follows the re-registered order after a mode change that follows a new round', async () => {
+  it('keeps the shuffled order in repeat mode after a new round', async () => {
     // Given in-app Next moved from c into the new round [c, b, a]
     const { result, track } = await renderPlayer(['a', 'b', 'c']);
     act(() => result.current.toggleTrack(track('c')));
     act(() => result.current.playNext());
 
-    // When the mode cycles to repeat, re-registering [a, b, c], and in-app Next is pressed
+    // When shuffle mixes the others behind b, repeat follows, and in-app Next is pressed
     await cycleModeTo({ result }, 'shuffle');
     act(() => result.current.cyclePlaybackMode());
     await waitFor(() => expect(result.current.playbackMode).toBe('repeat'));
     act(() => result.current.playNext());
 
     // Then the track after b in the shown queue plays
-    expect(result.current.queueTracks.map((queued) => queued.id)).toEqual(['a', 'b', 'c']);
+    expect(result.current.queueTracks.map((queued) => queued.id)).toEqual(['b', 'c', 'a']);
     expect(result.current.currentTrack?.id).toBe('c');
   });
 });

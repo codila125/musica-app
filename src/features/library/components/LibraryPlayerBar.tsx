@@ -39,7 +39,7 @@ export function LibraryPlayerBar({
       onPressLike={() => trackActions.toggleFavorite(currentTrack)}
       onPressPlaybackMode={controls.cyclePlaybackMode}
       queueTracks={controls.queueTracks}
-      onSelectQueueTrack={controls.toggleTrack}
+      onSelectQueueTrack={controls.selectQueueTrack}
       onRemoveQueueTrack={controls.removeQueueTrack}
       onReorderQueueTrack={controls.reorderQueueTrack}
       downloadAction={trackActions.downloadActionFor(currentTrack)}
