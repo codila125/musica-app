@@ -45,6 +45,7 @@ const WINDOW_SIZE: (f32, f32) = (1280.0, 820.0);
 const SMALLEST_WINDOW: (f32, f32) = (720.0, 560.0);
 
 fn view(state: &State, cx: &mut Cx<State>) -> El {
+    state.covers.start_round();
     let theme = state.appearance.theme(cx);
     set_defaults(&theme, cx);
     let window = cx.window_size();

@@ -199,10 +199,9 @@ impl Decoder {
             Err(error) => {
                 self.forgive(error)?;
                 // Silence takes the place of what is broken, so everything after stays in time.
-                let length = self.frames_at(packet.dur.get());
                 Chunk {
                     rate: self.rate,
-                    frames: vec![[0.0, 0.0]; index(length)],
+                    frames: silence(self.frames_at(packet.dur.get()), self.rate),
                 }
             }
         };
@@ -247,6 +246,11 @@ impl Decoder {
         }
         Err(error)
     }
+}
+
+/// A damaged file may claim any length, so a second is the most.
+fn silence(length: u64, rate: u32) -> Vec<Frame> {
+    vec![[0.0, 0.0]; index(length.min(u64::from(rate)))]
 }
 
 fn playable_track(format: &dyn FormatReader) -> Result<Track, Error> {

@@ -1,6 +1,7 @@
 //! Opens and decodes one track on its own thread, a few seconds ahead of what is heard.
 
 use std::collections::VecDeque;
+use std::fs::File;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::{io, thread};
@@ -8,10 +9,11 @@ use std::{io, thread};
 use symphonia::core::errors::Error;
 
 use super::converter::Chunk;
-use super::decoder::{Decoder, Sought};
-use super::source::{self, Signals};
+use super::decoder::{Decoder, Reach, Sought};
+use super::source::{self, Signals, Source};
 use super::units::{count, locked, seconds_in};
 use super::{AudioItem, PlaybackFailure};
+use crate::platform::paths::file_path;
 
 const SECONDS_AHEAD: f64 = 5.0;
 /// Decoding goes on when only this much is left: seldom, and then for longer, costs less power.
@@ -61,6 +63,7 @@ impl Feed {
             shared: Arc::clone(&shared),
             address: item.uri.clone(),
             decoder: None,
+            file: None,
         };
         if let Err(error) = spawn(worker) {
             log::error!("cannot start decoding: {error}");
@@ -186,6 +189,8 @@ struct Worker {
     shared: Arc<Shared>,
     address: String,
     decoder: Option<Decoder>,
+    /// A file on this computer stays open, so it can play again even after it was removed.
+    file: Option<File>,
 }
 
 fn spawn(mut worker: Worker) -> io::Result<()> {
@@ -232,12 +237,21 @@ impl Worker {
             .signals
             .is_unreachable
             .store(false, Ordering::Release);
-        let (source, reach) = source::open(&self.address, &self.shared.signals)?;
+        let (source, reach) = self.open_source()?;
         let mut decoder = Decoder::open(source, reach).map_err(|error| self.failure(&error))?;
         decoder
             .seek(position)
             .map_err(|error| self.failure(&error))?;
         Ok(decoder)
+    }
+
+    fn open_source(&mut self) -> Result<Source, PlaybackFailure> {
+        let Some(path) = file_path(&self.address) else {
+            return source::open_stream(&self.address, &self.shared.signals);
+        };
+        let opened = source::open_file(self.file.as_ref(), &path)?;
+        self.file = opened.try_clone().ok();
+        Ok((Box::new(opened), Reach::Local))
     }
 
     fn failure(&self, error: &Error) -> PlaybackFailure {

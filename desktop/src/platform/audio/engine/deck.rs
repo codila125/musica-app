@@ -11,6 +11,8 @@ pub struct Deck {
     pub start: Option<u64>,
     /// Set once the last sound of the track was taken.
     pub end: Option<End>,
+    /// Whether it was opened ahead of its turn, and not tried again since.
+    can_retry: bool,
 }
 
 impl Deck {
@@ -22,7 +24,31 @@ impl Deck {
             offset,
             start: None,
             end: None,
+            can_retry: false,
         }
+    }
+
+    /// A track that is opened before its turn.
+    pub fn ahead(item: AudioItem) -> Self {
+        Self {
+            can_retry: true,
+            ..Self::new(item, 0.0)
+        }
+    }
+
+    pub fn is_complete(&self) -> bool {
+        self.end == Some(End::Complete)
+    }
+
+    /// Tries a track again whose turn has come: it was opened early, and the network may be back
+    /// by now. Says whether it does, which is only once.
+    pub fn retry_early(&mut self) -> bool {
+        let should_retry = self.can_retry && self.start.is_none();
+        if should_retry {
+            self.can_retry = false;
+            self.rewind(self.offset);
+        }
+        should_retry
     }
 
     pub const fn has_ended(&self) -> bool {

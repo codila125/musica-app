@@ -10,6 +10,9 @@ impl Engine {
         self.current = Some(Deck::new(item, start_seconds.max(0.0)));
         self.next = None;
         self.last_position = None;
+        // The player shows no spinner for a new track, so it has to be told again.
+        self.is_buffering = false;
+        self.starved_since = None;
         self.start_over();
         self.set_playing(starts == PlaybackStart::Playing);
     }
@@ -20,7 +23,7 @@ impl Engine {
         }
         let is_heard_soon = self.next.as_ref().is_some_and(|next| next.start.is_some());
         let position = self.position();
-        self.next = item.map(|item| Deck::new(item, 0.0));
+        self.next = item.map(Deck::ahead);
         if is_heard_soon {
             // The first moments of the old one are already on their way to the sound card.
             self.rewind(position);
@@ -30,6 +33,9 @@ impl Engine {
     }
 
     pub fn set_playing(&mut self, is_playing: bool) {
+        if is_playing && !self.is_playing {
+            self.last_position = None;
+        }
         self.is_playing = is_playing;
         self.link.is_playing.store(is_playing, Ordering::Release);
     }

@@ -11,12 +11,12 @@ use std::time::{Duration, Instant};
 use rtrb::Producer;
 
 use self::deck::Deck;
-use super::AudioEvent;
 use super::converter::Converter;
 use super::feed::{End, Supply};
 use super::output::{NoOutput, Opened, Output, Speaker};
 use super::renderer::{Link, write};
 use super::units::{Frame, seconds_in};
+use super::{AudioEvent, PlaybackFailure};
 
 /// The player moves the position on by itself in between.
 const POSITION_INTERVAL: Duration = Duration::from_secs(1);
@@ -45,6 +45,8 @@ struct Line {
     rate: u32,
     is_lost: Arc<AtomicBool>,
     is_awake: bool,
+    /// Some sound cards on Linux cannot be paused.
+    can_rest: bool,
     /// The last callback number seen, and when it changed.
     callbacks: (u64, Instant),
 }
@@ -182,7 +184,8 @@ impl Engine {
     fn take_sound(&mut self) -> bool {
         let deck = match (&mut self.current, &mut self.next) {
             (Some(current), _) if !current.has_ended() => current,
-            (Some(_), Some(next)) if !next.has_ended() => next,
+            // A track that failed ends the sound: what comes next is up to the listener.
+            (Some(current), Some(next)) if current.is_complete() && !next.has_ended() => next,
             _ => return self.complete(),
         };
         if self.is_buffering && !deck.feed.has_ready(SECONDS_AFTER_STALL) {
@@ -195,10 +198,10 @@ impl Engine {
                 true
             }
             Supply::Waiting => false,
+            Supply::Over(End::Failed(PlaybackFailure::Unreachable)) if deck.retry_early() => false,
             Supply::Over(end) => {
                 deck.start.get_or_insert_with(|| self.converter.end());
                 deck.end = Some(end);
-                // A track that failed ends the sound: what comes next is up to the listener.
                 end == End::Complete || self.complete()
             }
         }
@@ -258,6 +261,7 @@ impl Engine {
         let is_buffering = since.is_some_and(|since| since.elapsed() >= BUFFERING_DELAY);
         if is_buffering != self.is_buffering {
             self.is_buffering = is_buffering;
+            self.last_position = None;
             (self.on_event)(AudioEvent::Buffering(is_buffering));
         }
     }
@@ -291,7 +295,7 @@ impl Engine {
         if is_wanted {
             self.idle_since = None;
             line.set_awake(true);
-        } else if line.is_awake {
+        } else if line.is_awake && line.can_rest {
             let since = *self.idle_since.get_or_insert_with(Instant::now);
             if since.elapsed() >= REST_DELAY {
                 line.set_awake(false);
@@ -326,6 +330,7 @@ impl Line {
             rate,
             is_lost,
             is_awake: true,
+            can_rest: true,
             callbacks,
         })
     }
@@ -341,10 +346,16 @@ impl Line {
         if self.is_awake == is_awake {
             return;
         }
-        self.is_awake = is_awake;
-        if let Err(error) = self.output.set_awake(is_awake) {
-            log::warn!("the sound card does not answer: {error}");
-            self.is_lost.store(true, Ordering::Release);
+        match self.output.set_awake(is_awake) {
+            Ok(()) => self.is_awake = is_awake,
+            Err(error) if is_awake => {
+                log::warn!("the sound card does not answer: {error}");
+                self.is_lost.store(true, Ordering::Release);
+            }
+            Err(error) => {
+                log::info!("the sound card cannot rest: {error}");
+                self.can_rest = false;
+            }
         }
     }
 }

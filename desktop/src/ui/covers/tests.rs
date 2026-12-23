@@ -128,10 +128,11 @@ fn lets_go_of_the_covers_not_seen_for_the_longest() {
     let shelf = a_shelf_with(&["a", "b", "c"]);
     work(&shelf, &|_: &str| Some(a_picture()));
     let mut shelf = open(&shelf);
+    shelf.start_round();
     shelf.ask(an_order("a"));
 
-    // When there is room for two
-    shelf.make_room(an_order("a").bytes() * 2);
+    // When there is room for two and a half
+    shelf.make_room(an_order("a").bytes() * 5 / 2);
 
     // Then the one not seen for the longest is gone
     let mut kept: Vec<&str> = shelf.covers.keys().map(|o| o.address.as_str()).collect();
@@ -150,6 +151,54 @@ fn keeps_the_cover_on_screen_however_little_room_there_is() {
 
     // Then it stays: letting go of it would only fetch it again
     assert_eq!(open(&shelf).covers.len(), 1);
+}
+
+#[test]
+fn keeps_every_cover_on_screen_when_they_need_more_room() {
+    // Given a cover from before, and two that the window shows now
+    let shelf = a_shelf_with(&["before", "a", "b"]);
+    work(&shelf, &|_: &str| Some(a_picture()));
+    let mut shelf = open(&shelf);
+    shelf.start_round();
+    shelf.ask(an_order("a"));
+    shelf.ask(an_order("b"));
+
+    // When there is room for only one
+    shelf.make_room(an_order("a").bytes());
+
+    // Then only the one that is not shown goes
+    let mut kept: Vec<&str> = shelf.covers.keys().map(|o| o.address.as_str()).collect();
+    kept.sort_unstable();
+    assert_eq!(kept, ["a", "b"]);
+}
+
+#[test]
+fn counts_the_files_it_keeps() {
+    // Given two covers with their files, seen before
+    let shelf = a_shelf_with(&["a", "b"]);
+    work(&shelf, &|_: &str| Some(a_picture()));
+    let mut shelf = open(&shelf);
+    shelf.start_round();
+
+    // When there is room for their pictures alone
+    shelf.make_room(an_order("a").bytes() * 2);
+
+    // Then one of them goes
+    assert_eq!(shelf.covers.len(), 1);
+}
+
+#[test]
+fn does_not_keep_files_that_are_on_this_computer() {
+    // Given a cover from a server and one from this computer
+    let shelf = a_shelf_with(&["https://sonic/cover", "file:///music/cover.jpg"]);
+
+    // When both have arrived
+    work(&shelf, &|_: &str| Some(a_picture()));
+
+    // Then only the server's is kept as a file
+    let shelf = open(&shelf);
+    assert!(shelf.file(&an_order("https://sonic/cover")).is_some());
+    assert!(shelf.file(&an_order("file:///music/cover.jpg")).is_none());
 }
 
 #[test]

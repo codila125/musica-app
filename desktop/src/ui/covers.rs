@@ -13,12 +13,14 @@ use super::graphics_memory::{GraphicsMemory, Raster};
 pub type Fetch = dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync;
 
 /// Few sizes on purpose, so covers of nearly the same size share one picture.
-const PICTURE_SIZES: [u32; 2] = [192, 480];
+const PICTURE_SIZES: [u32; 3] = [192, 480, 640];
 const LARGEST_SIZE: u32 = 960;
 const SIZE_PARAMETERS: [&str; 3] = ["size", "fillWidth", "fillHeight"];
 const BYTES_PER_PIXEL: u32 = 4;
 /// Room for over two hundred covers in rows, or for eight as large as they come.
 const MOST_BYTES: u64 = 32 * 1024 * 1024;
+/// Covers on screen may need more than that, but never more than this.
+const MOST_BYTES_ON_SCREEN: u64 = 96 * 1024 * 1024;
 /// Files up to this size are kept, so a cover that comes back does not use the network again.
 const LARGEST_KEPT_FILE: usize = 256 * 1024;
 const MOST_WORKERS: usize = 4;
@@ -71,6 +73,15 @@ struct Cover {
     file: Option<Arc<[u8]>>,
     progress: Progress,
     asked_at: u64,
+    /// The round it was asked for in: in the latest one, it is on screen.
+    round: u64,
+}
+
+impl Cover {
+    fn file_bytes(&self) -> u64 {
+        let length = self.file.as_ref().map_or(0, |file| file.len());
+        u64::try_from(length).unwrap_or(u64::MAX)
+    }
 }
 
 /// Which covers there are, which are wanted, and which was asked for last.
@@ -81,15 +92,22 @@ struct Shelf {
     wanted: Vec<Order>,
     workers: usize,
     asked: u64,
+    /// Goes up each time the window is built.
+    round: u64,
     memory: GraphicsMemory,
 }
 
 impl Shelf {
+    const fn start_round(&mut self) {
+        self.round += 1;
+    }
+
     /// The cover's picture, which stays empty until the cover arrives.
     fn ask(&mut self, order: Order) -> Pixels {
         self.asked += 1;
         if let Some(cover) = self.covers.get_mut(&order) {
             cover.asked_at = self.asked;
+            cover.round = self.round;
             if cover.pixels.take_reload_requested() {
                 cover.progress = Progress::Wanted;
                 self.wanted.push(order);
@@ -102,6 +120,7 @@ impl Shelf {
             file: None,
             progress: Progress::Wanted,
             asked_at: self.asked,
+            round: self.round,
         };
         self.wanted.push(order.clone());
         self.covers.insert(order, cover);
@@ -135,29 +154,38 @@ impl Shelf {
         cover.progress = Progress::Missing;
         if let Some(Picture { file, raster }) = picture {
             self.memory.hold(&cover.pixels, raster);
-            cover.file = Some(file).filter(|file| file.len() <= LARGEST_KEPT_FILE);
+            let is_on_this_computer = order.address.starts_with("file:");
+            cover.file =
+                Some(file).filter(|file| !is_on_this_computer && file.len() <= LARGEST_KEPT_FILE);
             cover.progress = Progress::Shown;
         }
         self.make_room(MOST_BYTES);
     }
 
-    /// Lets go of the covers nobody asked for the longest, but never of the last one asked for.
+    /// Lets go of the covers nobody asked for the longest, but not of those on screen: they would
+    /// only be fetched again. The last one asked for always stays.
     fn make_room(&mut self, most_bytes: u64) {
         let is_shown = |(_, cover): &(&Order, &Cover)| cover.progress == Progress::Shown;
-        let mut shown: Vec<(u64, Order)> = self
-            .covers
-            .iter()
-            .filter(is_shown)
-            .map(|(order, cover)| (cover.asked_at, order.clone()))
-            .collect();
-        shown.sort_unstable_by_key(|(asked_at, _)| *asked_at);
-        let mut bytes: u64 = shown.iter().map(|(_, order)| order.bytes()).sum();
+        let mut shown: Vec<(&Order, &Cover)> = self.covers.iter().filter(is_shown).collect();
+        shown.sort_unstable_by_key(|(_, cover)| cover.asked_at);
+        let size = |(order, cover): &(&Order, &Cover)| order.bytes() + cover.file_bytes();
+        let mut bytes: u64 = shown.iter().map(size).sum();
         shown.pop();
-        for (_, order) in shown {
-            if bytes <= most_bytes {
-                return;
+        let mut unneeded: Vec<Order> = Vec::new();
+        for entry in shown {
+            let is_on_screen = entry.1.round == self.round;
+            let most = if is_on_screen {
+                most_bytes.max(MOST_BYTES_ON_SCREEN)
+            } else {
+                most_bytes
+            };
+            if bytes <= most {
+                break;
             }
-            bytes -= order.bytes();
+            bytes -= size(&entry);
+            unneeded.push(entry.0.clone());
+        }
+        for order in unneeded {
             self.covers.remove(&order);
         }
     }
@@ -252,6 +280,11 @@ impl Covers {
             self.start_worker(Arc::clone(fetch));
         }
         pixels
+    }
+
+    /// The window is built anew: the covers asked for from here on are those on screen.
+    pub fn start_round(&self) {
+        open(&self.shelf).start_round();
     }
 
     /// Lets go of every cover, for when the music source changes.

@@ -5,6 +5,7 @@ use super::super::test_server::{Behavior, TestServer};
 use super::super::test_support::{asset, shift, tone_error, wav};
 use super::super::{AudioItem, PlaybackFailure, PlaybackStart};
 use super::*;
+use crate::platform::paths::TestFolder;
 
 /// Long enough for the sound to have faded in.
 const START: usize = 480;
@@ -348,4 +349,116 @@ fn says_when_the_network_is_too_slow() {
     stage.engine.stop();
     stage.play_until(&AudioEvent::Buffering(false));
     assert_eq!(stage.changes(), []);
+}
+
+#[test]
+fn stops_at_a_track_that_fails_although_the_next_one_is_ready() {
+    // Given a broken track with a good one after it
+    let mut stage = Stage::new(48_000);
+    let broken = file("a", b"this is not sound");
+    let good = file("b", &wav(48_000, 0..9_600));
+
+    // When it is played
+    stage
+        .engine
+        .load(broken.item(), 0.0, PlaybackStart::Playing);
+    stage.engine.set_next(Some(good.item()));
+    let failure = failed("a", PlaybackFailure::Unplayable);
+    stage.play_until(&failure);
+
+    // Then the listener is told, and the next one does not start by itself
+    assert_eq!(stage.changes(), [failure]);
+    assert_eq!(stage.heard().len(), 0);
+}
+
+#[test]
+fn tries_a_next_track_again_that_could_not_be_reached_early() {
+    // Given a next track whose folder is not there yet
+    let mut stage = Stage::new(48_000);
+    let first = file("a", &wav(48_000, 0..9_600));
+    let folder = TestFolder::new();
+    let place = folder.path().join("disk");
+    std::fs::write(&place, b"not a folder").unwrap();
+    let second = AudioItem {
+        track_id: "b".to_owned(),
+        uri: format!("file://{}/song.wav", place.display()),
+    };
+    stage.engine.load(first.item(), 0.0, PlaybackStart::Paused);
+    stage.engine.set_next(Some(second));
+    let has_failed = |stage: &Stage| {
+        let next = stage.engine.next.as_ref();
+        next.is_some_and(|next| next.feed.has_ready(f64::MAX))
+    };
+    while !has_failed(&stage) {
+        stage.step();
+    }
+
+    // When it is there by the time its turn comes
+    std::fs::remove_file(&place).unwrap();
+    std::fs::create_dir(&place).unwrap();
+    std::fs::write(place.join("song.wav"), wav(48_000, 9_600..19_200)).unwrap();
+    stage.engine.set_playing(true);
+    stage.play_until(&finished("b"));
+
+    // Then it plays
+    assert_eq!(stage.changes(), [advanced("b"), finished("b")]);
+    assert_eq!(stage.heard().len(), 19_200);
+}
+
+#[test]
+fn keeps_a_sound_card_open_that_cannot_rest() {
+    // Given a paused track on a sound card that cannot be paused
+    let mut stage = Stage::new(48_000);
+    stage.make_restless();
+    let track = file("a", &wav(48_000, 0..48_000));
+    stage.engine.load(track.item(), 0.0, PlaybackStart::Playing);
+    stage.play_seconds(0.1);
+    stage.engine.set_playing(false);
+
+    // When it has refused to rest, and more time passes
+    while stage.refusals_and_openings().0 == 0 {
+        stage.step();
+    }
+    for _ in 0..50 {
+        stage.step();
+    }
+
+    // Then it is neither asked again nor opened anew
+    assert_eq!(stage.refusals_and_openings(), (1, 1));
+}
+
+#[test]
+fn says_again_that_the_network_is_slow_for_another_track() {
+    // Given a track that ran dry
+    let server = TestServer::start(wav(8_000, 0..8_000), Behavior::Stalls);
+    let mut stage = Stage::new(8_000);
+    let item = server_item(&server);
+    stage.engine.load(item.clone(), 0.0, PlaybackStart::Playing);
+    stage.play_until(&AudioEvent::Buffering(true));
+    stage.forget_events();
+
+    // When another is loaded that runs dry too
+    stage.engine.load(item, 0.0, PlaybackStart::Playing);
+
+    // Then the spinner is asked for again
+    stage.play_until(&AudioEvent::Buffering(true));
+}
+
+#[test]
+fn reports_the_position_at_once_when_it_goes_on() {
+    // Given a track that was paused right after it reported its position
+    let mut stage = Stage::new(8_000);
+    let track = file("a", &wav(8_000, 0..80_000));
+    stage.engine.load(track.item(), 0.0, PlaybackStart::Playing);
+    stage.play_seconds(0.3);
+    stage.engine.set_playing(false);
+    stage.step();
+    stage.forget_events();
+
+    // When it goes on for a moment
+    stage.engine.set_playing(true);
+    stage.play_seconds(0.5);
+
+    // Then the position was reported again
+    assert!(stage.last_position().is_some());
 }

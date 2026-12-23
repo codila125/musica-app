@@ -63,6 +63,9 @@ struct Card {
     rate: u32,
     is_plugged: bool,
     is_awake: bool,
+    is_restless: bool,
+    opened: usize,
+    refusals: usize,
     renderer: Option<Renderer>,
     is_lost: Arc<AtomicBool>,
     played: u64,
@@ -80,6 +83,7 @@ impl Speaker for TestSpeaker {
         let (ring, renderer) = new_ring(link, card.rate);
         card.renderer = Some(renderer);
         card.is_awake = true;
+        card.opened += 1;
         card.is_lost = is_lost;
         card.played = 0;
         let output = Box::new(Self(Rc::clone(&self.0)));
@@ -93,7 +97,13 @@ impl Speaker for TestSpeaker {
 
 impl Output for TestSpeaker {
     fn set_awake(&self, is_awake: bool) -> Result<(), NoOutput> {
-        self.0.borrow_mut().is_awake = is_awake;
+        let mut card = self.0.borrow_mut();
+        if card.is_restless && !is_awake {
+            card.refusals += 1;
+            return Err(NoOutput("cannot pause".to_owned()));
+        }
+        card.is_awake = is_awake;
+        drop(card);
         Ok(())
     }
 }
@@ -185,6 +195,17 @@ impl Stage {
         self.card.borrow_mut().is_plugged = is_plugged;
     }
 
+    /// The sound card cannot be paused, as some on Linux.
+    pub fn make_restless(&self) {
+        self.card.borrow_mut().is_restless = true;
+    }
+
+    /// How often the sound card refused to rest, and how often it was opened.
+    pub fn refusals_and_openings(&self) -> (usize, usize) {
+        let card = self.card.borrow();
+        (card.refusals, card.opened)
+    }
+
     pub fn is_awake(&self) -> bool {
         self.card.borrow().is_awake
     }
@@ -207,6 +228,11 @@ impl Stage {
             .filter(is_change)
             .cloned()
             .collect()
+    }
+
+    /// Forgets what was reported so far.
+    pub fn forget_events(&self) {
+        self.events.borrow_mut().clear();
     }
 
     pub fn last_position(&self) -> Option<(f64, Option<f64>)> {

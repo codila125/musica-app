@@ -235,3 +235,15 @@ fn plays_on_over_a_broken_packet() {
     assert!(tone_error(&frames[..4_000], 44_100, 22_000) < 0.0001);
     assert!(frames.len() > 15_000);
 }
+
+#[test]
+fn replaces_a_broken_packet_with_a_second_of_silence_at_most() {
+    // Given a broken packet that claims to last for ages, and an ordinary one
+    let lengths = [u64::MAX, 1_024];
+
+    // When silence takes their place
+    let silences = lengths.map(|length| silence(length, 44_100).len());
+
+    // Then a damaged file cannot use up the memory
+    assert_eq!(silences, [44_100, 1_024]);
+}

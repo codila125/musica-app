@@ -4,6 +4,7 @@ use super::*;
 use crate::platform::audio::test_server::{Behavior, TestServer};
 use crate::platform::audio::test_support::{asset, shift, tone_error, wav};
 use crate::platform::audio::units::Frame;
+use crate::platform::paths::TestFolder;
 
 fn feed(uri: String, start: f64) -> Feed {
     Feed::open(
@@ -127,4 +128,22 @@ fn says_when_a_track_cannot_be_played() {
     // Then only the first is the track's fault
     let expected = [PlaybackFailure::Unplayable, PlaybackFailure::Unreachable].map(End::Failed);
     assert_eq!(ends, expected);
+}
+
+#[test]
+fn jumps_back_in_a_file_that_was_removed_meanwhile() {
+    // Given a file that has played, and is then removed
+    let folder = TestFolder::new();
+    let path = folder.path().join("song.flac");
+    std::fs::write(&path, asset("half-b.flac")).unwrap();
+    let feed = feed(format!("file://{}", path.display()), 0.0);
+    rest_of(&feed);
+    std::fs::remove_file(&path).unwrap();
+
+    // When it goes back to the start
+    feed.seek(0.0);
+    let (frames, end) = rest_of(&feed);
+
+    // Then the whole track arrives again
+    assert_eq!((frames.len(), end), (22_100, End::Complete));
 }
