@@ -1,19 +1,11 @@
-import { afterAll, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, describe, expect, it } from 'bun:test';
 import { act, renderHook } from '@testing-library/react';
-import { AppState, type AppStateStatus } from 'react-native';
 
+import { spyOnAppState } from './app-state.test-support';
 import { useWhileVisible } from './use-while-visible';
 
-let changeState: (state: AppStateStatus) => void = () => {};
-const appStateSpy = spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => {
-  // RN 0.88 types the listener per event name; this spy only serves 'change'.
-  changeState = listener as (state: AppStateStatus) => void;
-  return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
-});
-
-afterAll(() => {
-  appStateSpy.mockRestore();
-});
+const { changeState, restore } = spyOnAppState();
+afterAll(restore);
 
 describe('useWhileVisible', () => {
   it('holds the value in the background and catches up in front', () => {
