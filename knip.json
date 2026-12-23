@@ -2,5 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": ["src/app/**/*.{ts,tsx}", "scripts/**/*.ts", "src/**/*.test.{ts,tsx}"],
   "project": ["src/**/*.{ts,tsx}", "test/**/*.ts", "scripts/**/*.ts"],
-  "ignoreDependencies": ["@expo-google-fonts/instrument-sans", "happy-dom"]
+  "ignoreDependencies": ["@expo-google-fonts/instrument-sans", "happy-dom"],
+  "ignoreBinaries": ["ffmpeg"]
 }

@@ -48,8 +48,9 @@ export function recordListen(progress: ListenProgress, sample: PlaybackSample): 
   if (sample.trackId !== progress.trackId) return startListen(sample);
 
   const step = sample.positionSeconds - progress.positionSeconds;
-  // A counted track going back to its start (repeat or replay) is heard again.
-  if (step < 0 && progress.isCounted) return startListen(sample);
+  // A counted track going back to its start (repeat or replay) is heard again; a short rewind is not.
+  const isAtStart = sample.positionSeconds <= MAX_PLAYBACK_STEP_SECONDS;
+  if (step < 0 && progress.isCounted && isAtStart) return startListen(sample);
 
   const isPlaybackStep = step > 0 && step <= MAX_PLAYBACK_STEP_SECONDS;
   const listenedSeconds = progress.listenedSeconds + (isPlaybackStep ? step : 0);

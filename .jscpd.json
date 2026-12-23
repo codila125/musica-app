@@ -2,5 +2,6 @@
   "minLines": 8,
   "minTokens": 70,
   "threshold": 0,
+  "ignorePattern": ["use (crate|super|std|rune)::[^;]*;"],
   "reporters": ["console"]
 }

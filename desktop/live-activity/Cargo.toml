@@ -1,0 +1,23 @@
+[package]
+name = "musica-live-activity"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "The song that plays as a macOS Live Activity."
+publish = false
+build = "build.rs"
+
+# Apple offers Live Activities to Swift only, so this small crate is the one place that calls
+# foreign code. Everything else forbids `unsafe`.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+unused = { level = "warn", priority = -1 }
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

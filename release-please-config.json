@@ -53,7 +53,9 @@
   ],
   "packages": {
     ".": {
-      "prerelease": true
+      "exclude-paths": ["desktop"],
+      "draft": true,
+      "force-tag-creation": true
     }
   }
 }

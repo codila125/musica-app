@@ -63,6 +63,8 @@ export type AudioPlaylistController = {
   readonly hideFromLockScreen: () => void;
   readonly play: () => void;
   readonly pause: () => void;
+  /** Whether it was last told to play, also while the song is still loading. */
+  readonly isPlayRequested: () => boolean;
   readonly seekTo: (seconds: number) => Promise<void>;
   readonly setRepeatsCurrent: (isRepeating: boolean) => void;
   /** 0 is silent, 1 is full volume. */
@@ -89,6 +91,7 @@ function makeController(playlist: AudioPlaylist, onReload: () => void): AudioPla
   // The native item count, and the count the active media session last cached.
   let nativeCount = 0;
   let activatedCount = 0;
+  let isPlayRequested = false;
 
   // expo-audio 58.0.10-58.0.11 wraps the session's player listener so only metadata events reach
   // it; a connected media3 controller therefore keeps the timeline it saw at connect.
@@ -159,8 +162,15 @@ function makeController(playlist: AudioPlaylist, onReload: () => void): AudioPla
       lockScreen = { status: 'inactive' };
       activatedCount = 0;
     },
-    play: () => playlist.play(),
-    pause: () => playlist.pause(),
+    play: () => {
+      isPlayRequested = true;
+      playlist.play();
+    },
+    pause: () => {
+      isPlayRequested = false;
+      playlist.pause();
+    },
+    isPlayRequested: () => isPlayRequested,
     seekTo: (seconds) => playlist.seekTo(seconds),
     setRepeatsCurrent: (isRepeating) => {
       const loop = isRepeating ? 'single' : 'none';

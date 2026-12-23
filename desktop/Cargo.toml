@@ -1,0 +1,117 @@
+[package]
+name = "musica-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Musica for macOS and Linux: a music player for your own library."
+publish = false
+
+# One binary and no library: the compiler can then see every unused function.
+[[bin]]
+name = "musica-desktop"
+path = "src/main.rs"
+
+[features]
+# Builds the tests that need a running server: `bun run desktop:servers`.
+live-servers = []
+
+[dependencies]
+cpal = "0.18.2"
+lofty = "0.26.0"
+log = "0.4"
+md5 = "0.8"
+musica-live-activity = { path = "live-activity" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "af4569582577c27f1b53e6f1999b5bc2dce2d96d", features = ["native-file-dialog"] }
+rtrb = "0.4.1"
+rune-audio = { git = "https://github.com/anomalyco/rune", rev = "af4569582577c27f1b53e6f1999b5bc2dce2d96d" }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "af4569582577c27f1b53e6f1999b5bc2dce2d96d" }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "aiff", "alac", "flac", "isomp4", "mp3", "ogg", "vorbis", "pcm", "wav", "id3v2", "opt-simd"] }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+url = "2"
+
+[dev-dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "af4569582577c27f1b53e6f1999b5bc2dce2d96d", features = ["test-support"] }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# Rune checks itself in debug builds, and this check is wrong when a virtual list stays as it was
+# while another part of the window changes. The list is then only painted again, so nothing is lost.
+[profile.dev.package.rune-runtime-paint]
+opt-level = 2
+debug-assertions = false
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
+
+# Warnings while you work, errors in `desktop:lint`, the commit hook and CI (`-D warnings`).
+# An exception goes on the one item that needs it, as `#[expect(lint, reason = "...")]`.
+[lints.rust]
+unsafe_code = "forbid"
+future_incompatible = { level = "warn", priority = -1 }
+rust_2018_idioms = { level = "warn", priority = -1 }
+unused = { level = "warn", priority = -1 }
+let_underscore_drop = "warn"
+missing_debug_implementations = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unused_lifetimes = "warn"
+unused_qualifications = "warn"
+variant_size_differences = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# No crashes: the counterpart of TypeScript's strict null and index checks.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+unreachable = "warn"
+indexing_slicing = "warn"
+string_slice = "warn"
+get_unwrap = "warn"
+unwrap_in_result = "warn"
+exit = "warn"
+# No unfinished or debugging code.
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+use_debug = "warn"
+# No silent failures.
+let_underscore_must_use = "warn"
+map_err_ignore = "warn"
+assertions_on_result_states = "warn"
+# No unexplained exceptions.
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# Small, plain code.
+cognitive_complexity = "warn"
+excessive_nesting = "warn"
+clone_on_ref_ptr = "warn"
+rc_buffer = "warn"
+rc_mutex = "warn"
+str_to_string = "warn"
+if_then_some_else_none = "warn"
+mod_module_files = "warn"
+redundant_clone = "warn"
+needless_collect = "warn"
+or_fun_call = "warn"
+useless_let_if_seq = "warn"
+branches_sharing_code = "warn"
+derive_partial_eq_without_eq = "warn"
+missing_const_for_fn = "warn"
+use_self = "warn"
+wildcard_dependencies = "warn"
+# Pedantic lints that only make sense for a published library, or fight UI arithmetic.
+missing_errors_doc = "allow"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+cast_precision_loss = "allow"

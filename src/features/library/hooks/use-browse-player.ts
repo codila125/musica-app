@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import type { TrackRowHandlers } from '@/features/home/hooks/use-track-rows';
 import type { BrowseTarget } from '@/features/library/browse-target';
 import { type PlayerControls, usePlayerControls } from '@/features/player/hooks/use-player';
+import { useRowPress } from '@/features/player/hooks/use-row-press';
 import { useRandomQueue } from '@/shared/hooks/use-random-queue';
 import type { Track } from '@/shared/types/track';
 import { shuffle } from '@/shared/utils/shuffle';
@@ -45,19 +46,16 @@ export function useBrowsePlayer({
     [tracks],
   );
   const shuffled = useRandomQueue(sourceKey, loadShuffled);
-  const controls = usePlayerControls(shuffled.tracks ?? tracks, sourceKey, isFocused);
+  const controls = usePlayerControls(shuffled.tracks ?? tracks, sourceKey, {
+    isFocused,
+    isRandom: shuffled.tracks !== null,
+  });
   const { currentTrack, toggleTrack, toggleCurrentTrack } = controls;
   const currentTrackId = currentTrack?.id ?? null;
   const isCurrentHere = tracks.some((track) => track.id === currentTrackId);
   const isPlayingHere = isCurrentHere && controls.isPlaying;
 
-  const handlePressTrack = useCallback(
-    (track: Track): void => {
-      shuffled.clear();
-      toggleTrack(track);
-    },
-    [shuffled.clear, toggleTrack],
-  );
+  const handlePressTrack = useRowPress(controls, shuffled.clear);
   const togglePlay = useCallback((): void => {
     if (isCurrentHere) {
       toggleCurrentTrack();

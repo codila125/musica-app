@@ -10,9 +10,13 @@ export function readDocumentText(fileName: string): string | null {
   return file.exists ? file.textSync() : null;
 }
 
-/** Replaces a document in app-private storage, creating it when it is missing. */
+/**
+ * Replaces a document in app-private storage. The whole text is written beside it first, so an
+ * interrupted write leaves the document as it was, and a read right after sees the new text.
+ */
 export function writeDocumentText(fileName: string, content: string): void {
-  const file = documentFile(fileName);
-  if (!file.exists) file.create({ intermediates: true });
-  file.write(content);
+  const draft = documentFile(`${fileName}.new`);
+  if (!draft.exists) draft.create({ intermediates: true });
+  draft.writeSync(content);
+  draft.moveSync(documentFile(fileName), { overwrite: true });
 }

@@ -2,6 +2,17 @@ import { describe, expect, it } from 'bun:test';
 import { formatLrcLine, parseLrc } from './lrc';
 
 describe('parseLrc', () => {
+  it('reads every line of a file that was saved on Windows', () => {
+    // Given lyrics with Windows line endings
+    const text = '[00:01.00]One\r\n[00:02.00]Two\r\n[00:03.00]Three\r\n';
+
+    // When they are read
+    const lines = parseLrc(text);
+
+    // Then no line is lost
+    expect(lines?.map((line) => line.text)).toEqual(['One', 'Two', 'Three']);
+  });
+
   it('reads each line with the second it starts at', () => {
     // Given lyrics with timings
     const text = '[00:01.50] First line\n[01:02.25]Second line';

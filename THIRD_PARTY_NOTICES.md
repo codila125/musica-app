@@ -3,6 +3,10 @@
 Musica is distributed under the MIT License (see `LICENSE`). It bundles or
 depends on the following third-party works whose licenses require attribution.
 
+The Rust libraries in the desktop app are listed with their licenses in
+`Licenses.txt`, which every release carries: inside `Musica.app` under
+`Contents/Resources`, or under `share/doc/musica-desktop` on Linux.
+
 ## Instrument Sans (font)
 
 Bundled in the application via `@expo-google-fonts/instrument-sans`.

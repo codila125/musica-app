@@ -1,25 +1,36 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mockModuleForFile } from '@/lib/mock-module.test-support';
 
-let savedText: string | null = null;
-let createCount = 0;
+const documents = new Map<string, string>();
+let moveError: Error | null = null;
 
 class MockFile {
+  readonly name: string;
+
+  constructor(_directory: unknown, name: string) {
+    this.name = name;
+  }
+
   get exists(): boolean {
-    return savedText !== null;
+    return documents.has(this.name);
   }
 
   create(): void {
-    createCount += 1;
-    savedText = '';
+    documents.set(this.name, '');
   }
 
   textSync(): string {
-    return savedText ?? '';
+    return documents.get(this.name) ?? '';
   }
 
-  write(value: string): void {
-    savedText = value;
+  writeSync(value: string): void {
+    documents.set(this.name, value);
+  }
+
+  moveSync(destination: MockFile): void {
+    if (moveError !== null) throw moveError;
+    documents.set(destination.name, this.textSync());
+    documents.delete(this.name);
   }
 }
 
@@ -28,8 +39,8 @@ await mockModuleForFile('expo-file-system', () => ({ File: MockFile, Paths: { do
 const { readDocumentText, writeDocumentText } = await import('./document-files');
 
 afterEach(() => {
-  savedText = null;
-  createCount = 0;
+  documents.clear();
+  moveError = null;
 });
 
 describe('document files', () => {
@@ -45,7 +56,7 @@ describe('document files', () => {
 
   it('reads the text of an existing document', () => {
     // Given a saved document
-    savedText = '{"favorites":["track-1"]}';
+    documents.set('collections.json', '{"favorites":["track-1"]}');
 
     // When the document is read
     const content = readDocumentText('collections.json');
@@ -54,26 +65,28 @@ describe('document files', () => {
     expect(content).toBe('{"favorites":["track-1"]}');
   });
 
-  it('creates a missing document before writing it', () => {
-    // Given no saved document
-
-    // When content is written
-    writeDocumentText('collections.json', '{"favorites":[]}');
-
-    // Then the document is created and holds the content
-    expect(createCount).toBe(1);
-    expect(savedText).toBe('{"favorites":[]}');
-  });
-
-  it('overwrites an existing document without recreating it', () => {
+  it('has the new text as soon as it is written', () => {
     // Given a saved document
-    savedText = 'old';
+    documents.set('collections.json', 'old');
 
     // When new content is written
     writeDocumentText('collections.json', 'new');
 
-    // Then the existing document holds the new content
-    expect(createCount).toBe(0);
-    expect(savedText).toBe('new');
+    // Then a read right after returns it, and nothing else is left behind
+    expect(readDocumentText('collections.json')).toBe('new');
+    expect(documents.size).toBe(1);
+  });
+
+  it('keeps the document when writing is interrupted', () => {
+    // Given a saved document and a write that cannot finish
+    documents.set('collections.json', 'old');
+    moveError = new Error('interrupted');
+
+    // When new content is written
+    const write = (): void => writeDocumentText('collections.json', 'new');
+
+    // Then the text before it is still there
+    expect(write).toThrow('interrupted');
+    expect(readDocumentText('collections.json')).toBe('old');
   });
 });

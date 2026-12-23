@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { type ReactElement, useCallback, useEffect } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { BrowseRow } from '@/features/library/browse-rows';
@@ -11,9 +11,11 @@ import { useLibraryTrackActions } from '@/features/library/hooks/use-library-tra
 import { useLibraryView } from '@/features/library/hooks/use-library-view';
 import { useMusicSource } from '@/features/library/hooks/use-music-source';
 import { LibraryView } from '@/features/library/library-view';
-import { fetchRandomTracks } from '@/features/library/random-tracks.service';
+import { fetchRandomTracks, RANDOM_REFILL_SIZE } from '@/features/library/random-tracks.service';
 import { usePersistentSortSelection } from '@/features/player/hooks/use-persistent-sort-selection';
 import { usePlayerControls } from '@/features/player/hooks/use-player';
+import type { QueueSupply } from '@/features/player/hooks/use-queue-supply';
+import { useRowPress } from '@/features/player/hooks/use-row-press';
 import { Button } from '@/shared/components/Button';
 import { Eclipse } from '@/shared/components/Eclipse';
 import { ListMessage } from '@/shared/components/ListMessage';
@@ -90,15 +92,25 @@ export function HomeScreen({
   );
   const randomQueue = useRandomQueue(activeSource, loadRandomTracks);
   // Songs stay registered in every view so a queue started from them keeps its next songs.
-  const controls = usePlayerControls(randomQueue.tracks ?? tracks, activeSource, isFocused);
-  const { currentTrack, toggleTrack } = controls;
-  const handlePressTrack = useCallback(
-    (track: Track): void => {
-      randomQueue.clear();
-      toggleTrack(track);
-    },
-    [randomQueue.clear, toggleTrack],
+  const supply = useMemo<QueueSupply>(
+    () => ({
+      loadMore: songs.hasMore ? songs.loadMore : null,
+      drawRandom:
+        activeSource === null
+          ? null
+          : () => fetchRandomTracks(activeSource, null, RANDOM_REFILL_SIZE),
+    }),
+    [activeSource, songs.hasMore, songs.loadMore],
   );
+  const controls = usePlayerControls(randomQueue.tracks ?? tracks, activeSource, {
+    isFocused,
+    isRandom: randomQueue.tracks !== null,
+    isPassing: search.query.length > 0 || songs.isLoading,
+    hasMore: songs.hasMore,
+    supply,
+  });
+  const { currentTrack, toggleTrack } = controls;
+  const handlePressTrack = useRowPress(controls, randomQueue.clear);
   const onOpenRow = view === LibraryView.Albums ? onOpenAlbum : onOpenArtist;
   const handlePressRow = useCallback(
     (row: BrowseRow): void => {

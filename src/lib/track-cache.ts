@@ -180,6 +180,15 @@ export function clearTrackCache(): void {
   notifyTrackCacheChanged();
 }
 
+/** Longer than any error a server sends in place of a song, and shorter than any song. */
+const LONGEST_ERROR_BYTES = 4096;
+
+/** Whether the server sent an error instead of the song, which Subsonic does with HTTP 200. */
+async function isServerError(file: File): Promise<boolean> {
+  if ((file.size ?? 0) > LONGEST_ERROR_BYTES) return false;
+  return (await file.text()).includes('subsonic-response');
+}
+
 async function downloadFile(
   track: Track,
   {
@@ -201,6 +210,7 @@ async function downloadFile(
       await scheduleTrackTransfer(
         async () => {
           await File.downloadFileAsync(track.uri, partial, { idempotent: true, signal });
+          if (await isServerError(partial)) throw new Error('The server did not send the song.');
           return partial.uri;
         },
         { signal, isOfflineSave: destination.uri.startsWith(downloadDirectory().uri) },
@@ -296,6 +306,8 @@ export function removeDownloadedTrack(track: Track): void {
     (savedTrack) => trackStorageKey(savedTrack) !== trackStorageKey(track),
   );
   if (remaining.length !== tracks.length) writeDownloadedTracks(remaining);
+  // The player may have the deleted file lined up, so it looks for each song again.
+  if (wasDownloaded) notifyTrackCacheChanged();
   if (wasDownloaded || remaining.length !== tracks.length) notifyDownloadedTracksChanged();
 }
 

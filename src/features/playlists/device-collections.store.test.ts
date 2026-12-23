@@ -16,9 +16,11 @@ class MockFile {
     return savedText ?? '';
   }
 
-  write(value: string): void {
+  writeSync(value: string): void {
     savedText = value;
   }
+
+  moveSync(): void {}
 }
 
 await mockModuleForFile('expo-file-system', () => ({ File: MockFile, Paths: { document: {} } }));

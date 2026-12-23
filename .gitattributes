@@ -2,3 +2,4 @@
 *.png binary
 *.ttf binary
 bun.lock linguist-generated=true
+desktop/Cargo.lock linguist-generated=true

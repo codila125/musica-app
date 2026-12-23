@@ -20,7 +20,7 @@ These are hard rules. A change that violates one is rejected, no exceptions.
 1. **Bun only.** `bun` for everything — install, run, test, scripts. Never
    `npm`, `pnpm`, `yarn`, `npx`. Use `bunx` when you need the `npx` behavior.
    No `package-lock.json`, no `pnpm-lock.yaml`, no `yarn.lock` — only `bun.lock`.
-2. **TypeScript, strictly.** No `.js` source files. No `any`. No
+2. **TypeScript, strictly** (Rust in `desktop/`; see "Desktop app"). No `.js` source files. No `any`. No
    `@ts-ignore` / `@ts-expect-error` without a one-line comment saying why and
    a linked issue. `strict: true` in `tsconfig.json` stays on.
 3. **500-line cap.** No file exceeds 500 lines. Hitting the limit is a signal
@@ -42,6 +42,62 @@ Before any commit: `bun run typecheck && bun run lint && bun test` must pass
 (the `pre-commit` hook runs them). Before pushing: `bun run verify` — the full
 gate CI enforces, including dead code, duplication, coverage and dependency
 checks. Never bypass the hooks with `--no-verify`.
+
+---
+
+Desktop app (`desktop/`): `bun run desktop` runs it, `bun run desktop:lint` and
+`bun run desktop:test` are its quick checks, and `bun run desktop:verify` is its
+full gate. The `pre-commit` hook runs the quick ones when a commit touches it.
+`bun run desktop:servers` tests the client against a real Navidrome and Jellyfin
+in Docker, for changes to `src/servers`; `bun run desktop:package` builds what a
+release ships.
+
+---
+
+## Desktop app (Rust)
+
+`desktop/` is Musica for macOS and Linux, written in Rust with
+[Rune](https://github.com/anomalyco/rune). Everything else in this file applies
+there too: test first, 500 lines, no duplication, no dead code, plain names,
+Given-When-Then tests. This section says what those rules mean in Rust.
+
+**Structure**
+
+- Organize by feature, as in `src/`: a feature owns its views, logic and tests.
+- One binary crate, no library, so the compiler sees every unused function.
+- `platform/` is the desktop's `lib/`: audio output, files, network, keychain and
+  media keys sit behind our own types. Nothing else names those crates.
+- `views` only turn state into elements and emit events. State changes live in
+  plain functions that need no window to test.
+- Never block the UI thread. Network, disk and keychain work runs on a worker
+  and comes back through `AppHandle::update`.
+- `foo.rs` with `foo/bar.rs` beside it, never `foo/mod.rs`.
+
+**Conventions**
+
+| Rule                      | In Rust                                                             |
+| ------------------------- | ------------------------------------------------------------------- |
+| No `any`                  | No `Box<dyn Any>`, no stringly typed state                          |
+| No non-null `!`           | No `unwrap`, `expect`, `panic!` or `[index]` outside tests          |
+| Discriminated unions      | `enum` with data, never a `bool` beside an `Option`                 |
+| Model expected failures   | `Result` with an error `enum`; the UI turns it into words           |
+| No swallowed errors       | Handle it, return it or log it; `let _ =` on a `Result` is rejected |
+| Prefer `readonly`         | Borrow by default, `clone` only when ownership is needed            |
+| At most 3 parameters      | Same, `self` not counted; then a struct                             |
+| No boolean trap           | An `enum`, not a second `bool` parameter                            |
+| Files, functions          | `snake_case.rs`, `snake_case()`                                     |
+| Types, constants          | `PascalCase`, `UPPER_SNAKE_CASE`                                    |
+| Suppression with a reason | `#[expect(lint, reason = "...")]` on one item, never `allow`        |
+
+- `unsafe` is forbidden. A crate that needs it belongs behind `platform/`.
+- `bun run desktop:lint` treats every lint in `desktop/Cargo.toml` as an error.
+  Limits in `desktop/clippy.toml` only get stricter.
+- Tests sit in `#[cfg(test)] mod tests` in the file they test, or in
+  `foo/tests.rs` when that would pass 500 lines. Views are tested headlessly
+  through Rune's `Runtime`: press what the listener presses, assert what they see.
+- Rune is pinned to one commit. Read its docs at that commit, not from memory.
+- Before adding a crate, check that `std` or Rune cannot do it. `cargo deny`
+  reviews its licence, advisories and source.
 
 ---
 

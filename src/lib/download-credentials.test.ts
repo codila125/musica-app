@@ -79,7 +79,7 @@ describe('downloaded track credentials', () => {
     // Given a downloads file that still holds a token
     resetFileSystem();
     await trackCache.downloadTrack(JELLYFIN_TRACK);
-    new FakeFile(MANIFEST_URI).write(JSON.stringify([JELLYFIN_TRACK]));
+    new FakeFile(MANIFEST_URI).writeSync(JSON.stringify([JELLYFIN_TRACK]));
 
     // When the downloads are read
     trackCache.refreshDownloadedTracks();
@@ -94,9 +94,9 @@ describe('downloaded track credentials', () => {
     // Given an earlier downloads file on storage that rejects writes
     resetFileSystem();
     await trackCache.downloadTrack(JELLYFIN_TRACK);
-    new FakeFile(MANIFEST_URI).write(JSON.stringify([JELLYFIN_TRACK]));
+    new FakeFile(MANIFEST_URI).writeSync(JSON.stringify([JELLYFIN_TRACK]));
     const failure = new Error('disk full');
-    const write = spyOn(FakeFile.prototype, 'write').mockImplementation(() => {
+    const write = spyOn(FakeFile.prototype, 'writeSync').mockImplementation(() => {
       throw failure;
     });
     const warning = spyOn(console, 'warn').mockImplementation(() => {});

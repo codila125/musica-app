@@ -100,6 +100,25 @@ describe('useRandomQueue', () => {
     expect(result.current.isLoading).toBe(false);
   });
 
+  it('drops an answer that comes after the listener chose something else', async () => {
+    // Given a shuffle that is still loading
+    let answer: (tracks: readonly Track[]) => void = () => {};
+    const played: Track[] = [];
+    const { result } = renderHook(() =>
+      useRandomQueue('jellyfin', () => new Promise((resolve) => (answer = resolve))),
+    );
+    act(() => result.current.start({ currentTrackId: null, play: (track) => played.push(track) }));
+
+    // When a song is picked before the answer arrives
+    act(() => result.current.clear());
+    await act(async () => answer(RANDOM_TRACKS));
+
+    // Then the late songs neither play nor replace the queue
+    expect(played).toEqual([]);
+    expect(result.current.tracks).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it('tells the user when there is no other song to play', async () => {
     // Given a loader that finds nothing
     const { result } = renderHook(() => useRandomQueue('jellyfin', async () => []));

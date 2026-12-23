@@ -27,6 +27,21 @@ updates:
       - dependency-name: "@types/react"
       - dependency-name: typescript
 
+  - package-ecosystem: cargo
+    directory: /desktop
+    target-branch: preview
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(desktop)
+    groups:
+      crates:
+        patterns: ["*"]
+    ignore:
+      # Rune has no releases yet; its pinned commit moves by hand, after a full look at the app.
+      - dependency-name: rune
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: preview

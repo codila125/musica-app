@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import type { Track } from '@/shared/types/track';
+import { readDocumentText, writeDocumentText } from './document-files';
 import {
   hasCredentials,
   restoreCredentials,
@@ -25,10 +26,6 @@ export function downloadDirectory(): Directory {
   const directory = new Directory(Paths.document, DOWNLOAD_DIRECTORY_NAME);
   if (!directory.exists) directory.create();
   return directory;
-}
-
-function downloadManifest(): File {
-  return new File(Paths.document, DOWNLOAD_MANIFEST_NAME);
 }
 
 /**
@@ -83,15 +80,20 @@ function cleanDownloadedManifest(tracks: readonly Track[]): void {
 }
 
 export function readDownloadedTracks(): readonly Track[] {
-  const manifest = downloadManifest();
-  if (!manifest.exists) return [];
-
   try {
-    const parsed: unknown = JSON.parse(manifest.textSync());
+    const manifest = readDocumentText(DOWNLOAD_MANIFEST_NAME);
+    if (manifest === null) return [];
+    const parsed: unknown = JSON.parse(manifest);
     if (!Array.isArray(parsed)) return [];
     const tracks = parsed.filter(isTrack);
     if (tracks.some(hasCredentials)) cleanDownloadedManifest(tracks);
-    return restoreCredentials(tracks.filter((track) => downloadedFileFor(track).exists));
+    // One look at the folder, instead of asking the phone about every song.
+    const saved = new Set(
+      downloadDirectory()
+        .list()
+        .map((entry) => entry.name),
+    );
+    return restoreCredentials(tracks.filter((track) => saved.has(fileNameFor(track))));
   } catch (error) {
     console.warn('Failed to read offline downloads', error);
     return [];
@@ -101,7 +103,5 @@ export function readDownloadedTracks(): readonly Track[] {
 /** Saves `tracks` to a plain file, with their logins kept in secure storage instead. */
 export function writeDownloadedManifest(tracks: readonly Track[]): void {
   saveCredentials(tracks);
-  const manifest = downloadManifest();
-  if (!manifest.exists) manifest.create({ intermediates: true });
-  manifest.write(JSON.stringify(tracks.map(withoutCredentials)));
+  writeDocumentText(DOWNLOAD_MANIFEST_NAME, JSON.stringify(tracks.map(withoutCredentials)));
 }

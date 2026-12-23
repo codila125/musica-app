@@ -55,8 +55,8 @@ describe('player fixed native timeline', () => {
     // When remote Next moves native forward eight times, into the second round
     moveNativeForward(harness, 8);
 
-    // Then the second round [a, e, d, c, b] is followed on the first session
-    expect(player.result.current.currentTrack?.id).toBe('b');
+    // Then the second round [a, d, e, b, c] is followed on the first session
+    expect(player.result.current.currentTrack?.id).toBe('c');
     expect(harness.fake.sessionBuildCount()).toBe(1);
   });
 

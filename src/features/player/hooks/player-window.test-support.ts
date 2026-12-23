@@ -12,7 +12,7 @@ import {
 } from '@/lib/audio-playlist.test-support';
 import type { Track } from '@/shared/types/track';
 import * as shuffleModule from '@/shared/utils/shuffle';
-import { usePlayer } from './use-player';
+import { type PlayerControls, usePlayer } from './use-player';
 
 export type PlayerWindowHarness = {
   /** The live fake native playlist; a new one replaces it after a playback error. */
@@ -68,6 +68,11 @@ export type RenderedPlayer = RenderHookResult<ReturnType<typeof usePlayer>, unkn
   readonly track: (id: string) => Track;
 };
 
+/** Whatever a test rendered that has the player's controls. */
+type RenderedControls = {
+  readonly result: { readonly current: PlayerControls };
+};
+
 /** Renders a focused player over `ids` once its saved playback mode has loaded. */
 export async function renderPlayer(
   ids: readonly string[],
@@ -110,12 +115,12 @@ export function advanceNatively(harness: PlayerWindowHarness, times: number): vo
 }
 
 /** Presses the in-app Next control `count` times. */
-export function pressPlayNext(player: Pick<RenderedPlayer, 'result'>, count: number): void {
+export function pressPlayNext(player: RenderedControls, count: number): void {
   for (let press = 0; press < count; press += 1) act(() => player.result.current.playNext());
 }
 
 export async function cycleModeTo(
-  player: Pick<RenderedPlayer, 'result'>,
+  player: RenderedControls,
   mode: 'normal' | 'shuffle' | 'repeat',
 ): Promise<void> {
   act(() => player.result.current.cyclePlaybackMode());

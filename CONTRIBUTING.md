@@ -22,6 +22,14 @@ bun install      # installs dependencies and enables the git hooks
 bun run android  # builds the app and opens it on a device or emulator
 ```
 
+For the desktop app you also need [rustup](https://rustup.rs) (it installs the
+pinned toolchain by itself) and three cargo tools:
+
+```bash
+cargo install --locked cargo-deny cargo-llvm-cov cargo-machete
+bun run desktop  # builds and opens the desktop app
+```
+
 Use Bun for everything. npm, pnpm, yarn and npx are rejected by the checks.
 
 ## Making a change
@@ -94,6 +102,21 @@ through the git hooks and `bun run verify`; the security scanners are CI-only.
 | Spelling                                     | typos                                                                           |
 | Safe workflows                               | actionlint, zizmor, actions pinned to commits                                   |
 
+The desktop app in `desktop/` has the same rules, checked by Rust tools through
+`bun run desktop:verify`:
+
+| Rule                                             | Checked by                                        |
+| ------------------------------------------------ | ------------------------------------------------- |
+| No `unsafe`, `unwrap`, `panic!` or bare indexing | rustc and clippy, every lint an error             |
+| Small functions, few parameters, shallow nesting | limits in `desktop/clippy.toml`                   |
+| Exceptions on one item, with a reason            | clippy `allow_attributes*`, `check:rules`         |
+| No dead code or unused crates                    | rustc `unused`, cargo-machete                     |
+| No duplication                                   | jscpd                                             |
+| Test first, Given-When-Then, no ignored tests    | cargo-llvm-cov with a rising floor, `check:rules` |
+| Formatting                                       | rustfmt                                           |
+| Safe crates with known licences and sources      | cargo-deny, Dependabot, dependency review         |
+| Builds on macOS and Linux                        | the `Desktop checks` jobs                         |
+
 Naming, one job per function, useful comments and render-only components are
 judged in review.
 
@@ -148,11 +171,11 @@ pull request and in the audit log. The production environment is restricted to
 ### Releasing (maintainers)
 
 1. Merge the release pull request into `preview` using the admin bypass, since
-   pull requests opened by bots don't run CI. This tags the version as a
-   pre-release.
+   pull requests opened by bots don't run CI. This tags the version and
+   drafts its release, which stays hidden for now.
 2. Open a pull request from `preview` to `main` and merge it with a merge
-   commit once the checks pass. Production is updated, the release is marked
-   latest, and `musica.apk` with its SHA-256 is attached.
+   commit once the checks pass. Production is updated, `musica.apk` with its
+   SHA-256 is attached, and the release is published as latest.
    `releases/latest/download/musica.apk` always serves the current version.
 
 Both branches are protected by the rulesets in

@@ -1,8 +1,8 @@
-import { RemoteSourceMessage } from '@/shared/remote-source/messages';
+import { failedResponseMessage, RemoteSourceMessage } from '@/shared/remote-source/messages';
 import type { ParseResult } from '@/shared/remote-source/parse-result';
 import { readJson } from '@/shared/remote-source/read-json';
 
-import { buildAuthParams } from './subsonic.service';
+import { buildAuthParams, refusalIn } from './subsonic.service';
 import type { SubsonicConnection } from './subsonic.types';
 
 type SubsonicRequest<T> = {
@@ -25,8 +25,10 @@ export async function requestSubsonic<T>(
         signal,
       },
     );
-    if (!response.ok) return { ok: false, error: RemoteSourceMessage.invalidSession };
-    return parse(await readJson(response));
+    if (!response.ok) return { ok: false, error: failedResponseMessage(response) };
+    const payload = await readJson(response);
+    const refusal = refusalIn(payload);
+    return refusal === null ? parse(payload) : { ok: false, error: refusal };
   } catch {
     return { ok: false, error: RemoteSourceMessage.unreachable };
   }

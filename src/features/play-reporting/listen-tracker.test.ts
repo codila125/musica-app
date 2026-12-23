@@ -151,4 +151,19 @@ describe('recordListen', () => {
     // Then the time already listened still counts toward this play
     expect(result.progress.listenedSeconds).toBe(60);
   });
+
+  it('does not count a play again after a short rewind', () => {
+    // Given a track that was counted at two minutes
+    const progress = { trackId: 'a', positionSeconds: 120, listenedSeconds: 120, isCounted: true };
+
+    // When it is rewound a little
+    const update = recordListen(progress, {
+      trackId: 'a',
+      positionSeconds: 100,
+      durationSeconds: 200,
+    });
+
+    // Then it stays counted
+    expect(update.progress.isCounted).toBe(true);
+  });
 });

@@ -11,6 +11,7 @@ const localFavoriteIds = ['local-favorite'];
 let loadedSource: string | null = null;
 let playlistFetchCount = 0;
 let favoriteFetchCount = 0;
+let favoriteAnswer: Promise<void> = Promise.resolve();
 let favorited: { source: string; trackId: string; isFavorite: boolean } | null = null;
 let deletedPlaylist: { source: string; playlistId: string } | null = null;
 
@@ -22,6 +23,7 @@ await mockModuleForFile('@/features/playlists/remote-playlists.service', () => (
   },
   fetchFavoriteTrackIds: async () => {
     favoriteFetchCount += 1;
+    await favoriteAnswer;
     return favoriteIds;
   },
   createPlaylist: async () => true,
@@ -53,6 +55,7 @@ afterEach(() => {
   loadedSource = null;
   playlistFetchCount = 0;
   favoriteFetchCount = 0;
+  favoriteAnswer = Promise.resolve();
   favorited = null;
   deletedPlaylist = null;
   localFavoriteIds.splice(0, localFavoriteIds.length, 'local-favorite');
@@ -134,5 +137,24 @@ describe('usePlaylistCollections', () => {
 
     // Then the unstar request targets Jellyfin and the selected track
     expect(favorited).toEqual({ source: 'jellyfin', trackId: 'favorite-1', isFavorite: false });
+  });
+
+  it('keeps a heart that was pressed while the favorites were loading', async () => {
+    // Given favorites that are still on their way
+    let answer: () => void = () => {};
+    favoriteAnswer = new Promise((resolve) => {
+      answer = resolve;
+    });
+    const { result } = renderHook(() => usePlaylistCollections('jellyfin'));
+
+    // When a heart is pressed before they arrive
+    await act(async () => {
+      await result.current.setFavorite('new-song', true);
+    });
+    await act(async () => answer());
+
+    // Then both the loaded ones and the new one are favorites
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.favoriteIds).toEqual(['favorite-1', 'new-song']);
   });
 });

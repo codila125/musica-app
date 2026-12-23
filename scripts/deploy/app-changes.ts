@@ -2,8 +2,11 @@
 const NON_APP_PATHS: readonly RegExp[] = [
   /^\.github\//,
   /^\.githooks\//,
-  /^scripts\//,
+  // The config plugins beside these are part of the Android build.
+  /^scripts\/(deploy|repo-rules|desktop)\//,
+  /^scripts\/brand\/(generate-icons|horizon-logo)\.ts$/,
   /^test\//,
+  /^desktop\//,
   /\.md$/,
   /\.test\.tsx?$/,
   /\.test-support\.tsx?$/,
