@@ -7,6 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use rune::Pixels;
 use rune::image::{ImageLimits, raster_rgba_cover};
 
+use super::graphics_memory::{GraphicsMemory, Raster};
+
 /// Gets the bytes behind a cover's address, or nothing when they cannot be had. Runs on a worker.
 pub type Fetch = dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync;
 
@@ -15,8 +17,10 @@ const PICTURE_SIZES: [u32; 2] = [192, 480];
 const LARGEST_SIZE: u32 = 960;
 const SIZE_PARAMETERS: [&str; 3] = ["size", "fillWidth", "fillHeight"];
 const BYTES_PER_PIXEL: u32 = 4;
-/// Room for some six hundred covers in rows, or for twenty-odd as large as they come.
-const MOST_BYTES: u64 = 96 * 1024 * 1024;
+/// Room for over two hundred covers in rows, or for eight as large as they come.
+const MOST_BYTES: u64 = 32 * 1024 * 1024;
+/// Files up to this size are kept, so a cover that comes back does not use the network again.
+const LARGEST_KEPT_FILE: usize = 256 * 1024;
 const MOST_WORKERS: usize = 4;
 
 /// The smallest prepared size that fills `pixels`.
@@ -63,6 +67,8 @@ enum Progress {
 
 struct Cover {
     pixels: Pixels,
+    /// The picture as it was sent, a small part of its size on screen.
+    file: Option<Arc<[u8]>>,
     progress: Progress,
     asked_at: u64,
 }
@@ -75,6 +81,7 @@ struct Shelf {
     wanted: Vec<Order>,
     workers: usize,
     asked: u64,
+    memory: GraphicsMemory,
 }
 
 impl Shelf {
@@ -83,11 +90,16 @@ impl Shelf {
         self.asked += 1;
         if let Some(cover) = self.covers.get_mut(&order) {
             cover.asked_at = self.asked;
+            if cover.pixels.take_reload_requested() {
+                cover.progress = Progress::Wanted;
+                self.wanted.push(order);
+            }
             return cover.pixels.clone();
         }
         let pixels = Pixels::new();
         let cover = Cover {
             pixels: pixels.clone(),
+            file: None,
             progress: Progress::Wanted,
             asked_at: self.asked,
         };
@@ -110,14 +122,20 @@ impl Shelf {
         next
     }
 
-    fn put(&mut self, order: &Order, picture: Option<Vec<u8>>) {
+    /// What was kept of a cover that is wanted again.
+    fn file(&self, order: &Order) -> Option<Arc<[u8]>> {
+        self.covers.get(order)?.file.clone()
+    }
+
+    fn put(&mut self, order: &Order, picture: Option<Picture>) {
         // The shelf may have been cleared while the cover was on its way.
         let Some(cover) = self.covers.get_mut(order) else {
             return;
         };
         cover.progress = Progress::Missing;
-        if let Some(rgba) = picture {
-            cover.pixels.set(order.size, order.size, rgba);
+        if let Some(Picture { file, raster }) = picture {
+            self.memory.hold(&cover.pixels, raster);
+            cover.file = Some(file).filter(|file| file.len() <= LARGEST_KEPT_FILE);
             cover.progress = Progress::Shown;
         }
         self.make_room(MOST_BYTES);
@@ -165,16 +183,32 @@ fn work(shelf: &Mutex<Shelf>, fetch: &Fetch) {
         let Some(order) = open(shelf).next_wanted() else {
             return;
         };
-        let picture = fetch(&order.address).and_then(|bytes| decode(&bytes, order.size));
+        let kept = open(shelf).file(&order);
+        let file = kept.or_else(|| fetch(&order.address).map(Arc::from));
+        let picture = file.and_then(|file| decode(file, order.size));
         open(shelf).put(&order, picture);
     }
 }
 
-fn decode(bytes: &[u8], size: u32) -> Option<Vec<u8>> {
-    raster_rgba_cover(bytes, size, ImageLimits::new())
+/// A cover's file, and what is in it.
+struct Picture {
+    file: Arc<[u8]>,
+    raster: Raster,
+}
+
+fn decode(file: Arc<[u8]>, size: u32) -> Option<Picture> {
+    raster_rgba_cover(&file, size, ImageLimits::new())
         // Without the address: it can carry a login.
         .inspect_err(|error| log::warn!("a cover could not be decoded: {error}"))
         .ok()
+        .map(|rgba| Picture {
+            file,
+            raster: Raster {
+                width: size,
+                height: size,
+                rgba,
+            },
+        })
 }
 
 /// All cover art. Without a way to fetch, as in pictures of the app, every cover stays empty and
@@ -228,6 +262,11 @@ impl Covers {
     /// Tries the covers that could not be fetched again, for when the server is back.
     pub fn forget_missing(&self) {
         open(&self.shelf).forget_missing();
+    }
+
+    /// Whether covers were lost while nobody looked, and drawing again would bring them back.
+    pub fn has_lost_some(&self) -> bool {
+        open(&self.shelf).memory.has_lost_some()
     }
 
     fn start_worker(&self, fetch: Arc<Fetch>) {

@@ -4,8 +4,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use rune::Pixels;
-use rune::image::{ImageLimits, raster_rgba_contain};
+use rune::image::{ImageError, ImageLimits, raster_rgba_contain};
 
+use super::graphics_memory::{GraphicsMemory, Raster};
 use super::palette::PaletteName;
 use super::picture_files::{Glyph, Material};
 
@@ -34,6 +35,7 @@ impl Picture {
 pub struct Pictures {
     decoded: RefCell<Decoded>,
     current: Cell<Option<PaletteName>>,
+    memory: GraphicsMemory,
 }
 
 impl std::fmt::Debug for Pictures {
@@ -42,7 +44,7 @@ impl std::fmt::Debug for Pictures {
             .debug_struct("Pictures")
             .field("decoded", &self.decoded.borrow().len())
             .field("current", &self.current.get())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -66,59 +68,80 @@ impl Pictures {
             .retain(|(owner, _), _| *owner == palette);
     }
 
+    /// Whether pictures were lost while nobody looked, and drawing again would bring them back.
+    pub fn has_lost_some(&self) -> bool {
+        self.memory.has_lost_some()
+    }
+
     fn picture(&self, palette: PaletteName, picture: Picture) -> Pixels {
-        self.decoded
-            .borrow_mut()
-            .entry((palette, picture))
-            .or_insert_with(|| load(picture, palette))
-            .clone()
-    }
-}
-
-fn load(picture: Picture, palette: PaletteName) -> Pixels {
-    let pixels = Pixels::new();
-    // A picture of the app has no later frame for the texture to arrive in.
-    if rune::is_headless() {
-        fill(&pixels, picture, palette);
-        return pixels;
-    }
-    let filled = pixels.clone();
-    if let Err(error) = rune::task::spawn("musica texture", move || {
-        fill(&filled, picture, palette);
-    }) {
-        log::error!("could not start decoding a texture: {error}");
-    }
-    pixels
-}
-
-fn fill(pixels: &Pixels, picture: Picture, palette: PaletteName) {
-    let limits = ImageLimits::new();
-    match raster_rgba_contain(picture.bytes(palette), LARGEST_SIDE, LARGEST_SIDE, limits) {
-        // The page's material was made for tall phones. On its side it fits a window, and its
-        // grain stays fine.
-        Ok((width, height, rgba)) if picture == Picture::Material(Material::Cloth) => {
-            pixels.set(height, width, on_its_side(&rgba, width));
+        let mut decoded = self.decoded.borrow_mut();
+        if let Some(pixels) = decoded.get(&(palette, picture)) {
+            if pixels.take_reload_requested() {
+                self.load(pixels, picture, palette);
+            }
+            return pixels.clone();
         }
-        Ok((width, height, rgba)) => pixels.set(width, height, rgba),
+        let pixels = Pixels::new();
+        self.load(&pixels, picture, palette);
+        decoded.insert((palette, picture), pixels.clone());
+        pixels
+    }
+
+    fn load(&self, pixels: &Pixels, picture: Picture, palette: PaletteName) {
+        // A picture of the app has no later frame for the texture to arrive in.
+        if rune::is_headless() {
+            fill(&self.memory, pixels, (picture, palette));
+            return;
+        }
+        let filled = pixels.clone();
+        let memory = self.memory.clone();
+        if let Err(error) = rune::task::spawn("musica texture", move || {
+            fill(&memory, &filled, (picture, palette));
+        }) {
+            log::error!("could not start decoding a texture: {error}");
+        }
+    }
+}
+
+fn fill(memory: &GraphicsMemory, pixels: &Pixels, (picture, palette): (Picture, PaletteName)) {
+    match decode(picture, palette) {
+        Ok(raster) => memory.hold(pixels, raster),
         Err(error) => log::error!("a texture could not be decoded: {error}"),
     }
 }
 
-/// Swaps the rows and columns of a picture `width` pixels wide.
-fn on_its_side(rgba: &[u8], width: u32) -> Vec<u8> {
+fn decode(picture: Picture, palette: PaletteName) -> Result<Raster, ImageError> {
+    let limits = ImageLimits::new();
+    let (width, height, rgba) =
+        raster_rgba_contain(picture.bytes(palette), LARGEST_SIDE, LARGEST_SIDE, limits)?;
+    let raster = Raster {
+        width,
+        height,
+        rgba,
+    };
+    // The page's material was made for tall phones. On its side it fits a window, and its grain
+    // stays fine.
+    Ok(if picture == Picture::Material(Material::Cloth) {
+        on_its_side(&raster)
+    } else {
+        raster
+    })
+}
+
+/// Swaps the rows and columns of a picture.
+fn on_its_side(raster: &Raster) -> Raster {
     const PIXEL: usize = 4;
-    let row_length = usize::try_from(width).unwrap_or(usize::MAX);
-    (0..row_length)
-        .flat_map(|column| {
-            rgba.as_chunks::<PIXEL>()
-                .0
-                .iter()
-                .skip(column)
-                .step_by(row_length)
-        })
-        .flatten()
-        .copied()
-        .collect()
+    let row_length = usize::try_from(raster.width).unwrap_or(usize::MAX);
+    let mut rgba = Vec::with_capacity(raster.rgba.len());
+    for column in 0..row_length {
+        let pixels = raster.rgba.as_chunks::<PIXEL>().0.iter();
+        rgba.extend(pixels.skip(column).step_by(row_length).flatten());
+    }
+    Raster {
+        width: raster.height,
+        height: raster.width,
+        rgba,
+    }
 }
 
 #[cfg(test)]
@@ -128,13 +151,18 @@ mod tests {
     #[test]
     fn turns_a_picture_on_its_side() {
         // Given a picture two wide and three high, each pixel a number
-        let picture: Vec<u8> = (1..=6).flat_map(|pixel| [pixel; 4]).collect();
+        let picture = Raster {
+            width: 2,
+            height: 3,
+            rgba: (1..=6).flat_map(|pixel| [pixel; 4]).collect(),
+        };
 
         // When it is turned
-        let turned = on_its_side(&picture, 2);
+        let turned = on_its_side(&picture);
 
         // Then its columns are its rows
-        let pixels: Vec<u8> = turned.iter().copied().step_by(4).collect();
+        let pixels: Vec<u8> = turned.rgba.iter().copied().step_by(4).collect();
+        assert_eq!((turned.width, turned.height), (3, 2));
         assert_eq!(pixels, [1, 3, 5, 2, 4, 6]);
     }
 
@@ -193,11 +221,7 @@ mod tests {
         let broken: Vec<_> = PaletteName::ALL
             .into_iter()
             .flat_map(|palette| pictures.iter().map(move |picture| (*picture, palette)))
-            .filter(|(picture, palette)| {
-                let pixels = Pixels::new();
-                fill(&pixels, *picture, *palette);
-                pixels.size() == (0, 0)
-            })
+            .filter(|(picture, palette)| decode(*picture, *palette).is_err())
             .collect();
 
         // Then none is broken

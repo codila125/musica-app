@@ -153,6 +153,24 @@ fn keeps_the_cover_on_screen_however_little_room_there_is() {
 }
 
 #[test]
+fn does_not_fetch_a_kept_cover_again() {
+    // Given a cover whose picture the graphics card let go of
+    let shelf = a_shelf_with(&["a"]);
+    work(&shelf, &|_: &str| Some(a_picture()));
+    let mut again = open(&shelf);
+    again.wanted.push(an_order("a"));
+    again.workers = 1;
+    drop(again);
+
+    // When it is wanted again while the server is away
+    work(&shelf, &|_: &str| None);
+
+    // Then it is shown all the same
+    let shelf = open(&shelf);
+    assert!(shelf.covers[&an_order("a")].progress == Progress::Shown);
+}
+
+#[test]
 fn drops_a_cover_that_arrives_after_the_source_changed() {
     // Given a cover on its way
     let shelf = a_shelf_with(&["a"]);
@@ -160,7 +178,7 @@ fn drops_a_cover_that_arrives_after_the_source_changed() {
     open(&shelf).clear();
 
     // When it arrives
-    open(&shelf).put(&order, Some(vec![0; 192 * 192 * 4]));
+    open(&shelf).put(&order, decode(a_picture().into(), order.size));
 
     // Then it is not kept
     assert!(open(&shelf).covers.is_empty());
