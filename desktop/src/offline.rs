@@ -4,6 +4,7 @@ mod view;
 
 pub use view::show;
 
+use crate::library::search::Searched;
 use crate::library::song_order::{found, sorted};
 use crate::music::Track;
 use crate::player::QueueOrigin;
@@ -24,7 +25,8 @@ impl Offline {
 impl State {
     /// Lists the saved songs again, after they or the way to look at them changed.
     pub fn arrange_offline(&mut self) {
-        let songs = found(self.saving.saved(), self.library.search.query());
+        let query = self.library.search.query_of(&Searched::Offline);
+        let songs = found(self.saving.saved(), query);
         self.offline.0 = sorted(songs, self.preferences.sort_offline);
         self.register_songs(&QueueOrigin::Downloads);
     }

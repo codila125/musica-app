@@ -93,7 +93,7 @@ pub const fn source_kind(route: &Route) -> SourceKind {
     }
 }
 
-const fn is_collection(route: &Route) -> bool {
+pub const fn is_collection(route: &Route) -> bool {
     matches!(route, Route::Playlist(_) | Route::Favorites(_))
 }
 

@@ -5,6 +5,7 @@ mod parse;
 
 use std::cmp::Reverse;
 use std::fmt;
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 
 use serde::{Deserialize, Serialize};
@@ -88,11 +89,16 @@ fn read_response(mut payload: Value) -> Result<Value, Failure> {
 #[derive(Debug)]
 pub struct Subsonic {
     connection: SubsonicConnection,
+    /// Held while a song is found in a playlist and removed by its position.
+    removing: Mutex<()>,
 }
 
 impl Subsonic {
     pub const fn new(connection: SubsonicConnection) -> Self {
-        Self { connection }
+        Self {
+            connection,
+            removing: Mutex::new(()),
+        }
     }
 
     /// An address for `method`, carrying the login.
@@ -220,6 +226,16 @@ impl Subsonic {
     }
 }
 
+/// Where the song that was listed at `listed` is now: its nearest place, if it is there twice.
+fn position_now<'a>(entries: &'a [Track], (id, listed): (&str, &str)) -> Option<&'a str> {
+    let place = |position: &str| position.parse::<usize>().unwrap_or_default();
+    entries
+        .iter()
+        .filter(|entry| entry.id == id)
+        .filter_map(|entry| entry.playlist_entry_id.as_deref())
+        .min_by_key(|position| place(position).abs_diff(place(listed)))
+}
+
 impl MusicSource for Subsonic {
     fn kind(&self) -> SourceKind {
         SourceKind::Subsonic
@@ -229,6 +245,12 @@ impl MusicSource for Subsonic {
     fn tracks(&self, page: &TrackPage) -> Result<Vec<Track>, SourceError> {
         let body = self.search("song", page)?;
         self.tracks_of(body.get("searchResult3").and_then(|r| r.get("song")))
+    }
+
+    fn track(&self, id: &str) -> Result<Option<Track>, SourceError> {
+        let body = self.call("getSong", &[("id", id)])?;
+        let song = body.get("song");
+        Ok(song.and_then(|song| parse::track(song, self)))
     }
 
     fn random_tracks(&self, count: usize) -> Result<Vec<Track>, SourceError> {
@@ -297,11 +319,15 @@ impl MusicSource for Subsonic {
     }
 
     fn remove_from_playlist(&self, playlist_id: &str, track: &Track) -> Result<(), SourceError> {
-        let index = track.playlist_entry_id.as_deref();
-        let query = [
-            ("playlistId", playlist_id),
-            ("songIndexToRemove", index.ok_or(SourceError::Unsupported)?),
-        ];
+        let listed = track.playlist_entry_id.as_deref();
+        let listed = listed.ok_or(SourceError::Unsupported)?;
+        let _guard = self.removing.lock().unwrap_or_else(PoisonError::into_inner);
+        // The server only takes a position, and the page's may be from before another change.
+        let entries = self.playlist_tracks(playlist_id)?;
+        let Some(index) = position_now(&entries, (&track.id, listed)) else {
+            return Ok(());
+        };
+        let query = [("playlistId", playlist_id), ("songIndexToRemove", index)];
         self.change("updatePlaylist", &query)
     }
 

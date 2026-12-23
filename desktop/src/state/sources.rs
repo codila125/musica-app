@@ -171,7 +171,7 @@ impl State {
             log::error!("a login could not be written as text");
         }
         self.sources.put(Server { connection, source });
-        self.activate(Some(kind));
+        self.choose(kind);
     }
 
     /// Signs out of a server and forgets the login.
@@ -195,7 +195,15 @@ impl State {
     /// Call after the listener changed which folders hold music, once they are scanned.
     pub fn refresh_local_source(&mut self) {
         self.sources.local = self.local_source();
-        self.sources.generation += 1;
+        // A server stays open as it is. Before the logins were read, one may still turn up.
+        let is_elsewhere = self
+            .sources
+            .active
+            .is_some_and(|kind| kind != SourceKind::Local);
+        if is_elsewhere || !self.sources.is_settled {
+            return;
+        }
+        self.leave_generation();
         let before = self.sources.generation;
         self.settle_source();
         // The same source stays open, with other songs in it.
@@ -207,8 +215,16 @@ impl State {
     /// Switches to `kind`, which must be available, and remembers the choice.
     pub fn select_source(&mut self, kind: SourceKind) {
         if self.sources.get(kind).is_some() && self.sources.active != Some(kind) {
-            self.activate(Some(kind));
+            self.choose(kind);
         }
+    }
+
+    /// Opens a source the listener picked, which is the one to open next time too.
+    fn choose(&mut self, kind: SourceKind) {
+        if self.preferences.source != Some(kind) {
+            self.prefer(|preferences| preferences.source = Some(kind));
+        }
+        self.activate(Some(kind));
     }
 
     fn local_source(&self) -> Option<Arc<dyn MusicSource>> {
@@ -236,18 +252,21 @@ impl State {
     fn activate(&mut self, kind: Option<SourceKind>) {
         let is_first = self.sources.active.is_none();
         self.sources.active = kind;
-        self.sources.generation += 1;
+        self.leave_generation();
         if !is_first {
             self.stop_for_new_source();
             self.covers.clear();
-        }
-        if kind.is_some() && self.preferences.source != kind {
-            self.prefer(|preferences| preferences.source = kind);
         }
         self.open_afresh(Restart::Clearing);
         if is_first {
             self.restore_queue();
         }
+    }
+
+    /// Answers that are on their way will be dropped, so nothing may wait for them.
+    const fn leave_generation(&mut self) {
+        self.sources.generation += 1;
+        self.library.random.stop_waiting();
     }
 
     /// Loads everything that comes from the open source again.
@@ -326,6 +345,8 @@ mod tests {
     fn reads_the_songs_again_after_the_folders_were_read_again() {
         // Given a computer whose music is open
         let mut bench = Bench::new();
+        bench.state.open_sources();
+        bench.settle();
         bench
             .state
             .prefer(|preferences| preferences.music_folders.push("/music".into()));
@@ -339,6 +360,46 @@ mod tests {
         // Then the same source is open, and its songs load again
         assert_eq!(bench.state.sources.active_kind(), Some(SourceKind::Local));
         assert_eq!(bench.state.home_loading(), Loading::First);
+    }
+
+    #[test]
+    fn waits_for_the_saved_logins_before_it_opens_local_music() {
+        // Given a server that was used last, and a folder of music
+        let mut bench = Bench::new();
+        bench.state.add_server(jellyfin());
+        bench.settle();
+        let mut bench = bench.relaunch();
+        bench
+            .state
+            .prefer(|preferences| preferences.music_folders.push("/music".into()));
+
+        // When the folder has been read before the logins
+        bench.state.refresh_local_source();
+        let early = bench.state.sources.active_kind();
+        bench.state.open_sources();
+        bench.settle();
+
+        // Then the server is opened, not the folder
+        assert_eq!(early, None);
+        let active = bench.state.sources.active_kind();
+        assert_eq!(active, Some(SourceKind::Jellyfin));
+    }
+
+    #[test]
+    fn leaves_the_open_server_alone_when_a_folder_was_read() {
+        // Given a server that is open
+        let mut bench = Bench::with_source(FakeSource::with_songs(tracks(&["a"])));
+        bench
+            .state
+            .prefer(|preferences| preferences.music_folders.push("/music".into()));
+
+        // When a folder of music has been read
+        let before = bench.state.sources.generation();
+        bench.state.refresh_local_source();
+
+        // Then it can be picked, and the server's songs are not loaded again
+        assert!(bench.state.sources.get(SourceKind::Local).is_some());
+        assert_eq!(bench.state.sources.generation(), before);
     }
 
     #[test]

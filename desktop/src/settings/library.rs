@@ -128,6 +128,8 @@ mod tests {
         // Given a folder holding a song
         let folder = music_folder();
         let mut bench = Bench::new();
+        bench.state.open_sources();
+        bench.settle();
 
         // When it is chosen twice
         bench.state.add_folders(vec![folder.path().to_owned()]);
@@ -145,6 +147,8 @@ mod tests {
         // Given one chosen folder
         let folder = music_folder();
         let mut bench = Bench::new();
+        bench.state.open_sources();
+        bench.settle();
         bench.state.add_folders(vec![folder.path().to_owned()]);
         bench.settle();
 

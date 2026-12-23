@@ -1,5 +1,6 @@
 //! The local library as a place music comes from.
 
+use std::collections::HashMap;
 use std::hash::{BuildHasher as _, RandomState};
 use std::io;
 
@@ -59,6 +60,12 @@ impl MusicSource for LocalLibrary {
         let mut found = Self::music(&songs, |song| query::matches(song, &text));
         query::sort_songs(&mut found, page.sort);
         Ok(self.to_tracks(&page_of(found, page)))
+    }
+
+    fn track(&self, id: &str) -> Result<Option<Track>, SourceError> {
+        let songs = self.songs();
+        let found = songs.iter().find(|song| song.id == id);
+        Ok(found.map(|song| query::to_track(song, &self.covers_folder)))
     }
 
     fn random_tracks(&self, count: usize) -> Result<Vec<Track>, SourceError> {
@@ -141,11 +148,14 @@ impl MusicSource for LocalLibrary {
     /// In the order they were liked; a song that is gone is left out.
     fn favorite_tracks(&self) -> Result<Vec<Track>, SourceError> {
         let songs = self.songs();
+        let by_id: HashMap<&str, &Song> = Self::music(&songs, |_| true)
+            .into_iter()
+            .map(|song| (song.id.as_str(), song))
+            .collect();
         let found: Vec<&Song> = self
             .favorite_ids()?
             .iter()
-            .filter_map(|id| songs.iter().find(|song| song.id == *id))
-            .filter(|song| query::is_music(song))
+            .filter_map(|id| by_id.get(id.as_str()).copied())
             .collect();
         Ok(self.to_tracks(&found))
     }

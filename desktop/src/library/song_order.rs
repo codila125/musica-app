@@ -11,8 +11,8 @@ pub fn sorted(mut tracks: Vec<Track>, selection: SortSelection) -> Vec<Track> {
     };
     match selection.sort {
         TrackSort::Date => tracks.sort_by(|left, right| {
-            let added = |track: &Track| track.downloaded_at.unwrap_or(0);
-            directed(added(left).cmp(&added(right)))
+            let saved = left.downloaded_at.cmp(&right.downloaded_at);
+            directed(saved.then_with(|| left.added_at.cmp(&right.added_at)))
         }),
         TrackSort::Length => {
             tracks.sort_by(|left, right| directed(left.duration_ms.cmp(&right.duration_ms)));

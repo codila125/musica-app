@@ -183,10 +183,7 @@ fn handle(look: &RowLook, (track, index): (&Track, usize), is_lifted: bool) -> E
 impl State {
     /// Plays a song from the queue, which stays in the order it has.
     pub(super) fn play_from_queue(&mut self, track: &Track) {
-        let Some(origin) = self.playback.player().origin().cloned() else {
-            return;
-        };
-        self.play(|player, now| player.toggle_track(track, &origin, now));
+        self.play(|player, now| player.jump_to(&track.id, now));
         if self.now_playing.stage == Stage::Full(Some(Panel::Queue)) {
             self.now_playing.stage = Stage::Full(None);
         }

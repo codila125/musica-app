@@ -55,6 +55,8 @@ pub struct TrackPage {
 pub trait MusicSource: fmt::Debug + Send + Sync {
     fn kind(&self) -> SourceKind;
     fn tracks(&self, page: &TrackPage) -> Result<Vec<Track>, SourceError>;
+    /// One song of the library, or `None` when it is gone.
+    fn track(&self, id: &str) -> Result<Option<Track>, SourceError>;
     fn random_tracks(&self, count: usize) -> Result<Vec<Track>, SourceError>;
     fn albums(&self, page: &TrackPage) -> Result<Vec<AlbumSummary>, SourceError>;
     fn artists(&self, page: &TrackPage) -> Result<Vec<ArtistSummary>, SourceError>;

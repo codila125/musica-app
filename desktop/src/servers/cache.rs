@@ -117,6 +117,10 @@ impl<S: MusicSource> MusicSource for Cached<S> {
         self.inner.tracks(page)
     }
 
+    fn track(&self, id: &str) -> Result<Option<Track>, SourceError> {
+        self.inner.track(id)
+    }
+
     fn random_tracks(&self, count: usize) -> Result<Vec<Track>, SourceError> {
         self.inner.random_tracks(count)
     }

@@ -23,6 +23,10 @@ const DEVICE_NAME: &str = if cfg!(target_os = "macos") {
     "Musica for Linux"
 };
 const COLLECTION_PAGE_SIZE: usize = 50;
+/// Their ids go into an address, which servers only read up to some 8,000 characters.
+const ALBUMS_AT_ONCE: usize = 100;
+/// These lists are put in order here, so they must come with the date a song was added.
+const WITH_DATES: (&str, &str) = ("fields", "DateCreated");
 /// Jellyfin counts time in 100-nanosecond ticks.
 const TICKS_PER_MS: f64 = 10_000.0;
 
@@ -241,9 +245,13 @@ impl Jellyfin {
             let mut paged = query.to_vec();
             paged.extend([("startIndex", start.as_str()), ("limit", limit.as_str())]);
             let records = parse::records(self.items(path, &paged)?)?;
+            // A server or cache that ignores where to start sends the same page for ever.
+            let is_repeated = !records.is_empty() && all.ends_with(&records);
             let is_last = records.len() < COLLECTION_PAGE_SIZE;
-            all.extend(records);
-            if is_last {
+            if !is_repeated {
+                all.extend(records);
+            }
+            if is_last || is_repeated {
                 return Ok(all);
             }
         }
@@ -254,6 +262,7 @@ impl Jellyfin {
             ("includeItemTypes", "Audio"),
             ("isFavorite", "true"),
             ("recursive", "true"),
+            WITH_DATES,
         ];
         self.all_pages(&["Items"], &query)
     }
@@ -295,6 +304,11 @@ impl MusicSource for Jellyfin {
         ];
         let reply = self.page(&["Items"], page, &query)?;
         Ok(self.tracks_of(&parse::records(reply)?))
+    }
+
+    fn track(&self, id: &str) -> Result<Option<Track>, SourceError> {
+        let records = parse::records(self.items(&["Items"], &[("Ids", id)])?)?;
+        Ok(self.tracks_of(&records).into_iter().next())
     }
 
     fn random_tracks(&self, count: usize) -> Result<Vec<Track>, SourceError> {
@@ -349,19 +363,17 @@ impl MusicSource for Jellyfin {
         let records = parse::records(self.items(&["Items"], &query)?)?;
         let tracks = self.tracks_of(&records);
         let album_ids = parse::album_ids(&records);
-        if album_ids.is_empty() {
-            return Ok(ArtistDetail {
-                albums: Vec::new(),
-                tracks,
-            });
+        let mut albums = Vec::new();
+        for ids in album_ids.chunks(ALBUMS_AT_ONCE) {
+            let ids = ids.join(",");
+            let query = [("Ids", ids.as_str()), ("SortBy", "ProductionYear,SortName")];
+            let records = parse::records(self.items(&["Items"], &query)?)?;
+            albums.extend(parse::albums(&records, &self.connection));
         }
-        let ids = album_ids.join(",");
-        let query = [("Ids", ids.as_str()), ("SortBy", "ProductionYear,SortName")];
-        let albums = parse::records(self.items(&["Items"], &query)?)?;
-        Ok(ArtistDetail {
-            albums: parse::albums(&albums, &self.connection),
-            tracks,
-        })
+        if album_ids.len() > ALBUMS_AT_ONCE {
+            albums.sort_by_cached_key(|album| (album.year, album.name.to_lowercase()));
+        }
+        Ok(ArtistDetail { albums, tracks })
     }
 
     fn playlists(&self) -> Result<Vec<PlaylistSummary>, SourceError> {
@@ -371,7 +383,7 @@ impl MusicSource for Jellyfin {
     }
 
     fn playlist_tracks(&self, playlist_id: &str) -> Result<Vec<Track>, SourceError> {
-        let records = self.all_pages(&["Playlists", playlist_id, "Items"], &[])?;
+        let records = self.all_pages(&["Playlists", playlist_id, "Items"], &[WITH_DATES])?;
         Ok(self.tracks_of(&records))
     }
 

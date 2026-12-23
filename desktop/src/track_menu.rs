@@ -137,8 +137,11 @@ impl State {
             return;
         };
         let (id, removed) = (id.clone(), track.clone());
+        let playlist = id.clone();
         self.remove_from_playlist(&id, track, move |state| {
             state.drop_from_page(&origin, &removed);
+            // The songs behind it have moved up, and their places are how they are removed.
+            state.reload_playlist_page(&playlist);
         });
     }
 

@@ -64,6 +64,7 @@ pub fn track(song: &Value, source: &Subsonic) -> Option<Track> {
         duration_ms: duration_ms(song),
         artwork_url: cover_art_url(song, source),
         format: filled(song, "suffix").map(|suffix| suffix.to_uppercase()),
+        added_at: filled(song, "created"),
         gain_db: replay_gain_db(song),
         ..Track::default()
     };

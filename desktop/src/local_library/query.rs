@@ -1,6 +1,6 @@
 //! Searching, ordering and grouping the indexed songs.
 
-use std::cmp::Ordering;
+use std::cmp::{Ordering, Reverse};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -29,6 +29,7 @@ pub fn to_track(song: &Song, covers: &Path) -> Track {
             .path
             .extension()
             .map(|extension| extension.to_string_lossy().to_uppercase()),
+        added_at: Some(format!("{:020}", song.modified)),
         gain_db: song.gain_db,
         ..Track::default()
     }
@@ -68,14 +69,19 @@ const fn directed(order: Ordering, direction: SortDirection) -> Ordering {
 }
 
 pub fn sort_songs(songs: &mut [&Song], selection: SortSelection) {
-    songs.sort_by(|left, right| {
-        let order = match selection.sort {
-            TrackSort::Date => left.modified.cmp(&right.modified),
-            TrackSort::Length => left.duration_ms.cmp(&right.duration_ms),
-            TrackSort::Alphabetical => left.title.to_lowercase().cmp(&right.title.to_lowercase()),
-        };
-        directed(order, selection.direction)
-    });
+    let descending = selection.direction == SortDirection::Descending;
+    match (selection.sort, descending) {
+        (TrackSort::Date, false) => songs.sort_by_key(|song| song.modified),
+        (TrackSort::Date, true) => songs.sort_by_key(|song| Reverse(song.modified)),
+        (TrackSort::Length, false) => songs.sort_by_key(|song| song.duration_ms),
+        (TrackSort::Length, true) => songs.sort_by_key(|song| Reverse(song.duration_ms)),
+        (TrackSort::Alphabetical, false) => {
+            songs.sort_by_cached_key(|song| song.title.to_lowercase());
+        }
+        (TrackSort::Alphabetical, true) => {
+            songs.sort_by_cached_key(|song| Reverse(song.title.to_lowercase()));
+        }
+    }
 }
 
 /// The order of one album: disc, then track number, then title.

@@ -110,11 +110,35 @@ impl Queue {
         }
     }
 
-    pub fn set_mode(&mut self, mode: PlaybackMode, pick: &mut PickIndex) {
-        if mode != self.mode {
-            self.mode = mode;
-            self.set_order(ordered(&self.tracks, mode, pick));
+    /// Lines the page's songs up afresh. Songs from other pages stay where the listener put them.
+    pub fn set_mode(&mut self, mode: PlaybackMode, playing_id: Option<&str>, pick: &mut PickIndex) {
+        if mode == self.mode {
+            return;
         }
+        self.mode = mode;
+        let mut order = ordered(&self.tracks, mode, pick);
+        if let Some(playing) = playing_id.and_then(|id| self.position(id)) {
+            self.keep_guests(&mut order, playing);
+        }
+        self.set_order(order);
+    }
+
+    /// Puts the songs that are not the page's own into `order`: the playing one behind the song
+    /// it followed, and those still to come right behind the playing one.
+    fn keep_guests(&self, order: &mut Tracks, playing: usize) {
+        let place = |order: &Tracks, id: &str| order.iter().position(|track| track.id == id);
+        let is_guest = |track: &&Arc<Track>| !has(&self.tracks, &track.id);
+        let Some(current) = self.order.get(playing) else {
+            return;
+        };
+        if is_guest(&current) {
+            let mut before = self.order.iter().take(playing).rev();
+            let after = before.find_map(|track| place(order, &track.id));
+            order.insert(after.map_or(0, |index| index + 1), Arc::clone(current));
+        }
+        let first = place(order, &current.id).map_or(0, |index| index + 1);
+        let guests = self.order.iter().skip(playing + 1).filter(is_guest);
+        order.splice(first..first, guests.map(Arc::clone));
     }
 
     fn set_order(&mut self, order: Tracks) {

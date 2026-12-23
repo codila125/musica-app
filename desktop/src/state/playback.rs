@@ -264,7 +264,7 @@ mod tests {
     use crate::music::SourceKind;
     use crate::platform::audio::AudioEvent;
     use crate::player::test_support::{track, tracks};
-    use crate::player::{PlaybackMode, QueueOrigin};
+    use crate::player::{PlaybackMode, PlaybackSession, QueueOrigin};
     use crate::sleep_timer::SleepChoice;
     use crate::state::testing::{Bench, FakeSource, jellyfin};
 
@@ -313,6 +313,32 @@ mod tests {
         let player = bench.state.playback.player();
         assert_eq!(player.current_track().unwrap().id, "a");
         assert!(!player.is_playing());
+    }
+
+    #[test]
+    fn brings_back_a_song_that_is_not_on_the_first_page() {
+        // Given a song far down in a library that played last
+        let songs: Vec<_> = (0..60).map(|index| track(&format!("s{index}"))).collect();
+        let mut bench = Bench::new();
+        let session = PlaybackSession {
+            origin: SONGS,
+            track_id: "s55".to_owned(),
+            position_seconds: 3.0,
+        };
+        bench
+            .state
+            .prefer(|preferences| preferences.playback_session = Some(session));
+
+        // When the app is launched again
+        let mut bench = bench.relaunch_with(FakeSource::with_songs(songs));
+        bench.state.restore_queue();
+        bench.settle();
+
+        // Then the song is back, paused, with the first page behind it
+        let player = bench.state.playback.player();
+        assert_eq!(player.current_track().unwrap().id, "s55");
+        assert!(!player.is_playing());
+        assert_eq!(player.upcoming()[0].id, "s0");
     }
 
     #[test]

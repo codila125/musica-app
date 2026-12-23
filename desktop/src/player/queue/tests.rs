@@ -247,13 +247,29 @@ fn shuffles_and_restores_the_order_with_the_mode() {
     let mut queue = queue(&["a", "b", "c"]);
 
     // When shuffle turns on, then off
-    queue.set_mode(PlaybackMode::Shuffle, &mut pick_first());
+    queue.set_mode(PlaybackMode::Shuffle, None, &mut pick_first());
     let shuffled = ids(queue.order()).join("");
-    queue.set_mode(PlaybackMode::Normal, &mut pick_first());
+    queue.set_mode(PlaybackMode::Normal, None, &mut pick_first());
 
     // Then the tracks are shuffled, and back in order
     assert_eq!(shuffled, "bca");
     assert_eq!(ids(queue.order()), ["a", "b", "c"]);
+}
+
+#[test]
+fn keeps_songs_of_other_pages_when_the_mode_changes() {
+    // Given a queue with a song from another page lined up behind the playing one
+    let mut queue = queue(&["a", "b", "c"]);
+    queue.play_next("a", song("x"));
+
+    // When shuffle turns on, then off
+    queue.set_mode(PlaybackMode::Shuffle, Some("a"), &mut pick_last());
+    let shuffled = ids(queue.order()).join("");
+    queue.set_mode(PlaybackMode::Normal, Some("a"), &mut pick_last());
+
+    // Then it still comes right after the playing one
+    assert_eq!(shuffled, "axbc");
+    assert_eq!(ids(queue.order()), ["a", "x", "b", "c"]);
 }
 
 #[test]

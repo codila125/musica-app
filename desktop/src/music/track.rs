@@ -24,6 +24,8 @@ pub struct Track {
     pub format: Option<String>,
     /// Unix seconds, for tracks saved for offline listening.
     pub downloaded_at: Option<u64>,
+    /// When it joined its library, as text that sorts by time, when the source says so.
+    pub added_at: Option<String>,
     /// Loudness normalization gain, when the source has analysed the track.
     pub gain_db: Option<f32>,
     /// This track's place in a server playlist, distinct from its library id.

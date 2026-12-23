@@ -20,6 +20,9 @@ impl State {
 
     pub fn select_tab(&mut self, tab: Tab) {
         self.navigate(|navigation| navigation.select_tab(tab));
+        if tab == Tab::Playlists {
+            self.refresh_collections();
+        }
     }
 
     pub fn go_back(&mut self) -> bool {

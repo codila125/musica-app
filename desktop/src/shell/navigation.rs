@@ -107,13 +107,11 @@ impl<Route> Navigation<Route> {
     }
 
     /// Opens the search of this page, or of Home from a page without songs to search.
-    pub fn open_search(&mut self) {
-        let has_search = match self.tab {
-            Tab::Home => self.pages().is_empty(),
-            Tab::Offline => true,
-            Tab::Playlists => !self.pages().is_empty(),
-            Tab::Settings => false,
-        };
+    /// `is_searchable` tells it of a page opened from a tab's first one.
+    pub fn open_search(&mut self, is_searchable: impl FnOnce(&Route) -> bool) {
+        let has_search = self
+            .route()
+            .map_or(matches!(self.tab, Tab::Home | Tab::Offline), is_searchable);
         if !has_search {
             self.select_tab(Tab::Home);
             if !self.pages().is_empty() {
@@ -241,7 +239,7 @@ mod tests {
         let mut navigation = opened(&[]);
         navigation.select_tab(Tab::Playlists);
         navigation.open("Morning");
-        navigation.open_search();
+        navigation.open_search(|_| true);
 
         // When the listener goes back
         navigation.go_back();
@@ -258,7 +256,7 @@ mod tests {
         navigation.select_tab(Tab::Settings);
 
         // When the search is asked for
-        navigation.open_search();
+        navigation.open_search(|_| true);
 
         // Then Home's first page opens with its search
         assert_eq!((navigation.tab(), navigation.route()), (Tab::Home, None));

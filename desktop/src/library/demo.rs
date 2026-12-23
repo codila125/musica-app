@@ -184,7 +184,7 @@ pub fn home(state: &mut State, palette: PaletteName) {
 fn search(state: &mut State, words: &str) {
     let found = super::song_order::found(state.home.songs(), words);
     state.home.songs = PagedList::of(found);
-    state.navigation.open_search();
+    state.navigation.open_search(|_| true);
     state.library.search = Search::of(words);
 }
 

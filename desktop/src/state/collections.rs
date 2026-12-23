@@ -1,6 +1,6 @@
 //! The open source's playlists and favorites, and changes to them.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use rune::Tx;
 
@@ -14,6 +14,10 @@ pub struct Collections {
     playlists: Vec<PlaylistSummary>,
     favorites: HashSet<String>,
     loading: Loading,
+    /// Songs whose heart the source is being told about, and how it should be in the end.
+    telling: HashMap<String, bool>,
+    /// Counts changes, so an answer from before one of them is not taken for the latest.
+    changes: u32,
 }
 
 type Loaded = (Vec<PlaylistSummary>, Vec<String>);
@@ -30,11 +34,11 @@ fn load(source: &dyn MusicSource) -> Result<Loaded, SourceError> {
 impl Collections {
     /// Playlists and favorites that are already there, for pictures of the app.
     #[cfg(debug_assertions)]
-    pub const fn of(playlists: Vec<PlaylistSummary>, favorites: HashSet<String>) -> Self {
+    pub fn of(playlists: Vec<PlaylistSummary>, favorites: HashSet<String>) -> Self {
         Self {
             playlists,
             favorites,
-            loading: Loading::Idle,
+            ..Self::default()
         }
     }
 
@@ -62,6 +66,16 @@ impl Collections {
         }
     }
 
+    /// Takes in what the source has, with the hearts it has not heard of yet.
+    fn adopt(&mut self, (playlists, favorites): Loaded) {
+        self.playlists = playlists;
+        self.favorites = favorites.into_iter().collect();
+        self.loading = Loading::Idle;
+        for (track_id, is_favorite) in self.telling.clone() {
+            self.mark(&track_id, is_favorite);
+        }
+    }
+
     fn count(&mut self, playlist_id: &str, change: isize) {
         let playlist = self
             .playlists
@@ -77,25 +91,40 @@ impl State {
     /// Loads the open source's playlists and favorites afresh.
     pub fn load_collections(&mut self) {
         self.collections = Collections::default();
+        if self.sources.active().is_none() {
+            self.index_for_spotlight();
+            return;
+        }
+        self.collections.loading = Loading::First;
+        self.ask_for_collections();
+    }
+
+    /// Looks for changes made elsewhere. What is shown stays until the answer comes.
+    pub fn refresh_collections(&self) {
+        if self.collections.loading == Loading::Idle {
+            self.ask_for_collections();
+        }
+    }
+
+    fn ask_for_collections(&self) {
         let Some(source) = self.sources.active() else {
             return;
         };
-        self.collections.loading = Loading::First;
+        let changes = self.collections.changes;
         self.ask(
             move || load(&*source),
-            |state, loaded, _| match loaded {
-                Ok((playlists, favorites)) => {
-                    state.collections = Collections {
-                        playlists,
-                        favorites: favorites.into_iter().collect(),
-                        loading: Loading::Idle,
-                    };
+            move |state, loaded, _| match loaded {
+                Ok(_) if state.collections.changes != changes => state.ask_for_collections(),
+                Ok(loaded) => {
+                    state.collections.adopt(loaded);
                     state.follow_system();
                     state.index_for_spotlight();
                 }
                 Err(error) => {
                     log::warn!("playlists and favorites did not load: {error}");
-                    state.collections.loading = Loading::Failed(error);
+                    if state.collections.loading == Loading::First {
+                        state.collections.loading = Loading::Failed(error);
+                    }
                 }
             },
         );
@@ -103,18 +132,39 @@ impl State {
 
     /// Adds `track` to the open source's favorites, or takes it out.
     pub fn toggle_favorite(&mut self, track: &Track) {
+        if self.sources.active().is_none() {
+            return;
+        }
+        let is_favorite = !self.collections.is_favorite(track);
+        self.mark_favorite(track, is_favorite);
+        let telling = &mut self.collections.telling;
+        // One request at a time, so that two quick presses cannot overtake each other.
+        if telling.insert(track.id.clone(), is_favorite).is_none() {
+            self.tell_favorite(track.clone(), is_favorite);
+        }
+    }
+
+    fn tell_favorite(&mut self, track: Track, is_favorite: bool) {
         let Some(source) = self.sources.active() else {
             return;
         };
-        let is_favorite = !self.collections.is_favorite(track);
-        self.mark_favorite(track, is_favorite);
-        let (asked, track) = (track.id.clone(), track.clone());
+        self.collections
+            .telling
+            .insert(track.id.clone(), is_favorite);
+        let asked = track.id.clone();
         self.ask(
             move || source.set_favorite(&asked, is_favorite),
-            move |state, changed, tx| {
-                if changed.is_err() {
-                    state.mark_favorite(&track, !is_favorite);
-                    state.notify_failure("Couldn’t update your Favorites", tx);
+            move |state, told, tx| {
+                let wanted = state.collections.telling.remove(&track.id);
+                let is_wanted = wanted.is_none_or(|wanted| wanted == is_favorite);
+                state.collections.changes += u32::from(told.is_ok());
+                match (told, is_wanted) {
+                    (Ok(()), false) => state.tell_favorite(track, !is_favorite),
+                    (Err(_), true) => {
+                        state.mark_favorite(&track, !is_favorite);
+                        state.notify_failure("Couldn’t update your Favorites", tx);
+                    }
+                    (Ok(()), true) | (Err(_), false) => {}
                 }
             },
         );
@@ -135,6 +185,7 @@ impl State {
             move || source.add_to_playlist(&asked, &track),
             move |state, added, tx| match added {
                 Ok(()) => {
+                    state.collections.changes += 1;
                     state.collections.count(&playlist, 1);
                     state.reload_playlist_page(&playlist);
                 }
@@ -159,6 +210,7 @@ impl State {
             move || source.remove_from_playlist(&asked, &track),
             move |state, removed, tx| match removed {
                 Ok(()) => {
+                    state.collections.changes += 1;
                     state.collections.count(&playlist, -1);
                     then(state);
                 }
@@ -191,6 +243,8 @@ impl State {
                         track_count: 0,
                     };
                     state.collections.playlists.push(playlist);
+                    state.collections.changes += 1;
+                    state.index_for_spotlight();
                 }
                 then(state, created.ok(), tx);
             },
@@ -216,6 +270,8 @@ impl State {
                         .collections
                         .playlists
                         .retain(|playlist| playlist.id != id);
+                    state.collections.changes += 1;
+                    state.index_for_spotlight();
                 }
                 then(state, deleted, tx);
             },
@@ -241,6 +297,7 @@ impl State {
 mod tests {
     use crate::music::SourceError;
     use crate::player::test_support::track;
+    use crate::shell::tabs::Tab;
     use crate::state::testing::{Bench, FakeSource};
 
     #[test]
@@ -269,6 +326,66 @@ mod tests {
         // Then the heart is empty again and the listener is told
         assert!(!bench.state.collections.is_favorite(&track("a")));
         assert!(bench.state.notices.current().is_some());
+    }
+
+    #[test]
+    fn leaves_the_heart_as_it_was_when_two_quick_presses_fail() {
+        // Given a source that fails
+        let mut bench = Bench::with_source(FakeSource::failing(SourceError::Unreachable));
+
+        // When a song is liked and unliked before the first answer
+        bench.state.toggle_favorite(&track("a"));
+        bench.state.toggle_favorite(&track("a"));
+        bench.settle();
+
+        // Then its heart is empty, as the source has it
+        assert!(!bench.state.collections.is_favorite(&track("a")));
+    }
+
+    #[test]
+    fn tells_the_source_the_last_of_several_quick_presses() {
+        // Given a source without favorites
+        let mut bench = Bench::with_source(FakeSource::default());
+
+        // When a heart is pressed three times in a row
+        for _ in 0..3 {
+            bench.state.toggle_favorite(&track("a"));
+        }
+        bench.settle();
+
+        // Then the source has it too
+        let source = bench.state.sources.active().unwrap();
+        assert_eq!(source.favorite_ids(), Ok(vec!["a".to_owned()]));
+    }
+
+    #[test]
+    fn keeps_a_heart_pressed_while_the_favorites_load() {
+        // Given favorites that are being loaded
+        let mut bench = Bench::with_source(FakeSource::default());
+        bench.state.load_collections();
+
+        // When a song is liked before they arrive
+        bench.state.toggle_favorite(&track("a"));
+        bench.settle();
+
+        // Then the older answer does not take it back
+        assert!(bench.state.collections.is_favorite(&track("a")));
+    }
+
+    #[test]
+    fn finds_a_playlist_made_elsewhere() {
+        // Given a source whose playlists were read
+        let mut bench = Bench::with_source(FakeSource::default());
+        let source = bench.state.sources.active().unwrap();
+        source.create_playlist("Made on the phone").unwrap();
+
+        // When the listener goes to the playlists
+        bench.state.select_tab(Tab::Playlists);
+        bench.settle();
+
+        // Then it is there
+        let playlists = bench.state.collections.playlists();
+        assert_eq!(playlists[0].name, "Made on the phone");
     }
 
     #[test]

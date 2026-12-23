@@ -64,6 +64,11 @@ impl RandomQueue {
             .map(|(_, tracks)| tracks.as_slice())
     }
 
+    /// The batch on its way will not arrive, as another source is open.
+    pub const fn stop_waiting(&mut self) {
+        self.is_loading = false;
+    }
+
     pub const fn is_loading(&self) -> bool {
         self.is_loading
     }

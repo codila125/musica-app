@@ -200,6 +200,19 @@ fn says_when_a_stored_login_stopped_working() {
 }
 
 #[test]
+fn keeps_a_stored_login_while_the_server_starts() {
+    // Given a server that is still starting, behind a proxy that answers for it
+    let server = TestServer::answering(|_| Canned::new(503, ""));
+
+    // When the logins are checked
+    let answers = [jellyfin(&server.url()), subsonic(&server.url())].map(|it| reconnect(&it));
+
+    // Then the server is to blame and not the login
+    let blamed = Err(ConnectError::ServerStatus(503));
+    assert_eq!(answers, [blamed.clone(), blamed]);
+}
+
+#[test]
 fn refuses_a_bad_address_before_asking_anyone() {
     // Given an address with a password in it
     let credentials = Credentials {

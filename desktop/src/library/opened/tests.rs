@@ -117,3 +117,18 @@ fn brings_back_the_playlist_that_played_when_the_app_was_closed() {
     assert_eq!(player.origin(), Some(&mix()));
     assert!(!player.is_playing());
 }
+
+#[test]
+fn keeps_a_loaded_page_when_loading_it_again_fails() {
+    // Given an open playlist with a song
+    let mut bench = a_bench();
+    bench.state.add_to_playlist("mix", &track("a"));
+    let route = open_mix(&mut bench);
+
+    // When it is loaded again while the server is away
+    let answer = Err(SourceError::Unreachable);
+    bench.state.finish_opened(&route, answer);
+
+    // Then the song is still there
+    assert_eq!(ids(bench.state.songs_of(&mix())), ["a"]);
+}

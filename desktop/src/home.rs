@@ -10,6 +10,7 @@ mod view_words;
 pub use song_grid::song_grid;
 pub use view::show;
 
+use crate::library::search::Searched;
 use crate::music::{
     AlbumSummary, ArtistSummary, MusicSource, SortSelection, SourceError, SourceKind, Track,
     TrackPage,
@@ -129,7 +130,7 @@ impl State {
         let mut wanted = TrackPage {
             offset: 0,
             limit: PAGE_SIZE,
-            query: self.library.search.query().to_owned(),
+            query: self.library.search.query_of(&Searched::Home).to_owned(),
             sort: self.preferences.sort_online,
         };
         let ask = source_list.ask;

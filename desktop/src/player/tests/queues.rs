@@ -219,3 +219,17 @@ fn prepares_the_next_song_unless_it_repeats_or_is_there() {
     assert_eq!(next.as_deref(), Some("b"));
     assert_eq!((downloaded, repeating), (None, None));
 }
+
+#[test]
+fn stays_in_the_queue_when_a_song_of_it_is_picked_during_a_search() {
+    // Given a queue that plays on while its page shows what was searched for
+    let mut stage = Stage::playing(&["a", "b", "c", "d"], "a");
+    stage.register(&["d"], PlaybackMode::Normal);
+
+    // When a song is picked in the queue itself
+    stage.player.jump_to("b", stage.now);
+
+    // Then it plays, with the rest of the queue behind it
+    assert_eq!(stage.current(), Some("b"));
+    assert_eq!(ids(stage.player.upcoming()), ["c", "d"]);
+}

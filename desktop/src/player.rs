@@ -226,7 +226,7 @@ impl Player {
         let pick = &mut self.parts.pick_index;
         if let Some(queue) = self.queues.get_mut(&source.origin) {
             queue.update(tracks, playing_id, pick);
-            queue.set_mode(source.mode, pick);
+            queue.set_mode(source.mode, playing_id, pick);
         } else {
             let queue = Queue::new(tracks, source.mode, pick);
             self.queues.insert(source.origin, queue);
@@ -252,8 +252,13 @@ impl Player {
 
     /// Switches a page's queue to `mode`, which lines its songs up afresh.
     pub fn set_mode(&mut self, origin: &QueueOrigin, mode: PlaybackMode) {
+        let playing_id = self
+            .current
+            .as_ref()
+            .filter(|current| current.origin == *origin)
+            .map(|current| current.track.id.as_str());
         if let Some(queue) = self.queues.get_mut(origin) {
-            queue.set_mode(mode, &mut self.parts.pick_index);
+            queue.set_mode(mode, playing_id, &mut self.parts.pick_index);
         }
         self.refresh_next();
     }
@@ -422,6 +427,13 @@ impl Player {
         self.session.restored(session);
         self.current = Some(Current::new(track, origin));
         self.load(seconds, PlaybackStart::Paused, now);
+    }
+
+    /// The song a saved session waits for, when it is one of `origin`.
+    pub fn awaited_track(&self, origin: &QueueOrigin) -> Option<&str> {
+        let waiting = self.session.waiting.as_ref();
+        let waiting = waiting.filter(|session| session.origin == *origin);
+        waiting.map(|session| session.track_id.as_str())
     }
 
     /// Where playback is, to save when the app quits.

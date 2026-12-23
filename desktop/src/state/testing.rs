@@ -201,6 +201,10 @@ impl MusicSource for FakeSource {
         self.answer(|| page_of(&self.songs, page, |song| &song.title))
     }
 
+    fn track(&self, id: &str) -> Result<Option<Track>, SourceError> {
+        self.answer(|| self.songs.iter().find(|song| song.id == id).cloned())
+    }
+
     fn random_tracks(&self, count: usize) -> Result<Vec<Track>, SourceError> {
         self.answer(|| self.songs.iter().take(count).cloned().collect())
     }

@@ -176,16 +176,11 @@ fn changes_playlists_and_favorites_and_scrobbles() {
     // Given a server that accepts changes
     let server = serving(json!({ "playlist": { "id": "new-1" } }));
     let source = source(&server);
-    let entry = Track {
-        playlist_entry_id: Some("2".to_owned()),
-        ..Track::default()
-    };
 
     // When each change is made
     let id = source.create_playlist("Mix").unwrap();
     source.delete_playlist("p1").unwrap();
     source.add_to_playlist("p1", "s1").unwrap();
-    source.remove_from_playlist("p1", &entry).unwrap();
     source.set_favorite("s1", true).unwrap();
     source.set_favorite("s1", false).unwrap();
     source.report_play("s1", 1234).unwrap();
@@ -209,12 +204,39 @@ fn changes_playlists_and_favorites_and_scrobbles() {
             "/rest/createPlaylist.view name=Mix",
             "/rest/deletePlaylist.view id=p1",
             "/rest/updatePlaylist.view playlistId=p1&songIdToAdd=s1",
-            "/rest/updatePlaylist.view playlistId=p1&songIndexToRemove=2",
             "/rest/star.view id=s1",
             "/rest/unstar.view id=s1",
             "/rest/scrobble.view id=s1&time=1234&submission=true",
         ]
     );
+}
+
+#[test]
+fn removes_a_song_from_where_it_is_now() {
+    // Given a playlist that lost its first song after the page was loaded
+    let server = serving(json!({ "playlist": { "entry": [
+        { "id": "b", "title": "B" }, { "id": "c", "title": "C" }, { "id": "b", "title": "B" },
+    ]}}));
+    let entry = |id: &str, position: &str| Track {
+        id: id.to_owned(),
+        playlist_entry_id: Some(position.to_owned()),
+        ..Track::default()
+    };
+
+    // When songs are removed by the places they had, one of which is gone altogether
+    let source = source(&server);
+    let removed = [entry("c", "2"), entry("b", "3"), entry("a", "0")]
+        .map(|entry| source.remove_from_playlist("p1", &entry));
+
+    // Then each is taken from its place now, and nothing else is
+    assert_eq!(removed, [Ok(()), Ok(()), Ok(())]);
+    let requests = server.requests();
+    let sent: Vec<_> = requests
+        .iter()
+        .filter_map(|request| request.target.split_once("songIndexToRemove="))
+        .map(|(_, index)| index)
+        .collect();
+    assert_eq!(sent, ["1", "2"]);
 }
 
 #[test]

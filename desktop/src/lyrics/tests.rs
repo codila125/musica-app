@@ -16,6 +16,9 @@ impl MusicSource for LyricSource {
     fn tracks(&self, _: &TrackPage) -> Result<Vec<Track>, SourceError> {
         Err(SourceError::Unsupported)
     }
+    fn track(&self, _: &str) -> Result<Option<Track>, SourceError> {
+        Err(SourceError::Unsupported)
+    }
     fn random_tracks(&self, _: usize) -> Result<Vec<Track>, SourceError> {
         Err(SourceError::Unsupported)
     }

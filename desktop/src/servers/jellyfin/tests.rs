@@ -326,3 +326,45 @@ fn has_no_lyrics_when_the_server_finds_none() {
     // Then neither is a failure
     assert_eq!(answers, [Ok(None), Ok(None)]);
 }
+
+#[test]
+fn stops_reading_a_list_whose_pages_repeat() {
+    // Given a server that answers every page with the same fifty songs
+    let songs: Vec<String> = (0..50)
+        .map(|index| format!(r#"{{"Id":"{index}","Name":"Song"}}"#))
+        .collect();
+    let body = format!(r#"{{"Items":[{}]}}"#, songs.join(","));
+    let server = TestServer::answering(move |_| Canned::new(200, body.as_str()));
+
+    // When a playlist is read
+    let tracks = source(&server).playlist_tracks("p1").unwrap();
+
+    // Then each song is there once, after the second page
+    assert_eq!(tracks.len(), 50);
+    assert_eq!(server.requests().len(), 2);
+}
+
+#[test]
+fn asks_for_many_albums_a_few_at_a_time() {
+    // Given an artist whose songs are on 150 albums
+    let songs: Vec<String> = (0..150)
+        .map(|index| format!(r#"{{"Id":"t{index}","Name":"Song","AlbumId":"album-{index}"}}"#))
+        .collect();
+    let body = format!(r#"{{"Items":[{}]}}"#, songs.join(","));
+    let server = TestServer::answering(move |request| match request.query("Ids") {
+        Some(_) => Canned::new(200, r#"{"Items":[{"Id":"album-1","Name":"Funk"}]}"#),
+        None => Canned::new(200, body.as_str()),
+    });
+
+    // When the artist is opened
+    source(&server).artist_detail("artist-1").unwrap();
+
+    // Then no address holds more than a hundred of them
+    let counts: Vec<_> = server
+        .requests()
+        .iter()
+        .filter_map(|request| request.query("Ids"))
+        .map(|ids| ids.split(',').count())
+        .collect();
+    assert_eq!(counts, [100, 50]);
+}

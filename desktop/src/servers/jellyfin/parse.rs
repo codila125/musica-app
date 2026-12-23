@@ -98,6 +98,7 @@ pub fn track(item: &Value, connection: &JellyfinConnection) -> Option<Track> {
             .then(|| audio_url(connection, id, "Lyrics"))
             .flatten(),
         format: container.filter(|c| !c.is_empty()).map(str::to_uppercase),
+        added_at: filled(item, "DateCreated"),
         gain_db: gain_db(item),
         playlist_entry_id: text(item, "PlaylistItemId").map(str::to_owned),
         ..Track::default()

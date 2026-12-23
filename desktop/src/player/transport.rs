@@ -84,6 +84,15 @@ impl Player {
         self.load(0.0, PlaybackStart::Playing, now);
     }
 
+    /// Goes to a song of the queue, which stays in the order it has.
+    pub fn jump_to(&mut self, track_id: &str, now: Instant) {
+        let queued = self.queue().iter().find(|track| track.id == track_id);
+        if let Some(track) = queued.map(Arc::clone) {
+            self.move_to(track);
+            self.load(0.0, PlaybackStart::Playing, now);
+        }
+    }
+
     pub fn toggle(&mut self, now: Instant) {
         if self.is_playing() {
             self.pause(now);

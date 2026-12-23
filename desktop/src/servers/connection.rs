@@ -107,13 +107,28 @@ impl fmt::Display for ConnectError {
 
 impl std::error::Error for ConnectError {}
 
+/// Subsonic's own numbers for a login it does not take.
+const WRONG_LOGIN: i64 = 40;
+const NO_TOKENS: i64 = 41;
+
 impl ConnectError {
     /// What a failure means once a login is already in hand.
-    pub(super) const fn of_session(failure: &Failure) -> Self {
+    pub(super) fn of_session(failure: &Failure) -> Self {
         match failure {
             Failure::NoAnswer => Self::Unreachable,
-            Failure::Status(_) | Failure::Refused { .. } => Self::InvalidSession,
-            Failure::Unreadable => Self::UnexpectedResponse,
+            Failure::Status(401 | 403)
+            | Failure::Refused {
+                code: Some(WRONG_LOGIN | NO_TOKENS),
+                ..
+            } => Self::InvalidSession,
+            Failure::Status(status) => Self::ServerStatus(*status),
+            Failure::Refused {
+                message: Some(message),
+                ..
+            } => Self::Refused(message.clone()),
+            Failure::Refused { message: None, .. } | Failure::Unreadable => {
+                Self::UnexpectedResponse
+            }
         }
     }
 }

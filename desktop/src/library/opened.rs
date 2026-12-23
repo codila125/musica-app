@@ -2,8 +2,9 @@
 
 use super::lines::Section;
 use super::opened_page::{
-    Arrangement, Contents, Music, OpenedPage, load, origin_of, route_of, source_kind,
+    Arrangement, Contents, Music, OpenedPage, is_collection, load, origin_of, route_of, source_kind,
 };
+use super::search::Searched;
 use crate::music::{SourceError, Track};
 use crate::player::QueueOrigin;
 use crate::shell::route::Route;
@@ -33,9 +34,10 @@ impl OpenedPages {
 }
 
 impl State {
-    fn arrangement(&self) -> Arrangement {
+    fn arrangement(&self, route: &Route) -> Arrangement {
+        let list = Searched::Page(route.clone());
         Arrangement {
-            query: self.library.search.query().to_owned(),
+            query: self.library.search.query_of(&list).to_owned(),
             sort: self.preferences.sort_online,
         }
     }
@@ -61,17 +63,21 @@ impl State {
     }
 
     pub(super) fn finish_opened(&mut self, route: &Route, loaded: Result<Music, SourceError>) {
-        let arrangement = self.arrangement();
+        let arrangement = self.arrangement(route);
         let Some(page) = self.library.opened.page_mut(route) else {
             return;
         };
-        page.contents = match loaded {
-            Ok(music) => Contents::Ready(music),
+        match loaded {
+            Ok(music) => page.contents = Contents::Ready(music),
             Err(error) => {
                 log::warn!("a page did not load: {error}");
-                Contents::Failed
+                // Songs that are there already are worth more than word of a failure.
+                if page.music().is_some() {
+                    return;
+                }
+                page.contents = Contents::Failed;
             }
-        };
+        }
         page.arrange(&arrangement);
         self.register_songs(&origin_of(route));
     }
@@ -122,23 +128,24 @@ impl State {
 
     /// Searches and sorts the open playlists and favorites again.
     pub(super) fn arrange_collections(&mut self) {
-        let arrangement = self.arrangement();
-        let mut origins = Vec::new();
-        for page in &mut self.library.opened.0 {
-            let is_collection = matches!(page.route, Route::Playlist(_) | Route::Favorites(_));
-            if is_collection && page.music().is_some() {
+        let pages = self.library.opened.0.iter();
+        let routes: Vec<Route> = pages
+            .filter(|page| is_collection(&page.route) && page.music().is_some())
+            .map(|page| page.route.clone())
+            .collect();
+        for route in routes {
+            let arrangement = self.arrangement(&route);
+            if let Some(page) = self.library.opened.page_mut(&route) {
                 page.arrange(&arrangement);
-                origins.push(page.origin.clone());
             }
-        }
-        for origin in origins {
-            self.register_songs(&origin);
+            self.register_songs(&origin_of(&route));
         }
     }
 
     /// Loads the songs that played when the app was closed, if their page is not one of the
     /// lists that load by themselves.
     pub fn restore_queue(&mut self) {
+        self.restore_library_song();
         let session = self.preferences.playback_session.as_ref();
         let route = session.and_then(|session| route_of(&session.origin));
         let route = route.filter(|route| Some(source_kind(route)) == self.sources.active_kind());
@@ -155,6 +162,36 @@ impl State {
         );
     }
 
+    /// A whole library loads a page at a time, so the song that played may not be on the first.
+    fn restore_library_song(&self) {
+        let Some(source) = self.sources.active() else {
+            return;
+        };
+        let origin = QueueOrigin::Songs(source.kind());
+        let Some(id) = self.playback.player().awaited_track(&origin) else {
+            return;
+        };
+        let id = id.to_owned();
+        self.ask(
+            move || source.track(&id),
+            move |state, found, _| match found {
+                Ok(Some(track)) => state.offer_awaited(&origin, track),
+                Ok(None) => log::info!("the last song is no longer in the library"),
+                Err(error) => log::warn!("the last song did not load: {error}"),
+            },
+        );
+    }
+
+    /// Puts the song a saved session waits for before the ones its page shows.
+    fn offer_awaited(&mut self, origin: &QueueOrigin, track: Track) {
+        if self.playback.player().awaited_track(origin) != Some(track.id.as_str()) {
+            return;
+        }
+        let shown = self.songs_of(origin).iter().cloned();
+        let songs = std::iter::once(track).chain(shown).collect();
+        self.register_queue(origin.clone(), songs);
+    }
+
     /// Offers songs to the session that waits for them, and forgets them when none does.
     fn register_unopened(&mut self, origin: &QueueOrigin, songs: Vec<Track>) {
         self.register_queue(origin.clone(), songs);
@@ -164,9 +201,13 @@ impl State {
     }
 
     fn change_collection(&mut self, origin: &QueueOrigin, change: impl FnOnce(&mut Vec<Track>)) {
-        let arrangement = self.arrangement();
-        let mut pages = self.library.opened.0.iter_mut();
-        let Some(page) = pages.find(|page| page.origin == *origin) else {
+        let mut pages = self.library.opened.0.iter();
+        let page = pages.find(|page| page.origin == *origin);
+        let Some(route) = page.map(|page| page.route.clone()) else {
+            return;
+        };
+        let arrangement = self.arrangement(&route);
+        let Some(page) = self.library.opened.page_mut(&route) else {
             return;
         };
         if let Contents::Ready(music) = &mut page.contents {
