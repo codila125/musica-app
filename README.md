@@ -52,6 +52,19 @@ Larger updates are published as a new APK on the
 [releases page](https://github.com/codila125/musica-app/releases). Install it
 over the existing app to keep your library and settings.
 
+### macOS and Linux
+
+The desktop app lives in [`desktop/`](./desktop). It has its own releases, named
+`desktop-v…`, and installs with [Homebrew](https://brew.sh):
+
+```bash
+brew install codila125/tap/musica-desktop
+```
+
+It needs macOS 14 or newer, or Linux with a Vulkan graphics driver. Live
+Activities need macOS 27.3. To run it from source instead, install
+[Rust](https://rustup.rs) and run `bun run desktop`.
+
 ## Privacy
 
 - Passwords are never saved. Server addresses, usernames and access tokens stay

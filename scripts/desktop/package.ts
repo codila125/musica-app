@@ -6,7 +6,9 @@
 import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { $ } from 'bun';
+import { collectLicenses } from './collect-licenses';
 import { archiveName, PLATFORMS, type Platform } from './formula';
+import { licenseNotices } from './licenses';
 import { APPLICATION_ID, appPropertyList, widgetPropertyList } from './property-list';
 
 const DESKTOP = join(import.meta.dir, '../../desktop');
@@ -51,7 +53,11 @@ async function readVersion(): Promise<string> {
   return version;
 }
 
-type Build = { readonly version: string; readonly platform: Platform };
+type Build = {
+  readonly version: string;
+  readonly platform: Platform;
+  readonly licenses: string;
+};
 
 /** The Live Activity needs Apple's newest tools; without them the app is packed without it. */
 async function addWidgets(contents: string, { version, platform }: Build): Promise<void> {
@@ -87,12 +93,13 @@ async function packMac(program: string, build: Build): Promise<void> {
   await copyFile(program, join(contents, 'MacOS/musica-desktop'));
   await copyFile(join(ICONS, 'Musica.icns'), join(contents, 'Resources/Musica.icns'));
   await Bun.write(join(contents, 'Info.plist'), appPropertyList(build.version));
+  await Bun.write(join(contents, 'Resources/Licenses.txt'), build.licenses);
   await addWidgets(contents, build);
   await $`codesign --force --sign ${SIGNER} --options runtime ${app}`;
   await $`codesign --verify --strict --deep ${app}`;
 }
 
-async function packLinux(program: string): Promise<void> {
+async function packLinux(program: string, licenses: string): Promise<void> {
   const root = join(DIST, FOLDER);
   const files = [
     [program, 'bin/musica-desktop'],
@@ -103,6 +110,7 @@ async function packLinux(program: string): Promise<void> {
     await mkdir(join(root, to, '..'), { recursive: true });
     await copyFile(from, join(root, to));
   }
+  await Bun.write(join(root, 'share/doc/musica-desktop/Licenses.txt'), licenses);
   await $`chmod 755 ${join(root, 'bin/musica-desktop')}`;
 }
 
@@ -112,11 +120,12 @@ const target = RUST_TARGETS[platform];
 await $`cargo build --release --locked --target ${target}`.cwd(DESKTOP);
 await rm(DIST, { recursive: true, force: true });
 await mkdir(DIST, { recursive: true });
+const licenses = licenseNotices(await collectLicenses(DESKTOP, target));
 const program = join(DESKTOP, 'target', target, 'release/musica-desktop');
 if (platform.startsWith('macos')) {
-  await packMac(program, { version, platform });
+  await packMac(program, { version, platform, licenses });
 } else {
-  await packLinux(program);
+  await packLinux(program, licenses);
 }
 const archive = join(DIST, archiveName(version, platform));
 await $`tar -czf ${archive} -C ${DIST} ${FOLDER}`;
