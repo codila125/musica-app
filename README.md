@@ -55,7 +55,19 @@ over the existing app to keep your library and settings.
 ### macOS and Linux
 
 The desktop app lives in [`desktop/`](./desktop). It has its own releases, named
-`desktop-v…`, and installs with [Homebrew](https://brew.sh):
+`desktop-v…`, and installs with [Homebrew](https://brew.sh).
+
+On a Mac, this puts Musica in your Applications folder:
+
+```bash
+brew install --cask codila125/tap/musica-app
+```
+
+The app is not signed with a paid Apple developer account, so macOS blocks the
+first launch. Close the message, choose **Open Anyway** in **System Settings →
+Privacy & Security**, then open Musica again.
+
+On Linux:
 
 ```bash
 brew install codila125/tap/musica-desktop
