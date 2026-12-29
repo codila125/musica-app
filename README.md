@@ -52,6 +52,8 @@ Larger updates are published as a new APK on the
 [releases page](https://github.com/codila125/musica-app/releases). Install it
 over the existing app to keep your library and settings.
 
+To look for either yourself, press **Settings → Check for updates**.
+
 ### macOS and Linux
 
 The desktop app lives in [`desktop/`](./desktop). It has its own releases, named
@@ -60,6 +62,9 @@ The desktop app lives in [`desktop/`](./desktop). It has its own releases, named
 ```bash
 brew install codila125/tap/musica-desktop
 ```
+
+**Settings → Check for updates** says whether Homebrew has a newer version and
+copies the command that installs it. The app never runs it for you.
 
 It needs macOS 14 or newer, or Linux with a Vulkan graphics driver. Live
 Activities need macOS 27.3. To run it from source instead, install
@@ -74,6 +79,11 @@ Activities need macOS 27.3. To run it from source instead, install
   artist to [LRCLIB](https://lrclib.net) as you open lyrics or download the
   song. For music on the phone without a title of its own, the file name is
   sent instead. You can turn this off in **Settings → Find lyrics online**.
+- When you press **Settings → Check for updates**, the app asks GitHub for the
+  newest version. Your music, servers and logins are never sent.
+- The phone app asks Expo's update server for smaller updates when it opens and
+  when you press **Check for updates**. That request carries a random install ID
+  and which build you have, even if you don't share usage data.
 - Plain HTTP is allowed for home servers. The app warns before connecting to
   an HTTP address outside your local network.
 - Anonymous crash reports and performance data are sent to
