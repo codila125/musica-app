@@ -106,7 +106,17 @@ impl Bench {
 
     /// The next download gets a song.
     pub fn serve_audio(&self) {
-        self.computer.network.answer_next(Answer::audio(b"a song"));
+        self.serve(Answer::audio(b"a song"));
+    }
+
+    /// The next request gets `answer`.
+    pub fn serve(&self, answer: Answer) {
+        self.computer.network.answer_next(answer);
+    }
+
+    /// Every address asked for so far.
+    pub fn requested(&self) -> Vec<String> {
+        self.computer.network.urls()
     }
 }
 
