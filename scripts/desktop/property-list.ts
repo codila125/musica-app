@@ -1,8 +1,5 @@
 type PropertyValue =
-  | string
-  | boolean
-  | readonly PropertyValue[]
-  | { readonly [key: string]: PropertyValue };
+  string | boolean | readonly PropertyValue[] | { readonly [key: string]: PropertyValue };
 
 export const APPLICATION_ID = 'np.com.psbaral.musica.desktop';
 /** Keep in step with desktop/.cargo/config.toml. */
