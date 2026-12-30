@@ -4,13 +4,13 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
 use std::time::Duration;
 
-use rune::{El, LineCap, Path, Shape, Transition, canvas_with, col, el, row};
+use rune::{El, LineCap, Path, Shape, Transition, canvas_with, el, row};
 
 use super::controls::next_button;
 use super::dial::Dial;
 use super::play_disc::PlayDisc;
 use super::pulse::Berth;
-use super::{COVER_FLIGHT, Look};
+use super::{COVER_FLIGHT, Look, song_title};
 use crate::music::Track;
 use crate::shell::layout::MINI_PLAYER_HEIGHT;
 use crate::state::State;
@@ -19,7 +19,6 @@ use crate::ui::palette::Ink;
 use crate::ui::picture_files::Material;
 use crate::ui::surface::Availability;
 use crate::ui::theme::{PRESS_SIZE, Theme};
-use crate::ui::words::Lettering;
 
 const WIDEST: f32 = 560.0;
 const RADIUS: f32 = MINI_PLAYER_HEIGHT / 2.0;
@@ -72,12 +71,6 @@ pub fn show(state: &State, look: Look<'_>, track: &Arc<Track>) -> El {
 /// The ring, the cover and the words, which together open the player.
 fn song(state: &State, look: Look<'_>, track: &Arc<Track>) -> El {
     let theme = look.theme;
-    let artist = track.artist.as_ref();
-    let words = col()
-        .grow(1.0)
-        .shrink()
-        .child(theme.words(&track.title, Lettering::Name, Ink::Text))
-        .children(artist.map(|artist| theme.words(artist, Lettering::Small, Ink::TextSecondary)));
     let open = row()
         .grow(1.0)
         .shrink()
@@ -86,7 +79,7 @@ fn song(state: &State, look: Look<'_>, track: &Arc<Track>) -> El {
         .items_center()
         .gap(12.0)
         .child(cover(state, look, track))
-        .child(words);
+        .child(song_title::small(theme, track));
     theme
         .pressable(open, Availability::Ready, |state: &mut State, tx| {
             state.open_player(None, tx);

@@ -6,9 +6,7 @@ import { shareErrorReport } from '@/features/crash-report/share-error-report';
 import { readAppEnvironment } from '@/lib/app-environment';
 
 type ShareState =
-  | { readonly status: 'idle' }
-  | { readonly status: 'sharing' }
-  | { readonly status: 'failed' };
+  { readonly status: 'idle' } | { readonly status: 'sharing' } | { readonly status: 'failed' };
 
 type ErrorReportSharing = {
   readonly state: ShareState;

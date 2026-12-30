@@ -13,8 +13,7 @@ export type RemoteCredentials = {
 export type RemoteConnectionBase = { readonly serverUrl: string };
 
 export type ConnectOutcome<C> =
-  | { ok: true; connection: C; trackCount: number }
-  | { ok: false; error: string };
+  { ok: true; connection: C; trackCount: number } | { ok: false; error: string };
 
 export type ReconnectOutcome = { ok: true; trackCount: number } | { ok: false };
 
