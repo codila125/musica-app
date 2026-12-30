@@ -19,6 +19,7 @@ pub struct Services {
     pub downloads: Arc<Downloads>,
     pub local_library: Arc<LocalLibrary>,
     pub lyrics: Arc<LyricsFinder>,
+    pub fetch: Arc<dyn Fetch>,
     pub data_folder: PathBuf,
 }
 
@@ -33,6 +34,7 @@ impl Services {
             )),
             local_library: Arc::new(LocalLibrary::open(paths)),
             lyrics: Arc::new(LyricsFinder::new(paths, Arc::clone(fetch))),
+            fetch: Arc::clone(fetch),
             secrets,
             data_folder: paths.data.clone(),
         }
