@@ -181,9 +181,10 @@ pull request and in the audit log. The production environment is restricted to
 Phones find a new APK by its version, so never merge a native change into `main`
 without a release pull request.
 
-After a desktop release, update `version` and both checksums of
-`Casks/musica-app.rb` in the Homebrew tap by hand. The **release-desktop**
-workflow only updates the formula, and the Mac app reads the cask to find updates.
+A desktop release also updates its formula and Mac cask in the Homebrew tap, where
+the app looks for updates. That needs a `HOMEBREW_TAP_TOKEN` secret in the
+production environment. Without it, copy `musica-desktop.rb` to `Formula/` and
+`musica-app.rb` to `Casks/` from the release by hand.
 
 Both branches are protected by the rulesets in
 [.github/rulesets/](./.github/rulesets/): pull requests only, all checks green,
