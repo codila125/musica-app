@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 
+import { AboutCard } from '@/features/app-update/components/AboutCard';
 import { Page } from '@/shared/components/Page';
 import { TitleHeader } from '@/shared/components/PageHeader';
 import { useDock } from '@/shared/layout/dock';
@@ -44,6 +45,7 @@ export function SettingsPage({ isFocused }: { readonly isFocused: boolean }): Re
             <PlaybackCard />
             <StorageCard />
             <PrivacyCard />
+            <AboutCard />
           </View>
         </View>
       </Animated.ScrollView>

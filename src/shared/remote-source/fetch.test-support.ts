@@ -58,6 +58,24 @@ export function respondWithPending(): void {
   });
 }
 
+function untilAborted(init?: RequestInit): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+  });
+}
+
+/** Never answers, and rejects like a real request once it is aborted. */
+export function respondUntilAborted(): void {
+  stubFetch(async (_input, init) => untilAborted(init));
+}
+
+/** Sends a good status, but its body only ends by being aborted. */
+export function respondWithStalledBody(): void {
+  stubFetch(async (_input, init) =>
+    Object.assign(new Response(null), { json: () => untilAborted(init) }),
+  );
+}
+
 export function respondInOrder(responses: readonly Response[]): void {
   let responseIndex = 0;
   stubFetch(async () => {
