@@ -33,6 +33,8 @@ impl Install {
 
     /// How the running program was installed. Reads the disk.
     pub fn running() -> Self {
+        // Only picks which upgrade command to show; nothing is run or trusted because of it.
+        // nosemgrep: rust.lang.security.current-exe.current-exe
         let program = std::env::current_exe().map_or_else(
             |error| {
                 log::warn!("could not find the running program: {error}");
