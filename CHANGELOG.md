@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.0](https://github.com/codila125/musica-app/compare/v1.3.0...v1.4.0) (2026-12-30)
+
+
+### Features
+
+* check for updates from settings ([#42](https://github.com/codila125/musica-app/issues/42)) ([d65f272](https://github.com/codila125/musica-app/commit/d65f272f9013e6cec10ba97fcc2071a822ee27f5))
+
+
+### Fixes
+
+* **deps:** bump @noble/hashes from 2.5.0 to 2.5.1 ([#37](https://github.com/codila125/musica-app/issues/37)) ([cc377b9](https://github.com/codila125/musica-app/commit/cc377b9e483755fd2214c3b11ebc5649a000fd62))
+
 ## [1.3.0](https://github.com/codila125/musica-app/compare/v1.2.0...v1.3.0) (2026-12-23)
 
 
