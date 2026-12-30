@@ -63,7 +63,7 @@ jobs:
       pull-requests: read # read the title being checked
     steps:
       - name: Conventional Commit title
-        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        uses: amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5 # v6.1.5
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
@@ -102,7 +102,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Compare with the base branch
-        uses: expo/expo-github-action/fingerprint@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        uses: expo/expo-github-action/fingerprint@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # 9.0.3
         with:
           packager: bun
 

@@ -8,8 +8,7 @@ type RenderErrorBoundaryProps = {
 };
 
 type BoundaryState =
-  | { readonly status: 'rendering' }
-  | { readonly status: 'failed'; readonly caught: CaughtError };
+  { readonly status: 'rendering' } | { readonly status: 'failed'; readonly caught: CaughtError };
 
 export class RenderErrorBoundary extends Component<RenderErrorBoundaryProps, BoundaryState> {
   override state: BoundaryState = { status: 'rendering' };

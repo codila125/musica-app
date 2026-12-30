@@ -2,12 +2,16 @@ import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { act, render, screen } from '@testing-library/react';
 
 import { makeExpoRouterMock } from '@/app-shell/expo-router.test-support';
+import { mockExpoUpdates } from '@/lib/expo-updates.test-support';
 import { DockContext } from '@/shared/layout/dock';
 
 let isFocused = false;
 
-// The real module cannot load under Bun, so there is nothing to restore after this file.
+// The real modules cannot load under Bun, so there is nothing to restore after this file.
 mock.module('expo-router', () => makeExpoRouterMock({ isFocused: () => isFocused }));
+mock.module('expo-constants', () => ({ default: { expoConfig: null } }));
+mock.module('expo-linking', () => ({ openURL: async () => true }));
+mockExpoUpdates();
 
 const { default: SettingsScreen } = await import('@/app/settings');
 
@@ -41,6 +45,7 @@ describe('SettingsScreen', () => {
       'Playback',
       'Storage',
       'Privacy',
+      'About',
     ]);
   });
 

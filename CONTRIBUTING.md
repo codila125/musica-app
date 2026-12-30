@@ -178,6 +178,14 @@ pull request and in the audit log. The production environment is restricted to
    SHA-256 is attached, and the release is published as latest.
    `releases/latest/download/musica.apk` always serves the current version.
 
+Phones find a new APK by its version, so never merge a native change into `main`
+without a release pull request.
+
+A desktop release also updates its formula and Mac cask in the Homebrew tap, where
+the app looks for updates. That needs a `HOMEBREW_TAP_TOKEN` secret in the
+production environment. Without it, copy `musica-desktop.rb` to `Formula/` and
+`musica-app.rb` to `Casks/` from the release by hand.
+
 Both branches are protected by the rulesets in
 [.github/rulesets/](./.github/rulesets/): pull requests only, all checks green,
 no force pushes or deletion, with a bypass for admins only. The release-tag

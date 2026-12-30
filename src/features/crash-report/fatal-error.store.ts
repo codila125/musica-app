@@ -1,8 +1,7 @@
 import type { CaughtError } from './crash-report.types';
 
 export type FatalErrorState =
-  | { readonly status: 'none' }
-  | { readonly status: 'fatal'; readonly caught: CaughtError };
+  { readonly status: 'none' } | { readonly status: 'fatal'; readonly caught: CaughtError };
 
 const NO_FATAL_ERROR: FatalErrorState = { status: 'none' };
 
