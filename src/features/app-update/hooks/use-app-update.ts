@@ -8,9 +8,7 @@ import { openExternalUrl } from '@/lib/external-share';
 import { showNotice } from '@/shared/overlays/notice.store';
 
 export type UpdateState =
-  | { readonly status: 'idle' }
-  | { readonly status: 'checking' }
-  | UpdateOutcome;
+  { readonly status: 'idle' } | { readonly status: 'checking' } | UpdateOutcome;
 
 export function describeUpdate(state: UpdateState): string | undefined {
   switch (state.status) {
