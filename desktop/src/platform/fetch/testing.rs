@@ -32,6 +32,13 @@ impl Answer {
         }
     }
 
+    pub fn text(body: &str) -> Self {
+        Self {
+            content_type: "text/plain",
+            ..Self::audio(body.as_bytes())
+        }
+    }
+
     pub fn status(status: u16) -> Self {
         Self {
             status,

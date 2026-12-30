@@ -27,6 +27,7 @@ mod state;
 mod system;
 mod track_menu;
 mod ui;
+mod updates;
 
 use rune::{App, AppSpec, Cursor, Cx, El, HelpLook, KeyEvent, Tx, el};
 

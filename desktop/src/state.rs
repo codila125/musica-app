@@ -36,6 +36,7 @@ use crate::track_menu::TrackMenu;
 use crate::ui::covers::Covers;
 use crate::ui::notice::Notices;
 use crate::ui::theme::Appearance;
+use crate::updates::UpdateStatus;
 
 #[derive(Debug)]
 pub struct State {
@@ -62,6 +63,7 @@ pub struct State {
     pub playlists: Playlists,
     pub offline: Offline,
     pub track_menu: TrackMenu,
+    pub update: UpdateStatus,
     #[cfg(debug_assertions)]
     pub gallery: Option<crate::ui::gallery::Gallery>,
 }
@@ -92,6 +94,7 @@ impl State {
             playlists: Playlists::default(),
             offline: Offline::default(),
             track_menu: TrackMenu::default(),
+            update: UpdateStatus::default(),
             #[cfg(debug_assertions)]
             gallery: None,
             preferences,

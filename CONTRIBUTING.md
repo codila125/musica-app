@@ -178,6 +178,13 @@ pull request and in the audit log. The production environment is restricted to
    SHA-256 is attached, and the release is published as latest.
    `releases/latest/download/musica.apk` always serves the current version.
 
+Phones find a new APK by its version, so never merge a native change into `main`
+without a release pull request.
+
+After a desktop release, update `version` and both checksums of
+`Casks/musica-app.rb` in the Homebrew tap by hand. The **release-desktop**
+workflow only updates the formula, and the Mac app reads the cask to find updates.
+
 Both branches are protected by the rulesets in
 [.github/rulesets/](./.github/rulesets/): pull requests only, all checks green,
 no force pushes or deletion, with a bypass for admins only. The release-tag
