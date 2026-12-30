@@ -3,8 +3,9 @@ name: release-desktop
 # Releases the desktop app in the version that desktop/Cargo.toml names. Started by hand from the
 # Actions tab or with `gh workflow run release-desktop.yml --ref main`; merging never releases.
 # The release is never marked as latest, so releases/latest/download/musica.apk keeps working.
-# The Homebrew formula is attached to the release, and pushed to codila125/homebrew-tap when the
-# production environment has a HOMEBREW_TAP_TOKEN secret that may write there.
+# The Homebrew formula and the Mac cask are attached to the release, and pushed to
+# codila125/homebrew-tap when the production environment has a HOMEBREW_TAP_TOKEN secret that may
+# write there. The Mac app reads the cask to find updates.
 
 on:
   workflow_dispatch:
@@ -106,10 +107,10 @@ jobs:
           path: archives
           merge-multiple: true
 
-      - name: Publish the release with its Homebrew formula
+      - name: Publish the release with its Homebrew formula and cask
         run: |
           version="$(sed -n 's/^version = "\(.*\)"$/\1/p' desktop/Cargo.toml | head -1)"
-          bun scripts/desktop/write-formula.ts "$version" archives
+          bun scripts/desktop/write-homebrew.ts "$version" archives
           gh release create "desktop-v$version" archives/* --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Musica for desktop $version" --latest=false \
             --notes "Musica for macOS and Linux. Install it with \`brew install codila125/tap/musica-desktop\`."
@@ -122,7 +123,7 @@ jobs:
     timeout-minutes: 5
     environment: production
     steps:
-      - name: Collect the formula
+      - name: Collect the formula and the cask
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -130,22 +131,25 @@ jobs:
             -H 'Accept: application/vnd.github.raw' > Cargo.toml
           version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
           gh release download "desktop-v$version" --repo "$GITHUB_REPOSITORY" \
-            --pattern musica-desktop.rb
+            --pattern musica-desktop.rb --pattern musica-app.rb
 
       - name: Update the Homebrew tap
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
           if [ -z "$TAP_TOKEN" ]; then
-            echo "::notice::No HOMEBREW_TAP_TOKEN: copy musica-desktop.rb from the release to the tap."
+            echo "::notice::No HOMEBREW_TAP_TOKEN: copy musica-desktop.rb to Formula/ and musica-app.rb to Casks/ in the tap from the release."
             exit 0
           fi
-          path="repos/codila125/homebrew-tap/contents/Formula/musica-desktop.rb"
           export GH_TOKEN="$TAP_TOKEN"
-          fields=(-f message="chore: update musica-desktop")
-          fields+=(-f content="$(base64 -w0 musica-desktop.rb)")
-          # Replacing a file needs the id of the one there; the first release has none.
-          if sha="$(gh api "$path" --jq .sha 2> /dev/null)"; then
-            fields+=(-f sha="$sha")
-          fi
-          gh api --method PUT "$path" "${fields[@]}" > /dev/null
+          for file in Formula/musica-desktop.rb Casks/musica-app.rb; do
+            name="$(basename "$file")"
+            path="repos/codila125/homebrew-tap/contents/$file"
+            fields=(-f message="chore: update ${name%.rb}")
+            fields+=(-f content="$(base64 -w0 "$name")")
+            # Replacing a file needs the id of the one there; the first release has none.
+            if sha="$(gh api "$path" --jq .sha 2> /dev/null)"; then
+              fields+=(-f sha="$sha")
+            fi
+            gh api --method PUT "$path" "${fields[@]}" > /dev/null
+          done
