@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { archiveName, formula } from './formula';
-
-const RELEASE = {
-  version: '0.1.0',
-  checksums: {
-    'macos-arm64': 'a'.repeat(64),
-    'macos-x86_64': 'b'.repeat(64),
-    'linux-x86_64': 'c'.repeat(64),
-    'linux-arm64': 'd'.repeat(64),
-  },
-};
+import { RELEASE } from './release.test-support';
 
 describe('formula', () => {
   it('pairs every archive with its own checksum', () => {

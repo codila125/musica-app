@@ -315,12 +315,8 @@ impl State {
         theme.settings_card("Storage", [downloads, cache])
     }
 
-    fn about_card(theme: &Theme) -> El {
-        let version = SettingsRow {
-            detail: Some(env!("CARGO_PKG_VERSION")),
-            ..SettingsRow::new("Version")
-        }
-        .show(theme, None);
+    fn about_card(&self, theme: &Theme) -> El {
+        let version = self.version_row(theme);
         let licences = SettingsRow::new("Open source licences").show_pressable(
             theme,
             Some(theme.glyph(Glyph::ChevronRight, 24.0, Ink::TextSecondary)),
@@ -344,7 +340,7 @@ impl State {
             .child(self.playback_card(theme))
             .child(self.system_card(theme))
             .child(self.storage_card(theme))
-            .child(Self::about_card(theme));
+            .child(self.about_card(theme));
         let cards = if layout.has_two_columns() {
             row()
                 .items_start()

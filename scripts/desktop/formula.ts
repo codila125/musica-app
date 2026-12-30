@@ -2,7 +2,10 @@
 export const PLATFORMS = ['macos-arm64', 'macos-x86_64', 'linux-x86_64', 'linux-arm64'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
-const RELEASES = 'https://github.com/codila125/musica-app/releases/download';
+export const HOMEPAGE = 'https://github.com/codila125/musica-app';
+export const DESCRIPTION = 'Music player for Jellyfin, Navidrome and the music on your computer';
+/** The oldest macOS that Musica runs on, by Homebrew's name for it. */
+export const OLDEST_MACOS = ':sonoma';
 
 export type Release = {
   readonly version: string;
@@ -10,20 +13,26 @@ export type Release = {
   readonly checksums: Readonly<Record<Platform, string>>;
 };
 
-export function archiveName(version: string, platform: Platform): string {
+/** Homebrew fills in the chip of the Mac when it reads a cask. */
+type AnyMac = 'macos-#{arch}';
+
+export function archiveName(version: string, platform: Platform | AnyMac): string {
   return `musica-desktop-${version}-${platform}.tar.gz`;
 }
 
+export function archiveUrl(version: string, platform: Platform | AnyMac): string {
+  return `${HOMEPAGE}/releases/download/desktop-v${version}/${archiveName(version, platform)}`;
+}
+
 function source({ version, checksums }: Release, platform: Platform): string {
-  const url = `${RELEASES}/desktop-v${version}/${archiveName(version, platform)}`;
-  return `      url "${url}"\n      sha256 "${checksums[platform]}"`;
+  return `      url "${archiveUrl(version, platform)}"\n      sha256 "${checksums[platform]}"`;
 }
 
 /** The Homebrew formula of a release, for Formula/musica-desktop.rb in the tap. */
 export function formula(release: Release): string {
   return `class MusicaDesktop < Formula
-  desc "Music player for Jellyfin, Navidrome and the music on your computer"
-  homepage "https://github.com/codila125/musica-app"
+  desc "${DESCRIPTION}"
+  homepage "${HOMEPAGE}"
   version "${release.version}"
   license "MIT"
 
@@ -34,7 +43,7 @@ ${source(release, 'macos-arm64')}
     on_intel do
 ${source(release, 'macos-x86_64')}
     end
-    depends_on macos: :sonoma
+    depends_on macos: ${OLDEST_MACOS}
   end
 
   on_linux do

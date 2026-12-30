@@ -1,4 +1,4 @@
-//! Small problems, told without stopping the listener.
+//! Small problems, and work that is done, told without stopping the listener.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -34,8 +34,31 @@ const RECORD_DROP: f32 = 12.0;
 
 type Action<S> = Rc<dyn Fn(&mut S, &mut Tx)>;
 
-/// A small problem, and perhaps one thing to do about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tone {
+    Problem,
+    Done,
+}
+
+impl Tone {
+    const fn ink(self) -> Ink {
+        match self {
+            Self::Problem => Ink::Danger,
+            Self::Done => Ink::Selected,
+        }
+    }
+
+    const fn role(self) -> &'static str {
+        match self {
+            Self::Problem => "alert",
+            Self::Done => "status",
+        }
+    }
+}
+
+/// A small problem or something done, and perhaps one thing to do about it.
 pub struct Notice<S> {
+    tone: Tone,
     pub glyph: Glyph,
     pub title: String,
     pub message: Option<String>,
@@ -54,10 +77,19 @@ impl<S> std::fmt::Debug for Notice<S> {
 impl<S: 'static> Notice<S> {
     pub fn new(glyph: Glyph, title: impl Into<String>) -> Self {
         Self {
+            tone: Tone::Problem,
             glyph,
             title: title.into(),
             message: None,
             action: None,
+        }
+    }
+
+    /// Says that something the listener asked for is done.
+    pub fn done(title: impl Into<String>) -> Self {
+        Self {
+            tone: Tone::Done,
+            ..Self::new(Glyph::Check, title)
         }
     }
 
@@ -190,7 +222,7 @@ fn notice_card<S>(theme: &Theme, notice: &Notice<S>, button: Option<El>) -> El {
         theme
             .disc(Material::Cloth, LABEL_SIZE)
             .center()
-            .child(theme.glyph(notice.glyph, 25.0, Ink::Danger)),
+            .child(theme.glyph(notice.glyph, 25.0, notice.tone.ink())),
         LABEL_LEFT,
         LABEL_SIZE,
     );
@@ -208,7 +240,7 @@ fn notice_card<S>(theme: &Theme, notice: &Notice<S>, button: Option<El>) -> El {
         .children([sun, record, label]);
     theme
         .surface(Material::Surface, NOTICE_RADIUS)
-        .role("alert")
+        .role(notice.tone.role())
         .live_region(LiveRegion::Polite)
         .w_full()
         .min_h(NOTICE_HEIGHT)

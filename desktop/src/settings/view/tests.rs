@@ -1,10 +1,13 @@
-use rune::{Cx, Env, Key, KeyEvent, Mods, Runtime};
+use rune::{CopyError, Cx, Env, Key, KeyEvent, Mods, Runtime};
 
 use super::*;
 use crate::intro::Intro;
 use crate::music::SourceKind;
+use crate::platform::fetch::testing::Answer;
 use crate::settings::dialogs::Dialog;
 use crate::state::testing::{Bench, jellyfin};
+use crate::updates::UpdateStatus;
+use crate::updates::release::Install;
 
 const WINDOW: (f32, f32) = (1280.0, 1400.0);
 /// What the smallest window with the player at its right leaves for the page.
@@ -175,4 +178,103 @@ fn keeps_a_long_folder_name_clear_of_its_button() {
     let [width, _] = name.text_size.expect("measured");
     let remove = window.find_by_role("button", &format!("Remove {folder}"));
     assert!(name.rect[0] + width <= remove.expect("shown").rect[0]);
+}
+
+/// The page after a check that was answered with `answer`.
+fn checked(answer: Answer) -> Runtime<State> {
+    let mut bench = Bench::new();
+    bench.serve(answer);
+    bench.state.check_for_updates();
+    bench.settle();
+    shown(bench)
+}
+
+fn says(window: &Runtime<State>, words: &str) -> bool {
+    let elements = window.elements();
+    let mut texts = elements
+        .iter()
+        .filter_map(|element| element.text.as_deref());
+    texts.any(|text| text.contains(words))
+}
+
+#[test]
+fn starts_a_check_from_the_version_row() {
+    // Given the settings page before any check
+    let mut window = shown(Bench::new());
+
+    // When "Check for updates" is pressed
+    press(&mut window, "button", "Check for updates");
+
+    // Then the newest version is being asked for, and the button waits
+    assert_eq!(window.state.update, UpdateStatus::Checking);
+    assert!(says(&window, "Checking…"));
+    let button = window.find_by_role("button", "Check for updates");
+    assert!(button.expect("shown").disabled);
+}
+
+#[test]
+fn says_when_this_is_the_newest_version() {
+    // Given a tap that has nothing newer
+    let answer = Answer::text("  version \"0.0.1\"\n");
+
+    // When a check has finished
+    let window = checked(answer);
+
+    // Then the row says so and can ask again
+    assert!(says(&window, "Up to date"));
+    window
+        .find_by_role("button", "Check for updates")
+        .expect("shown");
+}
+
+#[test]
+fn says_when_the_check_failed_and_lets_it_be_tried_again() {
+    // Given a tap that does not have the file
+    let mut window = checked(Answer::status(404));
+
+    // When the button is pressed again
+    assert!(says(&window, "Couldn’t check for updates"));
+    press(&mut window, "button", "Check for updates");
+
+    // Then a new check is on its way
+    assert_eq!(window.state.update, UpdateStatus::Checking);
+}
+
+#[test]
+fn copies_the_upgrade_command_and_says_where_to_paste_it() {
+    // Given a newer version in the tap
+    let mut window = checked(Answer::text("  version \"999.0.0\"\n"));
+    assert!(says(&window, "Version 999.0.0 is available"));
+
+    // When "Copy command" is pressed and the clipboard takes it
+    press(&mut window, "button", "Copy command");
+    let write = window.take_copy_request().expect("something to copy");
+    assert_eq!(&*write, Install::running().command());
+    window.complete_copy(write.id().expect("answered"), Ok(()));
+    wait(&mut window);
+
+    // Then a notice tells the listener to paste it in the terminal
+    let notice = window.state.notices.current().expect("a notice");
+    assert_eq!(notice.title, "Command copied");
+    assert_eq!(
+        notice.message.as_deref(),
+        Some("Paste it in the terminal, then restart Musica.")
+    );
+}
+
+#[test]
+fn says_when_the_command_could_not_be_copied() {
+    // Given a newer version in the tap
+    let mut window = checked(Answer::text("  version \"999.0.0\"\n"));
+
+    // When the clipboard refuses the command
+    press(&mut window, "button", "Copy command");
+    let write = window.take_copy_request().expect("something to copy");
+    let refusal = Err(CopyError::Failed("no clipboard".to_owned()));
+    window.complete_copy(write.id().expect("answered"), refusal);
+    wait(&mut window);
+
+    // Then the notice says so
+    let notice = window.state.notices.current().expect("a notice");
+    assert_eq!(notice.title, "Couldn’t copy the command");
 }
