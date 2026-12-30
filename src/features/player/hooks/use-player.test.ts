@@ -92,11 +92,11 @@ async function renderTwoTracksPlaying(playing: 'first' | 'second'): Promise<{
 }
 
 async function renderFocusedQueue(): Promise<{
-  readonly tracks: readonly Track[];
+  readonly tracks: readonly [Track, Track];
   readonly result: RenderHookResult<ReturnType<typeof usePlayer>, unknown>['result'];
   readonly rerender: (props: { readonly isFocused: boolean }) => void;
 }> {
-  const tracks = [makeTrack('first'), makeTrack('second')];
+  const tracks = [makeTrack('first'), makeTrack('second')] as const;
   const { result, rerender } = await renderHookAct(
     ({ isFocused }: { readonly isFocused: boolean }) =>
       usePlayer(tracks, 'playlist:one', isFocused),
@@ -409,15 +409,8 @@ describe('usePlayer', () => {
 
   it('retains the queue needed by playback after its screen loses focus', async () => {
     // Given a playlist queue whose first track is playing
-    const first = makeTrack('first');
-    const tracks = [first, makeTrack('second')];
-    const { result, rerender } = await renderHookAct(
-      ({ isFocused }: { readonly isFocused: boolean }) =>
-        usePlayer(tracks, 'playlist:one', isFocused),
-      { initialProps: { isFocused: true }, wrapper: PlayerProvider },
-    );
-    await waitFor(() => expect(result.current.queueTracks).toEqual(tracks));
-    act(() => result.current.toggleTrack(first));
+    const { tracks, result, rerender } = await renderFocusedQueue();
+    act(() => result.current.toggleTrack(tracks[0]));
 
     // When the screen loses focus during playback
     rerender({ isFocused: false });
