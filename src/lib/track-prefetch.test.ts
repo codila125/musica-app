@@ -18,6 +18,7 @@ function makeTrack(id: string): Track {
 }
 
 afterEach(() => {
+  resetFileSystem();
   globalThis.fetch = originalFetch;
 });
 
